@@ -92,7 +92,7 @@ member's active `MemberPlan`s covers the service and returns it, so usage can be
 | Recurring schedule times | `time` (local) + the location's IANA time zone, so clock changes don't shift classes |
 | Enums | Stored as `text` (e.g. `'Active'`), never as numbers |
 | Tenancy | Every tenant-scoped table has a `GymId`, **child tables included**, so one row-level security policy (`GymId = current_setting('app.current_gym_id')`) works on every table without joins. EF Core global query filters are the first layer. |
-| Not tenant-scoped | `User`, `RefreshToken`, `PushDevice`, `NotificationPreference` (belong to a person), `Workout`, `WorkoutExercise`, `WorkoutSet`, `BodyMeasurement` (belong to a person, access by `UserId` or trainer assignment), `PlatformPlan`, `OutboxMessage`, `StripeWebhookEvent` (system) |
+| Not tenant-scoped | `User`, `RefreshToken`, `PushDevice`, `NotificationPreference` (belong to a person), `Exercise`, `Workout`, `WorkoutExercise`, `WorkoutSet`, `BodyMeasurement` (belong to a person, access by `UserId` or trainer assignment), `PlatformPlan`, `OutboxMessage`, `StripeWebhookEvent` (system) |
 | Audit columns | `CreatedAt`, `UpdatedAt`, `CreatedBy` on every table, filled by an EF interceptor (omitted from the diagrams for readability) |
 | Deletion | Accounts are anonymized, not deleted, so payment and attendance history stays consistent |
 
@@ -848,7 +848,7 @@ erDiagram
     Gym ||--o{ WaiverTemplate : publishes
     WaiverTemplate ||--o{ SignedWaiver : "signed as"
     GymUser ||--o{ SignedWaiver : signs
-    Gym |o--o{ Exercise : "adds custom"
+    User ||--o{ Exercise : "own list"
     User ||--o{ Workout : does
     Workout ||--|{ WorkoutExercise : contains
     Exercise ||--o{ WorkoutExercise : ""
@@ -923,11 +923,11 @@ erDiagram
     }
     Exercise {
         uuid Id PK
-        uuid GymId FK "null = built-in library"
-        text NameMk
-        text NameEn
-        text MuscleGroup
-        text Equipment
+        uuid UserId FK "whose list"
+        text Name "e.g. Dips machine (triceps)"
+        uuid CreatedByUserId FK "member or trainer"
+        timestamptz CreatedAt
+        timestamptz ArchivedAt
     }
     Workout {
         uuid Id PK
@@ -937,6 +937,7 @@ erDiagram
         uuid TrainerGymUserId FK
         uuid LoggedByUserId FK
         date Date
+        timestamptz FinishedAt "auto-finished at end of day"
         text Notes
     }
     WorkoutExercise {
@@ -952,6 +953,7 @@ erDiagram
         int SetNumber
         int Reps
         numeric WeightKg "e.g. 62.5"
+        uuid LoggedByUserId FK "member or trainer"
     }
     BodyMeasurement {
         uuid Id PK
@@ -994,6 +996,8 @@ erDiagram
 - `DailyGymStats` and `HourlyAttendance` are a **read model**: filled by an hourly background job, so dashboards never scan live tables.
 - `AuditLogEntry` is **append-only**, enforced by the database: the application's database user has `INSERT` but no `UPDATE` / `DELETE` on it.
 - No signed waiver means check-in is denied (`WaiverNotSigned`). A new waiver version with `RequiresResign` asks members to sign again.
-- Workouts belong to the person: members always see their own history, even after leaving a gym. Trainers see and log workouts only for members currently assigned to them.
+- Workouts belong to the person: members always see their own history, even after leaving a gym. Trainers see and log workouts only for members currently assigned to them (a new trainer sees the full history).
+- There is no preset exercise library. Exercises are created by name and saved to the member's own list (`Exercise.UserId`), including ones a trainer creates while logging for them. Unique on (`UserId`, `lower(Name)`). Renaming keeps history; `ArchivedAt` hides an exercise without deleting its logs.
+- One open workout per member at a time; member and trainer add to the same workout, and `WorkoutSet.LoggedByUserId` records who entered each set.
 - Personal records (heaviest weight, estimated one-rep max) are calculated from `WorkoutSet`, not stored.
 - In a `MemberGym` conversation the gym side is a shared inbox answered by front desk and managers.
