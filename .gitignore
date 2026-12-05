@@ -13,11 +13,15 @@ obj/
 *.user
 TestResults/
 
-# Node / Expo
+# Node / Expo / pnpm
 node_modules/
 dist/
 .expo/
 web-build/
+coverage/
+.pnpm-store/
+*.log
+pnpm-debug.log*
 
 # Terraform
 .terraform/
