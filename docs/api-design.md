@@ -1,0 +1,435 @@
+# LiftArena: API Design
+
+The HTTP API of the LiftArena backend: the conventions every endpoint follows, then the endpoints per module.
+Endpoints are built phase by phase; the generated OpenAPI document is the exact, always-current reference once code
+exists. See also [`architecture.md`](architecture.md), [`diagrams/erd.md`](diagrams/erd.md) and
+[`user-flows.md`](user-flows.md).
+
+- [Part 1: Conventions](#part-1-conventions)
+- [Part 2: Endpoints per module](#part-2-endpoints-per-module)
+
+---
+
+## Part 1: Conventions
+
+### Route groups
+
+| Prefix | For | Auth |
+|---|---|---|
+| `/api/v1/auth/...` | Registration, login, tokens, password reset | None (rate limited) |
+| `/api/v1/public/...` | Gym discovery, gym page, offers, schedule, platform pricing | None |
+| `/api/v1/me/...` | The logged-in person **across gyms**: profile, devices, notifications, exercises, workouts | JWT |
+| `/api/v1/gyms/{gymId}/...` | Everything **inside a gym** | JWT + role / location at that gym |
+| `/api/v1/kiosk/...` | Registered kiosk devices | Device token |
+| `/api/v1/admin/...` | Platform admin | JWT + `IsPlatformAdmin` |
+| `/api/v1/webhooks/stripe` | Stripe | Stripe signature |
+| `/hubs/live` | SignalR hub | JWT |
+
+Each prefix is a Minimal API **route group**: authentication, tenant resolution, rate limiting and OpenAPI tags are
+attached once per group, not per endpoint.
+
+### Data format
+
+| Topic | Rule | Example |
+|---|---|---|
+| JSON | camelCase | `{ "firstName": "Ana" }` |
+| Enums | Strings | `"status": "PastDue"` |
+| Moments in time | ISO 8601, UTC | `"startsAt": "2027-01-05T17:00:00Z"` |
+| Local schedule times | `HH:mm`, interpreted in the location's time zone | `"startTimeLocal": "18:00"` |
+| Dates | `YYYY-MM-DD` | `"date": "2027-01-05"` |
+| Money | Minor units + currency | `"price": { "amount": 180000, "currency": "MKD" }` (= 1.800 ден.) |
+| IDs | UUID v7 strings | `"id": "0194c3b2-..."` |
+| Language | `Accept-Language: mk` or `en` | |
+
+### Status codes
+
+| Status | When |
+|---|---|
+| `200` | Success with a body |
+| `201` + `Location` | Created |
+| `204` | Success, nothing to return |
+| `400` | Validation failed (per-field `errors`) |
+| `401` | Not logged in, or token expired |
+| `403` | Logged in but not allowed |
+| `404` | Not found, **or it belongs to another gym** (other tenants' data is never revealed) |
+| `409` | Business conflict: class full, slot taken, allowance used up, ... |
+| `412` | Precondition failed: edited by someone else since it was read (ETag) |
+| `429` | Rate limited |
+
+### Errors: ProblemDetails with a machine-readable code
+
+```json
+{
+  "type": "https://liftarena.app/errors/class-full",
+  "title": "This class is full",
+  "status": 409,
+  "code": "scheduling.class_full",
+  "detail": "Spin on Tue 18:00 has no free spots.",
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+}
+```
+
+- `code` is stable and namespaced by module (`billing.allowance_used_up`, `checkin.waiver_not_signed`, ...). The apps translate errors by `code`, so wording never depends on the server.
+- Validation errors add `errors`: `{ "email": ["validation.email_invalid"] }`.
+- `traceId` finds the request in Application Insights.
+
+### Reliability
+
+- **Idempotency:** purchases, bookings, appointments and manual payments accept an `Idempotency-Key` header. The key and its response are kept for 24 hours; a retry returns the stored response instead of acting twice.
+- **Optimistic concurrency:** editable configuration (settings, offers, schedules, shifts, branding) returns an `ETag`; `PUT` / `PATCH` must send `If-Match`. A stale version returns `412`. Backed by Postgres `xmin`.
+- **Commands as sub-resources:** actions that aren't plain edits are `POST`s on the resource (`POST /bookings/{id}/cancel`, `POST /appointments/{id}/approve`). One endpoint, one handler, one clear intent.
+
+### Pagination
+
+| Style | Query | Used for |
+|---|---|---|
+| Cursor | `?cursor=...&limit=50` → `{ "items": [...], "nextCursor": "..." }` | Endless lists that grow while you read: check-ins, notifications, messages, workouts, audit log |
+| Pages | `?page=2&pageSize=25` → `{ "items": [...], "page": 2, "pageSize": 25, "totalCount": 312 }` | Admin tables where people jump around: members, payments, staff |
+
+### Filtering, sorting, export
+
+- Filters are query parameters (`?status=Active&locationId=...`); dates as `from` / `to`.
+- Sorting: `?sort=lastName` or `?sort=-createdAt` (descending).
+- Reports support `?format=csv` (Full analytics tier).
+
+### Rate limits
+
+| Endpoint | Limit |
+|---|---|
+| Login, forgot password | 5 per minute per IP |
+| Register | 3 per hour per IP |
+| QR scan (kiosk, front desk) | 60 per minute per device / user |
+| Public endpoints | 120 per minute per IP |
+| Everything else | 300 per minute per user |
+
+### Authentication
+
+- `POST /auth/login` returns a short-lived access token (JWT) and a refresh token.
+- Send `Authorization: Bearer <access token>`.
+- `POST /auth/refresh` rotates the refresh token (old one becomes invalid; reuse revokes the device's tokens).
+- Mobile stores tokens in SecureStore; the web keeps the access token in memory (see [ADR 0007](adr/0007-token-storage-web-vs-mobile.md)).
+
+### OpenAPI
+
+The built-in OpenAPI document is generated from the endpoints. Every endpoint has a stable `operationId`
+(e.g. `BookClass`), which becomes the function name in the TypeScript client generated into `packages/shared`.
+
+---
+
+## Part 2: Endpoints per module
+
+Paths in the module sections below are **relative to `/api/v1/gyms/{gymId}`** unless they start with `/me`,
+`/auth`, `/public`, `/kiosk`, `/admin`, `/webhooks`, `/invitations` or `/calendar` (those are relative to `/api/v1`).
+
+**Roles:** 👑 Owner · 🧑‍💼 Manager · 🛎️ FrontDesk · 🏋️ Trainer · 💆 Specialist · 🙋 Member · "staff" = any staff role.
+Managers, front desk, trainers and specialists act only at their assigned locations.
+
+### Identity and "me" (not tied to a gym)
+
+```
+POST   /auth/register
+POST   /auth/login
+POST   /auth/refresh
+POST   /auth/logout
+POST   /auth/logout-all
+POST   /auth/confirm-email
+POST   /auth/resend-confirmation
+POST   /auth/forgot-password
+POST   /auth/reset-password
+
+GET    /me                              profile
+PATCH  /me                              edit profile, language
+DELETE /me                              delete account (anonymize)
+POST   /me/photo/upload-url             short-lived Blob upload link
+GET    /me/gyms                         gyms I belong to + my roles there
+GET    /me/sessions                     my logged-in devices
+DELETE /me/sessions/{id}                log out one device
+POST   /me/push-devices                 register Expo push token
+DELETE /me/push-devices/{id}
+GET    /me/notification-preferences
+PUT    /me/notification-preferences
+GET    /me/calendar-feed                my private .ics URL
+GET    /calendar/{token}.ics            the feed (token in URL, for calendar apps)
+POST   /invitations/accept              accept a staff invitation token
+```
+
+### Public
+
+```
+GET /public/gyms?search=&city=              gym discovery
+GET /public/gyms/{slug}                     branding, locations, opening hours
+GET /public/gyms/{slug}/offers
+GET /public/gyms/{slug}/schedule?from=&to=
+GET /public/gyms/{slug}/staff               trainers and specialists
+GET /public/platform-plans                  LiftArena pricing
+```
+
+### Tenancy
+
+```
+POST   /api/v1/gyms                          create a gym (onboarding)              any user
+GET    /                                     gym details                            staff
+PATCH  /                                     name, time zone, language              👑
+GET    /onboarding                           setup checklist                        👑
+GET    /branding                                                                    staff
+PUT    /branding                             (ETag)                                 👑
+POST   /branding/upload-url                                                         👑
+GET    /settings                                                                    👑🧑‍💼
+PUT    /settings                             all GymSettings (ETag)                 👑🧑‍💼
+GET    /locations                                                                   staff
+POST   /locations                                                                   👑
+GET    /locations/{id}                                                              staff
+PATCH  /locations/{id}                                                              👑
+DELETE /locations/{id}                                                              👑
+PUT    /locations/{id}/hours                                                        👑🧑‍💼
+POST   /join                                 join this gym as a member              any user
+GET    /members?search=&status=&page=        member list                            👑🧑‍💼🛎️
+GET    /members/{gymUserId}                  profile, plans, check-ins, waiver      👑🧑‍💼🛎️
+PATCH  /members/{gymUserId}                  notes, status                          👑🧑‍💼
+GET    /staff                                                                       👑🧑‍💼
+DELETE /staff/{id}                           remove from gym                        👑🧑‍💼
+GET    /staff/invitations                                                           👑🧑‍💼
+POST   /staff/invitations                                                           👑🧑‍💼
+DELETE /staff/invitations/{id}                                                      👑🧑‍💼
+PUT    /staff/{id}/roles                                                            👑
+PUT    /staff/{id}/locations                                                        👑
+GET    /staff/{id}/profile                                                          all
+PUT    /staff/{id}/profile                                                          self, 👑🧑‍💼
+PUT    /staff/{id}/services                  appointment services offered           self, 👑🧑‍💼
+GET    /staff/{id}/availability                                                     all
+PUT    /staff/{id}/availability                                                     self, 👑🧑‍💼
+```
+
+### Catalog and billing
+
+```
+GET    /subscription                         our LiftArena plan                     👑
+POST   /subscription/checkout                Stripe Checkout for a platform plan    👑
+POST   /subscription/portal                  Stripe billing portal                  👑
+POST   /payments/connect                     Stripe Connect onboarding link         👑
+GET    /payments/account                     Connect status                         👑
+GET    /services                                                                    all
+POST   /services                                                                    👑🧑‍💼
+PATCH  /services/{id}                                                               👑🧑‍💼
+DELETE /services/{id}                                                               👑🧑‍💼
+GET    /plans                                offers (members see active only)       all
+POST   /plans                                with entitlements                      👑🧑‍💼
+GET    /plans/{id}                                                                  all
+PUT    /plans/{id}                           with entitlements (ETag)               👑🧑‍💼
+POST   /plans/{id}/archive                                                          👑🧑‍💼
+GET    /trainers?availableOn=                trainers with semi-personal room       🙋 staff
+POST   /plans/{planId}/purchase              buy by card → Payment Sheet data       🙋 (idempotent)
+POST   /members/{gymUserId}/plans            sell at the desk: Cash / BankTransfer  🛎️🧑‍💼👑 (idempotent)
+GET    /me/plans                             my plans here + remaining allowance    🙋
+GET    /member-plans/{id}                    details + usage                        plan owner, staff
+POST   /member-plans/{id}/cancel                                                    plan owner, 🛎️🧑‍💼👑
+POST   /member-plans/{id}/undo-cancel                                               plan owner, 🛎️🧑‍💼👑
+POST   /member-plans/{id}/renew              manual renewal                         🛎️🧑‍💼👑 (idempotent)
+POST   /member-plans/{id}/freeze                                                    plan owner, 🛎️🧑‍💼👑
+DELETE /member-plans/{id}/freezes/{freezeId}                                        plan owner, 🛎️🧑‍💼👑
+POST   /member-plans/{id}/trainer-change     switch at renewal                      plan owner
+DELETE /member-plans/{id}/trainer-change     cancel the pending switch              plan owner
+POST   /member-plans/{id}/reassign-trainer   immediate, audit-logged                👑🧑‍💼
+POST   /member-plans/{id}/override-commitment                                       👑🧑‍💼
+POST   /me/payment-method                    update card (Stripe SetupIntent)       🙋
+GET    /payments?member=&from=&to=&page=                                            👑🧑‍💼🛎️
+GET    /me/payments                          my receipts                            🙋
+POST   /payments/{id}/refund                                                        👑🧑‍💼
+GET    /promo-codes                                                                 👑🧑‍💼
+POST   /promo-codes                                                                 👑🧑‍💼
+PATCH  /promo-codes/{id}                                                            👑🧑‍💼
+DELETE /promo-codes/{id}                                                            👑🧑‍💼
+POST   /promo-codes/validate                                                        🙋 staff
+POST   /api/v1/webhooks/stripe               Stripe events → inbox                  Stripe signature
+```
+
+### Scheduling
+
+```
+GET    /locations/{id}/spaces                                                       all
+POST   /locations/{id}/spaces                                                       👑🧑‍💼
+PATCH  /spaces/{id}                                                                 👑🧑‍💼
+DELETE /spaces/{id}                                                                 👑🧑‍💼
+GET    /class-types                                                                 all
+POST   /class-types                                                                 👑🧑‍💼
+PATCH  /class-types/{id}                                                            👑🧑‍💼
+DELETE /class-types/{id}                                                            👑🧑‍💼
+GET    /class-schedules                                                             staff
+POST   /class-schedules                                                             👑🧑‍💼
+PUT    /class-schedules/{id}                 (ETag)                                 👑🧑‍💼
+DELETE /class-schedules/{id}                                                        👑🧑‍💼
+GET    /class-sessions?from=&to=&locationId=&classTypeId=                           all
+GET    /class-sessions/{id}                                                         all
+POST   /class-sessions                       one-off class                          👑🧑‍💼
+PATCH  /class-sessions/{id}                  substitute trainer, capacity           👑🧑‍💼
+POST   /class-sessions/{id}/cancel                                                  👑🧑‍💼
+POST   /class-sessions/{id}/bookings         book                                   🙋 (idempotent)
+POST   /bookings/{id}/cancel                                                        booker, 🛎️🧑‍💼👑
+GET    /me/bookings                                                                 🙋
+POST   /class-sessions/{id}/waitlist         join                                   🙋
+DELETE /waitlist/{id}                        leave                                  🙋
+POST   /waitlist/{id}/claim                  "first to claim" spot                  🙋
+GET    /class-sessions/{id}/roster           who's booked                           🏋️ (own class), 🛎️🧑‍💼👑
+POST   /bookings/{id}/attendance             attended / no-show                     🏋️ (own class), 🧑‍💼👑
+GET    /members/{id}/restrictions                                                   🛎️🧑‍💼👑
+POST   /restrictions/{id}/lift                                                      🛎️🧑‍💼👑
+GET    /services/{serviceId}/providers                                              all
+GET    /providers/{gymUserId}/slots?serviceId=&from=&to=                            all
+POST   /appointments                         request or book                        🙋 (idempotent)
+GET    /me/appointments                      as member                              🙋
+GET    /staff/me/appointments                as provider                            🏋️💆
+POST   /appointments/{id}/approve                                                   provider
+POST   /appointments/{id}/decline                                                   provider
+POST   /appointments/{id}/cancel                                                    member, provider, 🧑‍💼👑
+POST   /appointments/{id}/complete                                                  provider
+POST   /appointments/{id}/no-show                                                   provider
+POST   /appointment-series                   recurring request                      🙋
+POST   /appointment-series/{id}/approve                                             provider
+GET    /spaces/{id}/slots?date=              facility slots                         🙋 staff
+POST   /spaces/{id}/bookings                 book a facility slot                   🙋 (idempotent)
+POST   /facility-bookings/{id}/cancel                                               booker, 🛎️🧑‍💼👑
+```
+
+### Check-in and time clock
+
+```
+GET    /me/checkin-credential                QR secret for this phone               🙋 staff
+POST   /members/{id}/checkin-credential/revoke   lost phone                         🛎️🧑‍💼👑
+POST   /checkins/scan                        front desk scan                        🛎️
+POST   /checkins/manual                      dead phone, by name                    🛎️
+POST   /checkins/facility-use                record sauna etc. by hand              🛎️
+GET    /checkins?locationId=&cursor=         check-in history                       🛎️🧑‍💼👑
+GET    /locations/{id}/occupancy                                                    all (if enabled)
+GET    /devices                                                                     👑🧑‍💼
+POST   /devices                              register a kiosk → pairing code        👑🧑‍💼
+DELETE /devices/{id}                                                                👑🧑‍💼
+POST   /api/v1/kiosk/pair                    kiosk exchanges pairing code for token  pairing code
+POST   /api/v1/kiosk/scan                    kiosk scan                             device token
+GET    /time-clock/entries?staffId=&from=&to=                                       🧑‍💼👑, self
+PATCH  /time-clock/entries/{id}              correct, with reason                   🧑‍💼👑
+GET    /timesheets?from=&to=&locationId=&format=csv                                 🧑‍💼👑
+GET    /shifts?from=&to=&locationId=                                                🧑‍💼👑, staff (own)
+POST   /shifts                                                                      🧑‍💼👑
+PATCH  /shifts/{id}                          (ETag)                                 🧑‍💼👑
+DELETE /shifts/{id}                                                                 🧑‍💼👑
+POST   /shifts/publish                       publish a date range                   🧑‍💼👑
+POST   /shifts/copy-week                                                            🧑‍💼👑
+POST   /me/time-off                          request                                staff
+GET    /time-off?status=                                                            🧑‍💼👑, staff (own)
+POST   /time-off/{id}/approve                                                       🧑‍💼👑
+POST   /time-off/{id}/decline                                                       🧑‍💼👑
+```
+
+### Notifications
+
+```
+GET    /api/v1/me/notifications?gymId=&cursor=   inbox                              all
+GET    /api/v1/me/notifications/unread-count                                        all
+POST   /api/v1/me/notifications/{id}/read                                           all
+POST   /api/v1/me/notifications/read-all                                            all
+GET    /announcements                                                               👑🧑‍💼
+POST   /announcements/preview                → recipient count                      👑🧑‍💼
+POST   /announcements                        send now or schedule                   👑🧑‍💼
+DELETE /announcements/{id}                   scheduled only                         👑🧑‍💼
+GET    /saved-audiences                                                             👑🧑‍💼
+POST   /saved-audiences                                                             👑🧑‍💼
+DELETE /saved-audiences/{id}                                                        👑🧑‍💼
+```
+
+### Messaging
+
+```
+GET    /conversations                        mine                                   all
+POST   /conversations                        to the gym or a staff member           🙋; staff → assigned members
+GET    /conversations/{id}/messages?cursor=                                         participants
+POST   /conversations/{id}/messages                                                 participants
+PATCH  /messages/{id}                        own messages                           sender
+DELETE /messages/{id}                        own messages                           sender
+POST   /conversations/{id}/read                                                     participants
+POST   /conversations/{id}/block                                                    participants
+GET    /inbox                                gym's shared inbox                     🛎️🧑‍💼👑
+```
+
+### Training: the member's own (follows them across gyms)
+
+```
+GET    /me/exercises?search=
+POST   /me/exercises
+PATCH  /me/exercises/{id}                    rename
+POST   /me/exercises/{id}/archive
+GET    /me/workouts?cursor=
+GET    /me/workouts/open
+POST   /me/workouts                          start (or return the open one)
+GET    /me/workouts/{id}
+PATCH  /me/workouts/{id}
+DELETE /me/workouts/{id}
+POST   /me/workouts/{id}/finish
+POST   /me/workouts/{id}/exercises
+POST   /workout-exercises/{id}/sets          member or assigned trainer
+PATCH  /sets/{id}                            member, or trainer for own entries
+DELETE /sets/{id}                            member, or trainer for own entries
+GET    /me/progress/exercises/{id}           chart data
+GET    /me/body-measurements
+POST   /me/body-measurements
+```
+
+### Training: the trainer's side (assignment checked)
+
+```
+GET    /staff/me/members                     "My members", in the gym now on top    🏋️
+GET    /members/{id}/workouts?cursor=                                               🏋️ (assigned)
+GET    /members/{id}/workouts/open                                                  🏋️ (assigned)
+POST   /members/{id}/workouts                start or join the open workout         🏋️ (assigned)
+POST   /members/{id}/workouts/{workoutId}/exercises                                 🏋️ (assigned)
+GET    /members/{id}/exercises?search=       the member's exercise list             🏋️ (assigned)
+POST   /members/{id}/exercises               create in the member's list            🏋️ (assigned)
+GET    /members/{id}/progress/exercises/{exerciseId}                                🏋️ (assigned)
+```
+
+Sets use the shared `/workout-exercises/{id}/sets` and `/sets/{id}` endpoints above; the handler checks that the
+caller is the member or their currently assigned trainer.
+
+### Waivers
+
+```
+GET    /waivers/current                      text to sign                           all
+POST   /waivers                              publish a new version                  👑
+POST   /waivers/sign                                                                🙋
+GET    /members/{id}/waivers                                                        staff
+GET    /signed-waivers/{id}/pdf                                                     signer, staff
+```
+
+### Analytics and audit
+
+```
+GET    /analytics/overview?from=&to=&locationId=                                    👑🧑‍💼
+GET    /analytics/attendance-heatmap?from=&to=&locationId=                          👑🧑‍💼
+GET    /analytics/classes?from=&to=&locationId=&format=csv                          👑🧑‍💼 (Full tier)
+GET    /analytics/trainers?from=&to=&locationId=&format=csv                         👑🧑‍💼 (Full tier)
+GET    /analytics/revenue?from=&to=&locationId=&format=csv                          👑🧑‍💼 (Full tier)
+GET    /audit-log?from=&to=&action=&actorId=&cursor=                                👑; 🧑‍💼 own locations
+```
+
+### Platform admin
+
+```
+GET    /admin/gyms?search=&status=&page=
+GET    /admin/gyms/{id}
+GET    /admin/stats
+POST   /admin/gyms/{id}/suspend
+POST   /admin/gyms/{id}/reactivate
+POST   /admin/gyms/{id}/subscription/mark-paid   manual invoice paid
+       /admin/jobs                                Hangfire dashboard
+```
+
+### SignalR hub: `/hubs/live`
+
+| Client calls | Server sends |
+|---|---|
+| `WatchSession(sessionId)` / `UnwatchSession(sessionId)` | `SpotsChanged` |
+| `WatchOccupancy(locationId)` / `UnwatchOccupancy(locationId)` | `OccupancyChanged` |
+| `WatchFrontDesk(locationId)` (staff and kiosks only) | `CheckInRecorded` |
+| `JoinConversation(id)` / `LeaveConversation(id)` | `MessageReceived`, `MessageRead` |
+| *(personal group, joined automatically)* | `NotificationCreated`, `BookingUpdated`, `AppointmentUpdated` |
+
+Every join is authorized on the server. Messages are hints: clients refetch from the REST API.
