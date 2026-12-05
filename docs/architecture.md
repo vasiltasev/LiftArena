@@ -97,6 +97,7 @@ apps/api/
 │     ├─ Messaging/      conversations, messages
 │     ├─ Training/       exercises, workouts, body measurements
 │     ├─ Waivers/        templates, signed waivers, PDFs
+│     ├─ Sales/          products, stock ledger, front desk sales, cash drawer
 │     └─ Analytics/      summary tables, dashboard queries
 └─ tests/
    ├─ <Module>.UnitTests/
@@ -144,7 +145,7 @@ Scheduling/
 
 ### Database layout
 
-- **One PostgreSQL database, one schema per module** (`tenancy`, `identity`, `billing`, `scheduling`, `checkin`, `notifications`, `messaging`, `training`, `waivers`, `analytics`). Each module owns its migrations; one EF migration bundle applies them all before a release.
+- **One PostgreSQL database, one schema per module** (`tenancy`, `identity`, `billing`, `scheduling`, `checkin`, `notifications`, `messaging`, `training`, `waivers`, `sales`, `analytics`). Each module owns its migrations; one EF migration bundle applies them all before a release.
 - **No foreign keys across modules.** A cross-module reference (e.g. `ClassBooking.MemberPlanId`) is an ID whose correctness is guaranteed through the owning module's contract. Inside a module, full foreign keys.
 - **Consistency:** when one request touches two modules whose data must agree (Scheduling books a class, Billing records the usage), both run **in the same database transaction**. Side effects that may lag (notifications, analytics) go through the **outbox** and happen afterwards. See [ADR 0004](adr/0004-transactional-outbox-and-stripe-inbox.md).
 - **Tenant isolation:** EF Core global query filters plus Postgres row-level security on every tenant table. See [ADR 0002](adr/0002-shared-database-with-row-level-security.md).

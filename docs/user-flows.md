@@ -16,6 +16,7 @@ every module. Tables are described in [`diagrams/erd.md`](diagrams/erd.md), the 
 | 8 | [The owner checks how the gym is doing](#8-the-owner-checks-how-the-gym-is-doing) | Owner | Web |
 | 9 | [Switching trainer at renewal](#9-switching-trainer-at-renewal) | Member | Mobile |
 | 10 | [Logging a workout](#10-logging-a-workout) | Member, trainer | Mobile |
+| 11 | [A sale at the front desk](#11-a-sale-at-the-front-desk) | Front desk | Web |
 
 ---
 
@@ -244,6 +245,7 @@ sequenceDiagram
 - Partial unique index: one active booking per person per class.
 - Late cancellation (after the cutoff) keeps the usage and may count as a no-show.
 - SignalR only hints; the app refetches the class from the API.
+- **Minimum group size:** members see "Needs 2 more people to run". `MinGroupDecisionHours` before the start (e.g. 3 h) the worker checks the bookings: too few and no "Run anyway" from the trainer / manager → the session is cancelled, everyone booked gets the urgent "class cancelled" notification, usage is refunded, the waitlist is cleared. The trainer is told either way.
 
 ---
 
@@ -449,3 +451,56 @@ sequenceDiagram
 - Open workouts are finished automatically at the end of the day (gym time zone). Logging without checking in is allowed.
 - Progress: heaviest weight and estimated one-rep max per exercise over time, body weight trend, workout calendar. Records are calculated, not stored.
 - Workouts and exercises belong to the person, so they follow the member to another gym. Offline logging is a later improvement.
+
+---
+
+## 11. A sale at the front desk
+
+A simple point of sale with **no fiscal integration**: receipts are marked "Не е фискална сметка / Not a fiscal
+receipt". The front desk opens a cash drawer at the start of the shift, sells products, and closes the drawer by
+counting the cash.
+
+```mermaid
+sequenceDiagram
+    actor Desk as Front desk
+    actor Ana as Ana (member)
+    participant Web as Web app
+    participant API
+    participant DB as PostgreSQL
+    participant Stripe
+    participant Worker
+
+    Desk->>Web: Open cash drawer, starting cash 2.000 ден.
+    Web->>API: POST /cash-drawers/open
+    API->>DB: CashDrawerSession (one open per location)
+    Ana->>Desk: One water and a protein bar
+    Desk->>Web: Tap products, total 180 ден.
+    alt Cash or the gym's own card terminal
+        Desk->>Web: Method Cash (or Card)
+    else Card on file
+        Desk->>Web: Method CardOnFile (Ana's saved card)
+        Web->>API: (in the sale request)
+        API->>Stripe: Off-session charge on the gym's connected account
+    end
+    Web->>API: POST /sales (idempotency key)
+    Note over API,DB: One transaction
+    API->>DB: Sale + SaleLines, StockMovement -1 per product, Payment (Kind Sale)
+    API-->>Web: Non-fiscal receipt
+    opt Stock fell to the low-stock threshold
+        API->>DB: Outbox: LowStock
+        Worker-->>Desk: Notify managers: only 3 protein bars left
+    end
+    Note over Desk,Web: End of shift
+    Desk->>Web: Close drawer, counted 4.300 ден.
+    Web->>API: POST /cash-drawers/{id}/close
+    API->>DB: ExpectedCash 4.350, Difference -50
+    API-->>Web: Shift report with the difference
+```
+
+**Rules applied**
+- Stock is a ledger per location (`StockMovement`); a sale, its stock movements and its payment are saved in one transaction.
+- Walk-ins without an account can buy; the sale simply has no member.
+- Refunds are Owner / Manager only, return the stock automatically, and are written to the audit log.
+- Managers and owners see a cash drawer report with every shift's difference.
+- Product revenue appears in the owner dashboard. Members see product purchases among their receipts.
+- No product shop in the member app for now; sales happen at the desk.
