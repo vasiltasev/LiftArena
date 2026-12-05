@@ -11,6 +11,7 @@ Each module owns its tables, and other modules use it only through its interface
 - [Module 4: Check-in & Time Clock](#module-4-check-in--time-clock)
 - [Module 5: Notifications & Real-time](#module-5-notifications--real-time)
 - [Module 6: Analytics, Audit, Waivers, Workouts & Messaging](#module-6-analytics-audit-waivers-workouts--messaging)
+- [Module 7: Sales (point of sale)](#module-7-sales-point-of-sale)
 
 ## Overview
 
@@ -51,6 +52,10 @@ flowchart LR
         msg["Conversation"]
         stats["DailyGymStats"]
     end
+    subgraph M7["7 · Sales"]
+        sale["Sale"]
+        stock["StockMovement (ledger)"]
+    end
 
     gym --> loc
     gym --> gu
@@ -77,6 +82,10 @@ flowchart LR
     gu --> msg
     ci -. aggregated .-> stats
     pay -. aggregated .-> stats
+    gu --> sale
+    sale --> stock
+    sale --> pay
+    sale -. aggregated .-> stats
 ```
 
 `CanUse(gymUser, service, location, time)` is the single question every module asks Billing: it finds which of the
@@ -149,6 +158,7 @@ erDiagram
         int CancellationCutoffHours
         int WaitlistPromotionCutoffHours
         int AppointmentApprovalTimeoutHours
+        int MinGroupDecisionHours "check minimum class size this long before start"
         int NoShowLimit
         int NoShowWindowDays
         int NoShowBlockDays
@@ -395,8 +405,9 @@ erDiagram
         uuid MemberPlanId FK
         bigint Amount
         text Currency
-        text Kind "Plan|JoiningFee"
-        text Method "Card|Cash|BankTransfer"
+        uuid SaleId FK "POS sale (Module 7)"
+        text Kind "Plan|JoiningFee|Sale"
+        text Method "Card|Cash|BankTransfer|CardOnFile"
         text Status "Succeeded|Failed|Refunded|PartiallyRefunded"
         bigint RefundedAmount
         text StripePaymentIntentId
@@ -493,6 +504,7 @@ erDiagram
         text ImageUrl
         int DefaultDurationMinutes
         int DefaultCapacity
+        int DefaultMinParticipants "null = no minimum"
         bool IsActive
     }
     ClassSchedule {
@@ -506,6 +518,7 @@ erDiagram
         time StartTimeLocal
         int DurationMinutes
         int Capacity
+        int MinParticipants "overrides the class type"
         date ValidFrom
         date ValidUntil
     }
@@ -521,6 +534,9 @@ erDiagram
         timestamptz EndsAtUtc
         int Capacity
         int BookedCount
+        int MinParticipants "copied from schedule / type, editable"
+        bool RunAnyway "trainer or manager override"
+        timestamptz MinCheckedAt
         text Status "Scheduled|Cancelled|Completed"
         text CancellationReason
     }
@@ -631,6 +647,7 @@ erDiagram
 - Free appointment slots are calculated, never stored: availability − time off − appointments − classes taught.
 - `StaffTimeOff` (Module 4) also removes hours from free appointment slots.
 - Semi-personal training needs no booking table: members come during their trainer's hours (`TrainerAssignment` in Module 2, shifts in Module 4).
+- **Minimum group size:** `MinGroupDecisionHours` before a session starts, a background job compares `BookedCount` with `MinParticipants`. Too few and not `RunAnyway` → the session is cancelled, everyone booked gets the urgent "class cancelled" notification, usage is refunded and the waitlist cleared. `MinCheckedAt` records that the check ran.
 
 ---
 
@@ -869,6 +886,7 @@ erDiagram
         int Cancellations
         bigint Mrr
         bigint Revenue
+        bigint ProductRevenue "POS sales"
         int CheckIns
         int ClassBookings
         int ClassCapacity
@@ -1001,3 +1019,96 @@ erDiagram
 - One open workout per member at a time; member and trainer add to the same workout, and `WorkoutSet.LoggedByUserId` records who entered each set.
 - Personal records (heaviest weight, estimated one-rep max) are calculated from `WorkoutSet`, not stored.
 - In a `MemberGym` conversation the gym side is a shared inbox answered by front desk and managers.
+
+---
+
+## Module 7: Sales (point of sale)
+
+A simple point of sale for the front desk: drinks, supplements, merch, rentals. **No fiscal integration**: receipts
+are marked "Не е фискална сметка / Not a fiscal receipt"; in real life a gym records cash sales on its certified
+fiscal register alongside LiftArena.
+
+```mermaid
+erDiagram
+    Gym ||--o{ ProductCategory : has
+    ProductCategory ||--o{ Product : contains
+    Product ||--o{ StockMovement : "stock changes"
+    Location ||--o{ StockMovement : "stocked at"
+    Location ||--o{ Sale : "sold at"
+    GymUser |o--o{ Sale : "buys (empty = walk-in)"
+    Sale ||--|{ SaleLine : contains
+    Product ||--o{ SaleLine : ""
+    Sale ||--o{ Payment : "paid by"
+    Sale |o--o{ StockMovement : causes
+    Location ||--o{ CashDrawerSession : has
+    CashDrawerSession ||--o{ Sale : "cash sales in"
+
+    ProductCategory {
+        uuid Id PK
+        uuid GymId FK
+        text Name "Drinks, Supplements, Merch"
+    }
+    Product {
+        uuid Id PK
+        uuid GymId FK
+        uuid CategoryId FK
+        text Name
+        bigint Price
+        text ImageUrl
+        bool TrackStock
+        int LowStockThreshold
+        bool IsActive
+    }
+    StockMovement {
+        uuid Id PK
+        uuid GymId FK
+        uuid ProductId FK
+        uuid LocationId FK
+        int Delta "+24 delivery, -1 sale"
+        text Reason "Delivery|Sale|Return|Damaged|Correction"
+        uuid SaleId FK
+        uuid CreatedByGymUserId FK
+        timestamptz CreatedAt
+    }
+    Sale {
+        uuid Id PK
+        uuid GymId FK
+        uuid LocationId FK
+        uuid GymUserId FK "null for walk-ins"
+        uuid SoldByGymUserId FK
+        uuid CashDrawerSessionId FK
+        bigint Total
+        text Status "Completed|Refunded"
+        timestamptz CreatedAt
+    }
+    SaleLine {
+        uuid SaleId PK, FK
+        uuid ProductId PK, FK
+        uuid GymId FK
+        int Quantity
+        bigint UnitPrice "snapshot at sale time"
+        bigint LineTotal
+    }
+    CashDrawerSession {
+        uuid Id PK
+        uuid GymId FK
+        uuid LocationId FK
+        uuid OpenedByGymUserId FK
+        timestamptz OpenedAt
+        bigint OpeningCash
+        uuid ClosedByGymUserId FK
+        timestamptz ClosedAt
+        bigint ExpectedCash
+        bigint CountedCash
+        bigint Difference
+        text Notes
+    }
+```
+
+**Notes**
+- Stock is a **ledger** (`StockMovement`), per location: current stock = sum of `Delta`. Never a counter that gets overwritten.
+- A sale creates its `SaleLine`s, one `StockMovement` (−quantity) per tracked product, and one or more `Payment`s (`Kind = Sale`; methods `Cash`, `Card` on the gym's own terminal (recorded only), `CardOnFile` via Stripe) in one transaction.
+- Refunds: Owner / Manager only; stock returns automatically (`Reason = Return`); written to the audit log.
+- Cash drawer: front desk opens a session with starting cash and closes it by counting; `ExpectedCash` = opening cash + cash sales − cash refunds; `Difference` = counted − expected. One open session per location at a time.
+- A product falling to `LowStockThreshold` raises a low-stock notification to managers.
+- Product revenue flows into `DailyGymStats.ProductRevenue`.

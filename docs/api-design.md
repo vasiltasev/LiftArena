@@ -263,6 +263,7 @@ GET    /class-sessions/{id}                                                     
 POST   /class-sessions                       one-off class                          👑🧑‍💼
 PATCH  /class-sessions/{id}                  substitute trainer, capacity           👑🧑‍💼
 POST   /class-sessions/{id}/cancel                                                  👑🧑‍💼
+POST   /class-sessions/{id}/run-anyway       skip the minimum group size check      🏋️ (own class), 🧑‍💼👑
 POST   /class-sessions/{id}/bookings         book                                   🙋 (idempotent)
 POST   /bookings/{id}/cancel                                                        booker, 🛎️🧑‍💼👑
 GET    /me/bookings                                                                 🙋
@@ -409,6 +410,32 @@ GET    /analytics/trainers?from=&to=&locationId=&format=csv                     
 GET    /analytics/revenue?from=&to=&locationId=&format=csv                          👑🧑‍💼 (Full tier)
 GET    /audit-log?from=&to=&action=&actorId=&cursor=                                👑; 🧑‍💼 own locations
 ```
+
+### Sales (point of sale, no fiscal integration)
+
+```
+GET    /product-categories                                                          staff
+POST   /product-categories                                                          👑🧑‍💼
+PATCH  /product-categories/{id}                                                     👑🧑‍💼
+DELETE /product-categories/{id}                                                     👑🧑‍💼
+GET    /products?categoryId=&active=                                                staff
+POST   /products                                                                    👑🧑‍💼
+PATCH  /products/{id}                                                               👑🧑‍💼
+GET    /stock?locationId=                    current stock per product              staff
+POST   /stock-movements                      delivery, damaged, correction          👑🧑‍💼 (🛎️ deliveries)
+GET    /stock-movements?productId=&locationId=&cursor=                              👑🧑‍💼
+POST   /sales                                sell at the desk                       🛎️🧑‍💼👑 (idempotent)
+GET    /sales?locationId=&from=&to=&page=                                           🛎️🧑‍💼👑
+GET    /sales/{id}                           receipt (non-fiscal)                   staff, buyer
+POST   /sales/{id}/refund                    stock returns automatically            👑🧑‍💼
+GET    /cash-drawers/current?locationId=                                            🛎️🧑‍💼👑
+POST   /cash-drawers/open                    starting cash                          🛎️🧑‍💼👑
+POST   /cash-drawers/{id}/close              counted cash → difference              🛎️🧑‍💼👑
+GET    /cash-drawers?locationId=&from=&to=   shift report with differences          🧑‍💼👑
+```
+
+Members see their product purchases among their receipts (`GET /me/payments`). There is no product shop in the
+member app for now.
 
 ### Platform admin
 
