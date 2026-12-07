@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public face of the Identity module: what other modules may ask about people, and its public events. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>

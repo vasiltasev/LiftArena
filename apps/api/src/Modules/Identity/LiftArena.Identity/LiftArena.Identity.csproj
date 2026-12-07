@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Identity implementation: accounts, login, tokens, sessions. Everything internal except IdentityModule.
+       ASP.NET Core Identity (UserManager, password hasher, token providers) and Data Protection ship with the
+       Microsoft.AspNetCore.App framework, so only the JWT bearer handler is an extra package. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+    <ProjectReference Include="..\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Notifications\LiftArena.Notifications.Contracts\LiftArena.Notifications.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

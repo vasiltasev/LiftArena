@@ -29,6 +29,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+    <ProjectReference Include="..\Modules\Identity\LiftArena.Identity\LiftArena.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Identity\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Notifications\LiftArena.Notifications\LiftArena.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Notifications\LiftArena.Notifications.Contracts\LiftArena.Notifications.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Tenancy\LiftArena.Tenancy\LiftArena.Tenancy.csproj" />

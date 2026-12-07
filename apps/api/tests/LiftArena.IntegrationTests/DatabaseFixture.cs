@@ -74,6 +74,13 @@ public sealed class ApiFactory(string databaseConnectionString, string migration
         builder.UseSetting("Messaging:PollingEnabled", "false");
         builder.UseSetting("Jobs:ServerEnabled", "false");
 
+        // Every test request comes from the same (empty) IP, so the real limits would trip across tests; one test
+        // checks the limits with its own low settings.
+        foreach (var policy in new[] { "auth-login", "auth-register", "auth-email" })
+        {
+            builder.UseSetting($"RateLimits:{policy}:PermitLimit", "100000");
+        }
+
         builder.ConfigureTestServices(services => services
             .AddAuthentication(TestLogin.SchemeName)
             .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, TestLogin>(TestLogin.SchemeName, _ => { }));

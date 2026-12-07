@@ -76,6 +76,7 @@ public static class ApiPlatform
         app.UseSerilogRequestLogging();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter(); // after routing (WebApplication adds it first), so per-endpoint policies apply
 
         if (app.Environment.IsDevelopment())
         {

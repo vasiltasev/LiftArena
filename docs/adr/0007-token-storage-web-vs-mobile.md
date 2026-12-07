@@ -20,6 +20,16 @@ browsers increasingly block cookies sent across sites, so cookie-based refresh w
 - **Web, later (own domain):** `app.<domain>` and `api.<domain>` are the same site, so the refresh token moves to an `httpOnly`, `Secure`, `SameSite` cookie.
 - Refresh tokens are stored hashed in the database, per device, which also powers "log out of all devices".
 
+## Implementation (#19)
+
+- **Access token:** JWT, HMAC-SHA256, 15 minutes; claims `sub`, `sid` (session), `email`, `platform_admin` when set. No gym roles (looked up per request).
+- **Sessions:** one `UserSession` per logged-in device (listed and revocable under `/me/sessions`). Each refresh token belongs to a session; refreshing replaces it (`ReplacedByTokenId`) and slides the session's 30-day expiry.
+- **Reuse detection:** presenting a replaced token ends the whole session. The token row is locked (`SELECT ... FOR UPDATE`) during rotation, so two parallel refreshes with one token can't both succeed (clients refresh single-flight; the web also across tabs with the Web Locks API).
+- **Storage:** only the SHA-256 hash of a refresh token is stored. Tokens are 256 random bits, so no salt or slow hash is needed (that is for guessable passwords); a leaked database yields no usable tokens.
+- **Endings:** logout (one session), logout-all, revoke from "my sessions", password reset (all sessions), token reuse (that session).
+- **Confirmation / reset links** are ASP.NET Core Identity Data Protection tokens (they include the security stamp, so a reset link dies once the password changes). The worker creates them, the API checks them, so the key ring is shared through the database (`identity.data_protection_keys`; encrypted with Key Vault in Azure, #12).
+- Login requires a confirmed email; 5 wrong passwords lock the account for 15 minutes; rate limits per IP on login, register and account emails.
+
 ## Alternatives
 
 - **`httpOnly` cookies now.** The safest option on paper, but cross-site cookies on two different public suffixes are unreliable in modern browsers.

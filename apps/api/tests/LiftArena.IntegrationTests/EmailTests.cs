@@ -21,6 +21,7 @@ namespace LiftArena.IntegrationTests;
 /// Email (#18) in the real host: an outbox event's handler sends through IEmailService, the delivery log stops
 /// duplicates, failures are recorded and retried, and nothing is sent inside a request.
 /// </summary>
+[Collection(OutboxCollection.Name)]
 public sealed class EmailTests(DatabaseFixture fixture) : IAsyncLifetime
 {
     private readonly CapturingSender _sender = new();

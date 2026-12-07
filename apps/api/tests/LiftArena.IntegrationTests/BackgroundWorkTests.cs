@@ -13,6 +13,7 @@ using Npgsql;
 namespace LiftArena.IntegrationTests;
 
 /// <summary>Worker mode, Hangfire storage and the jobs dashboard, in the real host against the migrated database.</summary>
+[Collection(OutboxCollection.Name)]
 public sealed class BackgroundWorkTests(DatabaseFixture fixture)
 {
     private CancellationToken Ct => TestContext.Current.CancellationToken;

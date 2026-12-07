@@ -116,6 +116,18 @@ table before creating it.
   inbox, runs due Hangfire jobs and exits (Azure: a Container Apps Job every 5 minutes). `--mode migrate` installs
   Hangfire's tables in the `hangfire` schema.
 
+## Accounts and login (Identity module, #19)
+
+- `POST /api/v1/auth/register` → confirmation email (Mailpit locally) → `POST /auth/confirm-email` → `POST /auth/login`
+  returns `{ accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt }`. Send `Authorization: Bearer <accessToken>`;
+  renew with `POST /auth/refresh` (rotates). Sessions: `GET /api/v1/me/sessions`, `DELETE /me/sessions/{id}`.
+- **Demo accounts** (Development, created by `--mode migrate`): `admin@liftarena.local` (platform admin) and
+  `owner@ironpeak.local`, password `LiftArena-demo-1`.
+- Settings `Auth:*`: `SigningKey` (32+ bytes; Development has one in appsettings, Azure reads Key Vault), lifetimes,
+  `WebBaseUrl` for email links. Validated at startup.
+- Rate limits per IP (`RateLimits:{policy}:PermitLimit|Window`): login 5/min, register 3/h, account emails 5/min.
+- In integration tests the `X-Test-User` header still signs a user in directly; without it the real JWT is checked.
+
 ## Email (Notifications module, #18)
 
 - **Send** from an outbox handler only: `IEmailService.SendAsync(new EmailRequest(to, name, "mk", gymId, new ReceiptContent(...), dedupeKey))`.

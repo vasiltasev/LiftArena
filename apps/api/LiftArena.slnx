@@ -6,6 +6,10 @@
     <Project Path="src/BuildingBlocks/LiftArena.SharedKernel/LiftArena.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/LiftArena.Identity.Contracts/LiftArena.Identity.Contracts.csproj" />
+    <Project Path="src/Modules/Identity/LiftArena.Identity/LiftArena.Identity.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Notifications/">
     <Project Path="src/Modules/Notifications/LiftArena.Notifications.Contracts/LiftArena.Notifications.Contracts.csproj" />
     <Project Path="src/Modules/Notifications/LiftArena.Notifications/LiftArena.Notifications.csproj" />
