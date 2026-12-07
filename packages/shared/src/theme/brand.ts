@@ -1,4 +1,12 @@
-import { formatHex, oklch, parse, wcagContrast } from 'culori';
+import { formatHex, modeLrgb, modeOklab, modeOklch, modeRgb, parse, useMode, wcagContrast } from 'culori/fn';
+
+// culori's tree-shakable entry: register only the colour spaces used here (hex/rgb in, OKLCH for lightness, linear
+// RGB for WCAG luminance) instead of all ~30, which keeps ~100 kB out of every app bundle.
+// (`useMode` is culori's function name, not a React hook.)
+useMode(modeRgb);
+useMode(modeLrgb);
+useMode(modeOklab);
+const oklch = useMode(modeOklch);
 import { neutral, semanticColors, type ColorMode, type HeadingFont } from './tokens';
 
 /** What a gym chooses (GymBranding). Everything else is computed, so text stays readable on any brand. */

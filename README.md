@@ -101,4 +101,10 @@ The migrate step runs as the database owner and gives the app role `liftarena_ap
 always connects as that restricted role, so row-level security applies locally too. More in
 [`apps/api/README.md`](apps/api/README.md).
 
-How to run the web and mobile apps is added as each part is built.
+Web app (with the API running as above; `/api` is proxied to port 5080):
+
+```bash
+pnpm --filter @liftarena/web dev                     # http://localhost:5173
+```
+
+More in [`apps/web/README.md`](apps/web/README.md). How to run the mobile app is added when it is built.

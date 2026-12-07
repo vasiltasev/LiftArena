@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+
+/*
+ * Theming (design/DESIGN.md → "Mapping to code").
+ *
+ * No colour is written in a component. The actual values are CSS variables (--color-bg-surface, --brand-primary, ...)
+ * that ThemeProvider writes onto <html> at runtime from @liftarena/shared/theme: the semantic tokens for the current
+ * mode plus the current gym's computed brand. Changing gym or mode only swaps variables; no CSS is rebuilt.
+ *
+ * `@theme inline` turns those variables into Tailwind utilities. "inline" makes a utility use the variable itself
+ * (bg-primary → background: var(--brand-primary)) instead of a value frozen at build time, so a runtime change applies.
+ *
+ * Two name sets point at the same tokens:
+ * - shadcn/ui's names (background, primary, muted, ring, ...), so its generated components work unchanged.
+ * - LiftArena's own (surface, canvas, success-subtle, ...) for everything else.
+ */
+
+/* Dark mode follows the data-theme attribute ThemeProvider sets (light / dark / system resolved), not only the OS. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  /* shadcn/ui names */
+  --color-background: var(--color-bg-canvas);
+  --color-foreground: var(--color-text-primary);
+  --color-card: var(--color-bg-surface);
+  --color-card-foreground: var(--color-text-primary);
+  --color-popover: var(--color-bg-surface-raised);
+  --color-popover-foreground: var(--color-text-primary);
+  --color-primary: var(--brand-primary);
+  --color-primary-foreground: var(--brand-on-primary);
+  --color-secondary: var(--color-bg-muted);
+  --color-secondary-foreground: var(--color-text-primary);
+  --color-muted: var(--color-bg-muted);
+  --color-muted-foreground: var(--color-text-secondary);
+  --color-accent: var(--color-bg-muted);
+  --color-accent-foreground: var(--color-text-primary);
+  --color-destructive: var(--color-status-danger-text);
+  --color-border: var(--color-border-default);
+  --color-input: var(--color-border-strong);
+  --color-ring: var(--color-border-focus);
+
+  /* LiftArena names */
+  --color-canvas: var(--color-bg-canvas);
+  --color-surface: var(--color-bg-surface);
+  --color-surface-raised: var(--color-bg-surface-raised);
+  --color-inverse: var(--color-bg-inverse);
+  --color-subtle: var(--color-text-muted);
+  --color-disabled: var(--color-text-disabled);
+  --color-strong: var(--color-border-strong);
+  --color-primary-hover: var(--brand-primary-hover);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-on-brand-secondary: var(--brand-on-secondary);
+  --color-brand-accent: var(--brand-accent);
+  --color-on-brand-accent: var(--brand-on-accent);
+  --color-success-subtle: var(--color-status-success-subtle);
+  --color-success-text: var(--color-status-success-text);
+  --color-success: var(--color-status-success-solid);
+  --color-on-success: var(--color-status-success-on-solid);
+  --color-warning-subtle: var(--color-status-warning-subtle);
+  --color-warning-text: var(--color-status-warning-text);
+  --color-warning: var(--color-status-warning-solid);
+  --color-on-warning: var(--color-status-warning-on-solid);
+  --color-danger-subtle: var(--color-status-danger-subtle);
+  --color-danger-text: var(--color-status-danger-text);
+  --color-danger: var(--color-status-danger-solid);
+  --color-on-danger: var(--color-status-danger-on-solid);
+  --color-info-subtle: var(--color-status-info-subtle);
+  --color-info-text: var(--color-status-info-text);
+  --color-info: var(--color-status-info-solid);
+  --color-on-info: var(--color-status-info-on-solid);
+
+  /* Body text is always Inter; headings use the gym's preset font (every preset supports Cyrillic). */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--brand-font-heading), 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  /* Radius scale from DESIGN.md */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+}
