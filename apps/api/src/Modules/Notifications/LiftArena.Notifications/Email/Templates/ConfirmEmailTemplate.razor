@@ -1,0 +1,11 @@
+<EmailLayout Frame="Frame">
+    <p style="margin:0 0 16px;">@L["ConfirmEmail_Intro", Frame.Branding.Name]</p>
+    <EmailButton Branding="Frame.Branding" Url="Model.ConfirmUrl" Text="@L["ConfirmEmail_Button"]" />
+    <p style="margin:0;color:@EmailColors.TextSecondary;">@L["ConfirmEmail_Ignore"]</p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public EmailFrame Frame { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ConfirmEmailContent Model { get; set; } = null!;
+}

@@ -800,6 +800,21 @@ erDiagram
         timestamptz CreatedAt
         timestamptz ReadAt
     }
+    EmailMessage {
+        uuid Id PK
+        text DedupeKey UK "event + template + recipient"
+        text ToAddress
+        text Template "ConfirmEmail, Receipt, ..."
+        char2 Language
+        uuid TenantGymId "the gym it is about (no RLS)"
+        text Subject
+        text Status "Pending, Sent, Failed"
+        text Provider "smtp, brevo"
+        text ProviderReference "provider's message ID"
+        int Attempts
+        text LastError
+        timestamptz SentAt
+    }
     NotificationDelivery {
         uuid Id PK
         uuid NotificationId FK
@@ -863,6 +878,7 @@ erDiagram
 - `OutboxConsumer` records which handlers already handled a message: a retry runs only the handlers that failed.
 - Delivered outbox rows are deleted after 7 days, inbox rows after 30 days (daily Hangfire job).
 - Unique key per event + user + channel on deliveries: a retried event never sends the same message twice.
+- `EmailMessage` (#18, Phase 1) is the email delivery log: written as `Pending` before the provider is called, so an outbox retry finds it by `DedupeKey` and never sends an email twice. In Phase 3 email becomes one channel of `NotificationDelivery`; the log stays the email-specific record.
 - Quiet hours (22:00–08:00 local) and the SMS quota show up as `Skipped` / held deliveries with a `SkipReason`.
 - `AudienceFilter` is turned into a parameterized query in code, never concatenated SQL.
 - Hangfire creates and manages its own tables (job storage); they are not part of this model.

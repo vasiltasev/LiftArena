@@ -142,15 +142,37 @@ public static class RecurringJobs
     }
 }
 
-internal sealed class RecurringJobsRegistration(IRecurringJobManager jobs) : IHostedService
+/// <summary>
+/// Registers the recurring jobs when the API starts, in the background: if the database isn't reachable yet (cold start,
+/// failover), the API still starts and serves /health/live, and registration retries every 30 seconds until it works.
+/// </summary>
+internal sealed partial class RecurringJobsRegistration(IRecurringJobManager jobs, ILogger<RecurringJobsRegistration> logger)
+    : BackgroundService
 {
-    public Task StartAsync(CancellationToken cancellationToken)
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        RecurringJobs.Register(jobs);
-        return Task.CompletedTask;
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                RecurringJobs.Register(jobs);
+                return;
+            }
+#pragma warning disable CA1031 // Never let job registration crash the API; retry instead.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogRegistrationFailed(ex, RetryDelay);
+            }
+
+            await Task.Delay(RetryDelay, stoppingToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
     }
 
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Registering recurring jobs failed (database not reachable?); retrying in {Delay}")]
+    private partial void LogRegistrationFailed(Exception exception, TimeSpan delay);
 }
 
 /// <summary>Daily: deletes delivered outbox (7 days) and inbox (30 days) messages.</summary>

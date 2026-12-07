@@ -15,4 +15,10 @@ internal sealed class TenancyApi(TenancyDbContext db) : ITenancyApi
             .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status))
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<GymSummary?> GetGymByIdAsync(Guid gymId, CancellationToken cancellationToken) =>
+        await db.Gyms
+            .Where(g => g.Id == gymId)
+            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status))
+            .FirstOrDefaultAsync(cancellationToken);
 }

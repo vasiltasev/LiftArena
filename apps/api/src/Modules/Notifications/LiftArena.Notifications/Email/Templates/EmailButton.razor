@@ -1,0 +1,21 @@
+@* A "bulletproof" button: a table cell with the brand background (works in Outlook too), the text colour computed for
+   contrast, and the plain link below in case the button doesn't render. *@
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+    <tr>
+        <td style="background:@Branding.PrimaryColor;border-radius:10px;">
+            <a href="@Url" style="display:inline-block;padding:12px 24px;font-family:@EmailLayout.Fonts;font-size:16px;font-weight:600;color:@Branding.OnPrimaryColor;text-decoration:none;">@Text</a>
+        </td>
+    </tr>
+</table>
+<p style="margin:0 0 16px;font-size:13px;line-height:20px;color:@EmailColors.TextSecondary;">
+    @L["ButtonFallback"]<br />
+    <a href="@Url" style="color:@EmailColors.TextSecondary;word-break:break-all;">@Url</a>
+</p>
+
+@code {
+    [Parameter, EditorRequired] public EmailBranding Branding { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Uri Url { get; set; } = null!;
+
+    [Parameter, EditorRequired] public string Text { get; set; } = null!;
+}

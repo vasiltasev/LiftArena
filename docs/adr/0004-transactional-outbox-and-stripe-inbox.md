@@ -37,6 +37,8 @@ or while the API is waking up from scale-to-zero.
 - **Polling, not Hangfire, for the outbox.** The API polls every 2 seconds (Hangfire's recurring jobs run at most once a minute, too slow for a booking confirmation); worker mode drains the outbox and inbox, then runs due Hangfire jobs, then exits. Hangfire (Postgres storage, own `hangfire` schema installed by `--mode migrate`) runs scheduled and recurring jobs. Dashboard: `/admin/jobs`, platform admins only (in Development also local requests).
 - **Generic inbox.** `inbox_messages` (`source` + `external_key` unique) replaces a Stripe-specific table, so other webhooks (delivery reports, ...) can use it too. One `IInboxHandler` per source and type; types nobody handles are marked processed.
 
+**Email (#18).** The Notifications module's `IEmailService` may only be called from outbox handlers; it throws inside an HTTP request. Its delivery log (`notifications.email_messages`, unique dedupe key, written before the provider is called) is the idempotent-consumer key for email. **Secrets never go into the outbox:** a handler creates confirmation / reset tokens when it sends the email, so the outbox only says "send a confirmation to user X" (and its rows are kept 7 days).
+
 ## Alternatives
 
 - **Send side effects directly inside the request.** Simple, but slow requests and both failure cases above.

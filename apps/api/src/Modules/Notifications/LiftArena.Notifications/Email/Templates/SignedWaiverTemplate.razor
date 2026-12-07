@@ -1,0 +1,10 @@
+<EmailLayout Frame="Frame">
+    <p style="margin:0 0 16px;">@L["SignedWaiver_Intro", Model.WaiverTitle, Model.Version, EmailFormat.Date(Model.SignedAt, Frame.TimeZone, Frame.Culture)]</p>
+    <p style="margin:0;color:@EmailColors.TextSecondary;">@L["SignedWaiver_Keep"]</p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public EmailFrame Frame { get; set; } = null!;
+
+    [Parameter, EditorRequired] public SignedWaiverContent Model { get; set; } = null!;
+}

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- Email texts, Macedonian. Placeholders {0}, {1} are filled in the templates. -->
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Greeting" xml:space="preserve"><value>Здраво {0},</value></data>
+  <data name="GreetingNoName" xml:space="preserve"><value>Здраво,</value></data>
+  <data name="Footer" xml:space="preserve"><value>Ја добивате оваа порака поради вашата сметка во {0}.</value></data>
+  <data name="SentBy" xml:space="preserve"><value>Испратено од LiftArena</value></data>
+  <data name="ButtonFallback" xml:space="preserve"><value>Ако копчето не работи, копирајте ја оваа врска во прелистувачот:</value></data>
+  <data name="ConfirmEmail_Subject" xml:space="preserve"><value>Потврдете ја вашата е-пошта</value></data>
+  <data name="ConfirmEmail_Intro" xml:space="preserve"><value>Добредојдовте во {0}! Потврдете ја вашата адреса за е-пошта за да знаеме дека сте вие.</value></data>
+  <data name="ConfirmEmail_Button" xml:space="preserve"><value>Потврди е-пошта</value></data>
+  <data name="ConfirmEmail_Ignore" xml:space="preserve"><value>Ако не сте создале сметка, занемарете ја оваа порака.</value></data>
+  <data name="ResetPassword_Subject" xml:space="preserve"><value>Ресетирајте ја лозинката</value></data>
+  <data name="ResetPassword_Intro" xml:space="preserve"><value>Добивме барање за ресетирање на лозинката на вашата сметка во {0}.</value></data>
+  <data name="ResetPassword_Button" xml:space="preserve"><value>Избери нова лозинка</value></data>
+  <data name="ResetPassword_Expiry" xml:space="preserve"><value>Врската важи {0} минути.</value></data>
+  <data name="ResetPassword_Ignore" xml:space="preserve"><value>Ако не сте го побарале ова, занемарете ја пораката; лозинката останува иста.</value></data>
+  <data name="StaffInvitation_Subject" xml:space="preserve"><value>{0} ве покани во {1}</value></data>
+  <data name="StaffInvitation_Intro" xml:space="preserve"><value>{0} ве покани да се приклучите на {1} како {2}.</value></data>
+  <data name="StaffInvitation_Button" xml:space="preserve"><value>Прифати ја поканата</value></data>
+  <data name="StaffInvitation_Expiry" xml:space="preserve"><value>Поканата истекува на {0}.</value></data>
+  <data name="Role_Owner" xml:space="preserve"><value>сопственик</value></data>
+  <data name="Role_Manager" xml:space="preserve"><value>менаџер</value></data>
+  <data name="Role_FrontDesk" xml:space="preserve"><value>рецепционер</value></data>
+  <data name="Role_Trainer" xml:space="preserve"><value>тренер</value></data>
+  <data name="Role_Specialist" xml:space="preserve"><value>специјалист</value></data>
+  <data name="Role_Member" xml:space="preserve"><value>член</value></data>
+  <data name="Receipt_Subject" xml:space="preserve"><value>Сметка {0} од {1}</value></data>
+  <data name="Receipt_Intro" xml:space="preserve"><value>Ви благодариме за плаќањето. Ова е вашата сметка.</value></data>
+  <data name="Receipt_Number" xml:space="preserve"><value>Број на сметка</value></data>
+  <data name="Receipt_Date" xml:space="preserve"><value>Датум</value></data>
+  <data name="Receipt_Method" xml:space="preserve"><value>Начин на плаќање</value></data>
+  <data name="Receipt_Item" xml:space="preserve"><value>Ставка</value></data>
+  <data name="Receipt_Quantity" xml:space="preserve"><value>Кол.</value></data>
+  <data name="Receipt_Amount" xml:space="preserve"><value>Износ</value></data>
+  <data name="Receipt_Total" xml:space="preserve"><value>Вкупно</value></data>
+  <data name="Receipt_NotFiscal" xml:space="preserve"><value>Не е фискална сметка / Not a fiscal receipt</value></data>
+  <data name="Method_Card" xml:space="preserve"><value>Картичка</value></data>
+  <data name="Method_Cash" xml:space="preserve"><value>Готовина</value></data>
+  <data name="Method_BankTransfer" xml:space="preserve"><value>Банкарски трансфер</value></data>
+  <data name="SignedWaiver_Subject" xml:space="preserve"><value>Вашата потпишана изјава за {0}</value></data>
+  <data name="SignedWaiver_Intro" xml:space="preserve"><value>Ви благодариме што ја потпишавте „{0}“ (верзија {1}) на {2}. Копија е прикачена како PDF.</value></data>
+  <data name="SignedWaiver_Keep" xml:space="preserve"><value>Чувајте ја за вашата евиденција.</value></data>
+</root>

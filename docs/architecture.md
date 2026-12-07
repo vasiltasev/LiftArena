@@ -93,7 +93,7 @@ apps/api/
 │     ├─ Billing/        services, offers, entitlements, CanUse, member plans, payments, Stripe
 │     ├─ Scheduling/     spaces, classes, bookings, waitlist, appointments, facilities
 │     ├─ CheckIn/        QR, kiosks, check-ins, time clock, shifts, time off
-│     ├─ Notifications/  notifications, deliveries, preferences, announcements
+│     ├─ Notifications/  email now (#18); notifications, deliveries, preferences, announcements in Phase 3
 │     ├─ Messaging/      conversations, messages
 │     ├─ Training/       exercises, workouts, body measurements
 │     ├─ Waivers/        templates, signed waivers, PDFs
