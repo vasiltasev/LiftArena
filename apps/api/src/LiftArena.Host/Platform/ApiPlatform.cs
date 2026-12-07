@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using LiftArena.SharedKernel.Web;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -15,19 +16,50 @@ public static class ApiPlatform
         services.AddSingleton(TimeProvider.System);
 
         // Enums travel as strings ("Trial"), never numbers, so clients don't depend on enum order.
-        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        // Numbers must be JSON numbers: the web default also accepts "42" as a string, which makes the OpenAPI document
+        // (and so the generated TypeScript types) say "number | string" everywhere.
+        services.ConfigureHttpJsonOptions(o =>
+        {
+            o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+        });
 
         // Every error response is RFC 7807 ProblemDetails with a machine-readable code. ASP.NET adds the traceId,
         // so a user's error report can be matched to the request's logs and trace.
         services.AddProblemDetails(o => o.CustomizeProblemDetails = context =>
             context.ProblemDetails.Extensions.TryAdd("code", DefaultCode(context.ProblemDetails.Status)));
 
-        services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
+        services.AddOpenApi(o =>
         {
-            document.Info.Title = "LiftArena API";
-            document.Info.Version = "v1";
-            return Task.CompletedTask;
-        }));
+            o.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info.Title = "LiftArena API";
+                document.Info.Version = "v1";
+                return Task.CompletedTask;
+            });
+
+            // Tenant endpoints get {gymId} from the route group, and the tenant filter reads it, so handlers usually don't
+            // bind it and ASP.NET wouldn't document it. Declare it on every such operation so the document stays valid
+            // and generated clients take gymId as an argument.
+            o.AddOperationTransformer((operation, context, _) =>
+            {
+                var route = context.Description.RelativePath ?? string.Empty;
+                var declared = operation.Parameters?.Any(p => p.Name == "gymId") ?? false;
+                if (route.Contains("{gymId", StringComparison.Ordinal) && !declared)
+                {
+                    operation.Parameters ??= [];
+                    operation.Parameters.Insert(0, new OpenApiParameter
+                    {
+                        Name = "gymId",
+                        In = ParameterLocation.Path,
+                        Required = true,
+                        Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" },
+                    });
+                }
+
+                return Task.CompletedTask;
+            });
+        });
 
         // Checks tagged "ready" (database, ...) are registered next to the part they check (see AddDatabase).
         services.AddHealthChecks();

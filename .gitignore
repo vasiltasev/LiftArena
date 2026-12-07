@@ -14,6 +14,7 @@ obj/
 TestResults/
 
 # Node / Expo / pnpm
+packages/shared/src/api/generated/
 node_modules/
 dist/
 .expo/

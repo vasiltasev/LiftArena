@@ -19,7 +19,7 @@ COPY src/Modules/Tenancy/LiftArena.Tenancy.Contracts/LiftArena.Tenancy.Contracts
 RUN dotnet restore src/LiftArena.Host/LiftArena.Host.csproj
 
 COPY src/ src/
-RUN dotnet publish src/LiftArena.Host/LiftArena.Host.csproj -c Release -o /app/publish --no-restore
+RUN dotnet publish src/LiftArena.Host/LiftArena.Host.csproj -c Release -o /app/publish --no-restore -p:OpenApiGenerateDocuments=false
 
 # ---------------------------------------------------------------- runtime
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

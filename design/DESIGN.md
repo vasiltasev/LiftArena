@@ -112,7 +112,7 @@ What a gym sets in onboarding / Settings → Branding (`GymBranding` table), and
 | Logo | Gym (upload) | SVG or PNG, at least 512 px, transparent background recommended; shown at 32 px (app header), 64 px (gym picker, kiosk idle), 120 px (public page); the gym name in `heading/3` is the fallback when there is no logo |
 
 **Contrast check when saving branding:** the Branding page shows a live preview (button, tab bar, badge) in light and
-dark mode. If `on-primary` can't reach 4.5:1 with either white or near-black (mid-tone colors like `#4C9A2A`), the gym
+dark mode. If `on-primary` can't reach 4.5:1 with either white or near-black (only a narrow band of mid-luminance colors, e.g. grey `#777777`; a mid green like `#4C9A2A` still works with near-black text), the gym
 sees a warning and a suggested darker or lighter shade. Saving is still allowed, because the computed dark-mode value
 and the "never color alone" rule keep the app usable.
 

@@ -1,0 +1,37 @@
+{
+  "common": {
+    "appName": "LiftArena",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "save": "Save",
+    "cancel": "Cancel",
+    "back": "Back",
+    "offline": "You're offline. Showing the last saved data."
+  },
+  "language": {
+    "label": "Language",
+    "mk": "Македонски",
+    "en": "English"
+  },
+  "errors": {
+    "common": {
+      "bad_request": "The request couldn't be processed.",
+      "unauthorized": "Please sign in to continue.",
+      "forbidden": "You don't have permission to do that.",
+      "not_found": "We couldn't find that.",
+      "method_not_allowed": "That action isn't supported.",
+      "too_many_requests": "Too many attempts. Please wait a moment and try again.",
+      "unexpected_error": "Something went wrong. Please try again.",
+      "validation_failed": "Please check the highlighted fields.",
+      "network_error": "Can't reach LiftArena. Check your connection.",
+      "required": "This field is required.",
+      "too_long": "This is too long.",
+      "email_invalid": "Enter a valid email address.",
+      "phone_invalid": "Enter the phone number with country code, e.g. +38970123456."
+    },
+    "tenancy": {
+      "gym_not_found": "This gym doesn't exist or isn't available.",
+      "slug_invalid": "Use 3–50 lower-case Latin letters, digits and hyphens, e.g. iron-peak."
+    }
+  }
+}

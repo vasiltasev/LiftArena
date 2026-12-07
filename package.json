@@ -1,15 +1,22 @@
 {
   "name": "liftarena",
   "private": true,
+  "type": "module",
   "description": "Multi-tenant SaaS platform for gyms: memberships, bookings, QR check-in, real-time notifications",
   "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "generate": "pnpm --filter @liftarena/shared generate",
     "build": "pnpm -r --if-present build",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test"
+  },
+  "devDependencies": {
+    "eslint": "10.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0"
   }
 }
