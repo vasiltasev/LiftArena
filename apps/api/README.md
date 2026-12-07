@@ -9,6 +9,7 @@ and architecture tests. Layout and conventions: [`docs/architecture.md`](../../d
 cd apps/api
 dotnet build                                   # warnings are errors
 dotnet test                                    # Microsoft.Testing.Platform runner (set in /global.json)
+dotnet test --coverage --coverage-output-format cobertura --results-directory TestResults   # + coverage, as CI does
 dotnet run --project src/LiftArena.Host -- --mode migrate   # create/update the database (+ demo gyms in Development)
 dotnet run --project src/LiftArena.Host        # API on http://localhost:5080
 dotnet run --project src/LiftArena.Host --launch-profile worker   # worker mode: run due work, exit

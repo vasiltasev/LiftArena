@@ -1,5 +1,9 @@
 # LiftArena
 
+[![ci-api](https://github.com/vasiltasev/LiftArena/actions/workflows/ci-api.yml/badge.svg)](https://github.com/vasiltasev/LiftArena/actions/workflows/ci-api.yml)
+[![ci-web](https://github.com/vasiltasev/LiftArena/actions/workflows/ci-web.yml/badge.svg)](https://github.com/vasiltasev/LiftArena/actions/workflows/ci-web.yml)
+[![ci-mobile](https://github.com/vasiltasev/LiftArena/actions/workflows/ci-mobile.yml/badge.svg)](https://github.com/vasiltasev/LiftArena/actions/workflows/ci-mobile.yml)
+
 A multi-tenant SaaS platform for gyms. Each gym gets its own branded web dashboard and a place in one shared mobile
 app, and builds its own offers: memberships, training with a trainer, personal training, group classes, sauna,
 massage and more.
