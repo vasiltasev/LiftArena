@@ -68,8 +68,20 @@ internal static class ModuleCatalog
         Architecture.Types.Where(t =>
         {
             var c = Classify(t);
-            return c.Kind == kind && (module is null || c.Module == module) && !t.IsCompilerGenerated && !t.Name.StartsWith('<');
+            return c.Kind == kind && (module is null || c.Module == module) && !t.IsCompilerGenerated && !t.Name.StartsWith('<')
+                && !IsInjectedByTooling(t);
         });
+
+    /// <summary>A type's dependencies, without types injected by tooling.</summary>
+    public static IEnumerable<(IType From, IType To)> DependenciesOf(IType type) =>
+        type.Dependencies.Select(d => (From: type, To: d.Target)).Where(d => !IsInjectedByTooling(d.To));
+
+    /// <summary>
+    /// On Linux, code coverage rewrites the compiled assemblies and injects tracker classes into them (static
+    /// instrumentation), so in CI our types seem to depend on a type inside our own assembly. Not part of our code.
+    /// </summary>
+    private static bool IsInjectedByTooling(IType type) =>
+        type.Namespace.FullName.StartsWith("Microsoft.CodeCoverage", StringComparison.Ordinal);
 
     /// <summary>"Type → Dependency" lines for a failure message.</summary>
     public static string Describe(IEnumerable<(IType From, IType To)> violations) =>

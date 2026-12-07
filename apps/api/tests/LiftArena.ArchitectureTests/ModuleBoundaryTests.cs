@@ -11,7 +11,7 @@ public class ModuleBoundaryTests
     public void Module_depends_only_on_itself_SharedKernel_and_other_modules_Contracts(string module)
     {
         var violations = ModuleCatalog.TypesOf(AssemblyKind.ModuleImplementation, module)
-            .SelectMany(type => type.Dependencies.Select(d => (From: type, To: d.Target)))
+            .SelectMany(ModuleCatalog.DependenciesOf)
             .Where(d =>
             {
                 var target = ModuleCatalog.Classify(d.To);
@@ -30,7 +30,7 @@ public class ModuleBoundaryTests
     public void Contracts_do_not_depend_on_implementations_EF_Core_or_ASP_NET_Core(string module)
     {
         var violations = ModuleCatalog.TypesOf(AssemblyKind.ModuleContracts, module)
-            .SelectMany(type => type.Dependencies.Select(d => (From: type, To: d.Target)))
+            .SelectMany(ModuleCatalog.DependenciesOf)
             .Where(d =>
             {
                 var target = ModuleCatalog.Classify(d.To);
@@ -50,7 +50,7 @@ public class ModuleBoundaryTests
     public void SharedKernel_does_not_depend_on_any_module_or_the_Host()
     {
         var violations = ModuleCatalog.TypesOf(AssemblyKind.SharedKernel)
-            .SelectMany(type => type.Dependencies.Select(d => (From: type, To: d.Target)))
+            .SelectMany(ModuleCatalog.DependenciesOf)
             .Where(d => ModuleCatalog.Classify(d.To).Kind
                 is AssemblyKind.ModuleImplementation or AssemblyKind.ModuleContracts or AssemblyKind.Host)
             .ToList();
