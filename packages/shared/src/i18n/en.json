@@ -103,6 +103,19 @@
     "tenancy": {
       "gym_not_found": "This gym doesn't exist or isn't available.",
       "slug_invalid": "Use 3–50 lower-case Latin letters, digits and hyphens, e.g. iron-peak."
+    },
+    "identity": {
+      "invalid_credentials": "Email or password is wrong.",
+      "email_not_confirmed": "Confirm your email address first. Check your inbox.",
+      "locked_out": "Too many failed attempts. Try again in 15 minutes.",
+      "email_taken": "An account with this email already exists. Log in or reset your password.",
+      "refresh_token_invalid": "Your session has ended. Please log in again.",
+      "link_invalid": "This link is invalid or has expired. Ask for a new one.",
+      "session_not_found": "That device is no longer logged in.",
+      "password_too_short": "Use at least 10 characters.",
+      "date_of_birth_invalid": "Enter a valid date of birth.",
+      "language_invalid": "Choose Macedonian or English.",
+      "gender_invalid": "Choose an option."
     }
   }
 }

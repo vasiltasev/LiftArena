@@ -1,0 +1,126 @@
+using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Domain;
+using LiftArena.SharedKernel.Persistence;
+using LiftArena.SharedKernel.Tenancy;
+
+namespace LiftArena.Identity.Domain;
+
+internal enum Gender
+{
+    Male,
+    Female,
+    Other,
+    PreferNotToSay,
+}
+
+/// <summary>
+/// A person, global across gyms (one login; their presence at a gym is Tenancy's GymUser). The ERD's fields plus the
+/// few ASP.NET Core Identity needs (normalized email, security stamp, lockout). An Entity like any other, so it gets
+/// UUID v7, audit columns, xmin concurrency and outbox events, which the stock IdentityUser tables would bypass.
+/// </summary>
+internal sealed class User : Entity, IVersioned, INotTenantScoped
+{
+    private User(string email, string firstName, string lastName, string phoneNumber, DateOnly dateOfBirth, Gender gender, string preferredLanguage)
+    {
+        Email = email;
+        NormalizedEmail = email.ToUpperInvariant();
+        FirstName = firstName;
+        LastName = lastName;
+        PhoneNumber = phoneNumber;
+        DateOfBirth = dateOfBirth;
+        Gender = gender;
+        PreferredLanguage = preferredLanguage;
+    }
+
+    public string Email { get; private set; }
+
+    /// <summary>Upper-case email for case-insensitive lookups (unique index); maintained by UserManager.</summary>
+    public string NormalizedEmail { get; private set; }
+
+    public bool EmailConfirmed { get; private set; }
+
+    public string? PasswordHash { get; private set; }
+
+    /// <summary>Changes when credentials change; confirm / reset tokens include it, so old tokens stop working.</summary>
+    public string? SecurityStamp { get; private set; }
+
+    public string FirstName { get; private set; }
+
+    public string LastName { get; private set; }
+
+    /// <summary>E.164, e.g. +38970123456 (needed for SMS).</summary>
+    public string PhoneNumber { get; private set; }
+
+    /// <summary>Under 18 → a guardian signs the waiver (Module 6).</summary>
+    public DateOnly DateOfBirth { get; private set; }
+
+    public Gender Gender { get; private set; }
+
+    /// <summary>Required for members (checked when joining a gym, #27), optional for staff.</summary>
+    public string? EmergencyContactName { get; private set; }
+
+    public string? EmergencyContactPhone { get; private set; }
+
+    /// <summary>"mk" or "en": emails, push and SMS use it.</summary>
+    public string PreferredLanguage { get; private set; }
+
+    public string? ProfilePhotoUrl { get; private set; }
+
+    public bool IsPlatformAdmin { get; private set; }
+
+    public int AccessFailedCount { get; private set; }
+
+    public DateTimeOffset? LockoutEndsAt { get; private set; }
+
+    public uint Version { get; private set; }
+
+    /// <summary>Self-registration: the account exists but can't log in until the email is confirmed.</summary>
+    public static User Register(
+        string email, string firstName, string lastName, string phoneNumber, DateOnly dateOfBirth, Gender gender,
+        string preferredLanguage, string? emergencyContactName, string? emergencyContactPhone, DateTimeOffset now)
+    {
+        var user = new User(email, firstName, lastName, phoneNumber, dateOfBirth, gender, preferredLanguage)
+        {
+            EmergencyContactName = emergencyContactName,
+            EmergencyContactPhone = emergencyContactPhone,
+        };
+
+        user.Raise(new UserRegistered(user.Id, now));
+        user.Raise(new ConfirmationRequested(user.Id, now)); // the confirmation email goes out through the outbox
+        return user;
+    }
+
+    /// <summary>Development demo accounts: already confirmed, no emails.</summary>
+    public static User CreateConfirmed(string email, string firstName, string lastName, bool isPlatformAdmin) =>
+        new(email, firstName, lastName, "+38970000000", new DateOnly(1990, 1, 1), Gender.PreferNotToSay, "mk")
+        {
+            EmailConfirmed = true,
+            IsPlatformAdmin = isPlatformAdmin,
+        };
+
+    public void RequestConfirmationEmail(DateTimeOffset now) => Raise(new ConfirmationRequested(Id, now));
+
+    public void RequestPasswordReset(DateTimeOffset now) => Raise(new PasswordResetRequested(Id, now));
+
+    // Used by UserStore (ASP.NET Core Identity's persistence interface); not business methods.
+    internal void SetEmail(string email) => Email = email;
+
+    internal void SetNormalizedEmail(string? normalized) => NormalizedEmail = normalized ?? Email.ToUpperInvariant();
+
+    internal void SetEmailConfirmed(bool confirmed) => EmailConfirmed = confirmed;
+
+    internal void SetPasswordHash(string? hash) => PasswordHash = hash;
+
+    internal void SetSecurityStamp(string stamp) => SecurityStamp = stamp;
+
+    internal void SetAccessFailedCount(int count) => AccessFailedCount = count;
+
+    internal void SetLockoutEnd(DateTimeOffset? end) => LockoutEndsAt = end;
+}
+
+/// <summary>Internal events: Identity's own handlers turn them into emails (tokens are created then, never stored).</summary>
+[EventName("identity.confirmation_requested")]
+internal sealed record ConfirmationRequested(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;
+
+[EventName("identity.password_reset_requested")]
+internal sealed record PasswordResetRequested(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;

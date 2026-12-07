@@ -2,6 +2,7 @@ using LiftArena.Host.Jobs;
 using LiftArena.Host.Platform;
 using LiftArena.Host.Persistence;
 using LiftArena.Host.Worker;
+using LiftArena.Identity;
 using LiftArena.Notifications;
 using LiftArena.Tenancy;
 using Serilog;
@@ -16,6 +17,7 @@ try
 
     builder.AddObservability();
     builder.Services.AddApiPlatform();
+    builder.Services.AddRateLimitingPlatform(builder.Configuration);
     builder.Services.AddAuthenticationPlatform();
     builder.Services.AddWorker();
     builder.Services.AddDatabase(mode);
@@ -23,6 +25,7 @@ try
     builder.Services.AddJobsDashboardPolicy();
 
     // Modules: each registers its own services.
+    builder.Services.AddIdentityModule();
     builder.Services.AddTenancyModule();
     builder.Services.AddNotificationsModule();
 
@@ -44,6 +47,7 @@ try
 
     // Modules: each adds its endpoints to the shared route groups.
     app.MapApiGroups()
+        .MapIdentityEndpoints()
         .MapTenancyEndpoints();
 
     app.MapJobsDashboard();

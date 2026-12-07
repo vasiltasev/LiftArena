@@ -3,6 +3,7 @@ using LiftArena.Notifications.Development;
 using LiftArena.Notifications.Email;
 using LiftArena.Notifications.Email.Sending;
 using LiftArena.Notifications.Persistence;
+using LiftArena.SharedKernel.Hosting;
 using LiftArena.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,10 +26,13 @@ public static class NotificationsModule
         services.AddScoped<IEmailService, EmailService>();
 
         // Options pattern with validation at startup: [Required] / [EmailAddress] plus EmailOptions.Validate.
-        services.AddOptions<EmailOptions>()
+        var email = services.AddOptions<EmailOptions>()
             .BindConfiguration(EmailOptions.Section)
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
+            .ValidateDataAnnotations();
+        if (!BuildTime.IsGeneratingOpenApiDocument)
+        {
+            email.ValidateOnStart();
+        }
 
         // Typed HttpClient for Brevo, configured once here; IHttpClientFactory pools its connections.
         services.AddHttpClient<BrevoEmailSender>((sp, http) =>

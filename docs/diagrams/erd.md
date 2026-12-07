@@ -101,7 +101,7 @@ member's active `MemberPlan`s covers the service and returns it, so usage can be
 | Recurring schedule times | `time` (local) + the location's IANA time zone, so clock changes don't shift classes |
 | Enums | Stored as `text` (e.g. `'Active'`), never as numbers |
 | Tenancy | Every tenant-scoped table has a `GymId`, **child tables included**, so one row-level security policy (`GymId = current_setting('app.current_gym_id')`) works on every table without joins. EF Core global query filters are the first layer. |
-| Not tenant-scoped | `User`, `RefreshToken`, `PushDevice`, `NotificationPreference` (belong to a person), `Exercise`, `Workout`, `WorkoutExercise`, `WorkoutSet`, `BodyMeasurement` (belong to a person, access by `UserId` or trainer assignment), `PlatformPlan`, `OutboxMessage`, `OutboxConsumer`, `InboxMessage` (system, one set per module schema) |
+| Not tenant-scoped | `User`, `UserSession`, `RefreshToken`, `DataProtectionKey`, `PushDevice`, `NotificationPreference` (belong to a person), `Exercise`, `Workout`, `WorkoutExercise`, `WorkoutSet`, `BodyMeasurement` (belong to a person, access by `UserId` or trainer assignment), `PlatformPlan`, `OutboxMessage`, `OutboxConsumer`, `InboxMessage` (system, one set per module schema) |
 | Audit columns | `CreatedAt`, `UpdatedAt`, `CreatedBy` on every table, filled by an EF interceptor (omitted from the diagrams for readability) |
 | Deletion | Accounts are anonymized, not deleted, so payment and attendance history stays consistent |
 
@@ -122,7 +122,8 @@ erDiagram
     Location ||--o{ LocationHours : "opens at"
     Gym ||--o{ GymUser : has
     User ||--o{ GymUser : "belongs to"
-    User ||--o{ RefreshToken : has
+    User ||--o{ UserSession : "logged in on"
+    UserSession ||--o{ RefreshToken : "chain of"
     GymUser ||--|{ GymUserRole : has
     GymUser ||--o{ StaffLocation : "works at"
     Location ||--o{ StaffLocation : "staffed by"
@@ -199,15 +200,27 @@ erDiagram
         text PreferredLanguage "mk|en"
         text ProfilePhotoUrl
         bool IsPlatformAdmin
+        text NormalizedEmail UK "Identity: case-insensitive lookup"
+        text SecurityStamp "Identity: changes invalidate links"
+        int AccessFailedCount "Identity: lockout"
+        timestamptz LockoutEndsAt
+    }
+    UserSession {
+        uuid Id PK
+        uuid UserId FK
+        text DeviceName
+        timestamptz LastUsedAt
+        timestamptz ExpiresAt "sliding, 30 days"
+        timestamptz EndedAt
+        text EndReason "Logout|LogoutAll|RevokedByUser|TokenReuse|PasswordReset"
     }
     RefreshToken {
         uuid Id PK
+        uuid SessionId FK
         uuid UserId FK
-        text TokenHash UK
+        text TokenHash UK "SHA-256"
         timestamptz ExpiresAt
-        timestamptz RevokedAt
         uuid ReplacedByTokenId FK
-        text DeviceName
     }
     GymUser {
         uuid Id PK

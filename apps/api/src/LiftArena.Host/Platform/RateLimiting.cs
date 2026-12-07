@@ -1,0 +1,57 @@
+using System.Threading.RateLimiting;
+using LiftArena.SharedKernel.Web;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace LiftArena.Host.Platform;
+
+/// <summary>
+/// ASP.NET Core's built-in rate limiter (docs/api-design.md, "Rate limits"). Fixed windows per client IP; numbers can be
+/// overridden with RateLimits:{policy}:PermitLimit / :Window. A rejected request gets 429 ProblemDetails with
+/// code common.too_many_requests and a Retry-After header.
+/// Behind Azure's proxy the client IP comes from X-Forwarded-For, configured with the deployment (#13).
+/// </summary>
+public static class RateLimiting
+{
+    private static readonly (string Policy, int Permits, TimeSpan Window)[] Defaults =
+    [
+        (RateLimitPolicies.Login, 5, TimeSpan.FromMinutes(1)),
+        (RateLimitPolicies.Register, 3, TimeSpan.FromHours(1)),
+        (RateLimitPolicies.AccountEmail, 5, TimeSpan.FromMinutes(1)),
+    ];
+
+    public static IServiceCollection AddRateLimitingPlatform(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddRateLimiter(options =>
+        {
+            foreach (var (policy, permits, window) in Defaults)
+            {
+                var permitLimit = configuration.GetValue($"RateLimits:{policy}:PermitLimit", permits);
+                var windowLength = configuration.GetValue($"RateLimits:{policy}:Window", window);
+
+                // One counter per policy and client IP.
+                options.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
+                    http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = windowLength, QueueLimit = 0 }));
+            }
+
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+
+                // Same ProblemDetails shape as every other error; the code comes from the status (ApiPlatform).
+                var problems = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+                await problems.WriteAsync(new ProblemDetailsContext
+                {
+                    HttpContext = context.HttpContext,
+                    ProblemDetails = { Status = StatusCodes.Status429TooManyRequests, Title = "Too many requests" },
+                });
+            };
+        });
+
+        return services;
+    }
+}
