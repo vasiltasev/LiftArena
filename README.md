@@ -59,4 +59,42 @@ design/         design system and screen designs
 pnpm install
 ```
 
-How to run the backend, web and mobile apps is added as each part is built.
+## Run everything locally (Docker Compose)
+
+Start Docker Desktop, then from the repository root:
+
+```bash
+cp .env.example .env          # once; .env is gitignored, change passwords and ports there
+docker compose up --build     # db → migrate (exits) → api, plus mailpit
+```
+
+| URL | What |
+|---|---|
+| http://localhost:8080/scalar | Interactive API docs |
+| http://localhost:8080/health/ready | Readiness (includes the database) |
+| http://localhost:8080/api/v1/public/gyms/iron-peak | A demo gym seeded by the migrate step |
+| http://localhost:8025 | Mailpit: every email the app sends (from #18) |
+| `localhost:5433` | PostgreSQL (`postgres` / `POSTGRES_PASSWORD` from `.env`) |
+
+Everyday commands:
+
+```bash
+docker compose up -d --build          # start in the background, rebuilding after code changes
+docker compose logs -f api            # follow the API's logs
+docker compose down                   # stop and remove containers (data is kept)
+docker compose down -v                # ...and wipe the database
+docker compose --profile stripe up    # also forward Stripe test webhooks (needs STRIPE_API_KEY in .env)
+```
+
+Working on the backend with `dotnet run` (faster edit-run loop) against the same database:
+
+```bash
+docker compose up -d db migrate
+dotnet run --project apps/api/src/LiftArena.Host     # http://localhost:5080
+```
+
+The migrate step runs as the database owner and gives the app role `liftarena_app` its password from `.env`; the API
+always connects as that restricted role, so row-level security applies locally too. More in
+[`apps/api/README.md`](apps/api/README.md).
+
+How to run the web and mobile apps is added as each part is built.

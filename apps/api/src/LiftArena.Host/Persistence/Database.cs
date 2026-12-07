@@ -52,15 +52,23 @@ internal sealed class DatabaseHealthCheck(NpgsqlDataSource dataSource) : IHealth
 }
 
 /// <summary>
-/// Development only: lets the app role log in with a local password (appsettings.Development.json). In Azure the role's
-/// login and password are set by infrastructure (#12), never by the app.
+/// Development only: lets the app role log in with the password from the API's own connection string
+/// (ConnectionStrings:Database, e.g. from .env in Docker Compose), so the two can never disagree. Does nothing when that
+/// connection string uses another user. In Azure the role's login is set by infrastructure (#12), never by the app.
 /// </summary>
-internal sealed class DevelopmentAppRoleLogin(NpgsqlDataSource dataSource) : IDevelopmentSeeder
+internal sealed class DevelopmentAppRoleLogin(NpgsqlDataSource dataSource, IConfiguration configuration) : IDevelopmentSeeder
 {
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand(
-            $"ALTER ROLE {DatabaseRoles.App} WITH LOGIN PASSWORD '{DatabaseRoles.App}'");
+        var appConnection = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Database"));
+        if (appConnection.Username != DatabaseRoles.App || string.IsNullOrEmpty(appConnection.Password))
+        {
+            return;
+        }
+
+        // ALTER ROLE can't take a parameter for the password, so quotes are escaped as SQL requires.
+        var password = appConnection.Password.Replace("'", "''", StringComparison.Ordinal);
+        await using var command = dataSource.CreateCommand($"ALTER ROLE {DatabaseRoles.App} WITH LOGIN PASSWORD '{password}'");
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }

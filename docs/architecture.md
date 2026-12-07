@@ -203,7 +203,7 @@ See [ADR 0007](adr/0007-token-storage-web-vs-mobile.md).
 
 ### Local development
 
-`docker compose up` starts:
+`docker compose up` (repository root, settings in `.env`, template `.env.example`) starts:
 
 | Service | Purpose |
 |---|---|
@@ -211,7 +211,7 @@ See [ADR 0007](adr/0007-token-storage-web-vs-mobile.md).
 | `migrate` | Applies all module migrations, then exits |
 | `api` | The backend in API mode |
 | `mailpit` | Fake inbox for every email the app sends |
-| `stripe-cli` | Forwards Stripe test webhooks to the local API |
+| `stripe-cli` | Forwards Stripe test webhooks to the local API (Compose profile `stripe`: needs a Stripe test key) |
 
 Web and mobile run with their own dev servers (`pnpm dev`, `npx expo start`). SMS is printed to the log; push uses Expo's test setup.
 
