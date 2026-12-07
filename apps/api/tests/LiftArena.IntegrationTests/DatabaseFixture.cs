@@ -23,7 +23,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     /// <summary>Superuser: bypasses RLS. Tests use it to arrange data across gyms.</summary>
     public string AdminConnectionString => _container.GetConnectionString();
 
-    /// <summary>The app role (password set by the Development seeder during migrate).</summary>
+    /// <summary>The app role; migrate mode (Development) gives it this connection string's password.</summary>
     public string AppConnectionString => new NpgsqlConnectionStringBuilder(AdminConnectionString)
     {
         Username = DatabaseRoles.App,
@@ -36,14 +36,14 @@ public sealed class DatabaseFixture : IAsyncLifetime
     {
         await _container.StartAsync();
 
-        await using (var migrator = new ApiFactory(AdminConnectionString, mode: "migrate"))
+        await using (var migrator = new ApiFactory(AppConnectionString, AdminConnectionString, mode: "migrate"))
         {
             await migrator.Services.GetRequiredService<MigrationRunner>().RunAsync(CancellationToken.None);
         }
 
         // Build the in-memory API now, once: tests run in parallel, and two hosts starting at the same moment would
         // race on Serilog's static bootstrap logger.
-        Api = new ApiFactory(AppConnectionString);
+        Api = new ApiFactory(AppConnectionString, AdminConnectionString);
         _ = Api.Services;
     }
 
@@ -59,14 +59,15 @@ public sealed class DatabaseFixture : IAsyncLifetime
 }
 
 /// <summary>The real Program, in memory, in Development, with a test-only login (header X-Test-User).</summary>
-public sealed class ApiFactory(string connectionString, string mode = "api") : WebApplicationFactory<Program>
+public sealed class ApiFactory(string databaseConnectionString, string migrationsConnectionString, string mode = "api")
+    : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("mode", mode);
-        builder.UseSetting("ConnectionStrings:Database", connectionString);
-        builder.UseSetting("ConnectionStrings:Migrations", connectionString);
+        builder.UseSetting("ConnectionStrings:Database", databaseConnectionString);
+        builder.UseSetting("ConnectionStrings:Migrations", migrationsConnectionString);
 
         builder.ConfigureTestServices(services => services
             .AddAuthentication(TestLogin.SchemeName)

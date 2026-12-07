@@ -1,0 +1,79 @@
+# The LiftArena backend locally, the way it runs in Azure: the same Docker image, PostgreSQL, and the migrate step
+# in between (docs/architecture.md → Local development).
+#
+#   1. cp .env.example .env            (once; .env is never committed)
+#   2. docker compose up --build       (Ctrl+C stops; "docker compose down" removes containers, add -v to wipe data)
+#
+# API: http://localhost:8080 (docs at /scalar, health at /health/ready) · Mailpit inbox: http://localhost:8025
+# Containers run in the Development environment (API docs, readable logs, demo gyms); Azure runs Production.
+name: liftarena
+
+x-api-image: &api-image
+  build:
+    context: ./apps/api
+  image: liftarena-api:local
+  environment: &api-environment
+    DOTNET_ENVIRONMENT: Development
+    ASPNETCORE_ENVIRONMENT: Development
+    # The API connects as the restricted app role, so row-level security applies (ADR 0002).
+    ConnectionStrings__Database: Host=db;Port=5432;Database=liftarena;Username=liftarena_app;Password=${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+    # Migrate mode connects as the database owner, which may change the schema.
+    ConnectionStrings__Migrations: Host=db;Port=5432;Database=liftarena;Username=postgres;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+services:
+  # PostgreSQL 17, the same major version as Azure. Data lives in the "db-data" volume and survives "down".
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: liftarena
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # 5433 on your computer, so it doesn't clash with another PostgreSQL on 5432. "dotnet run" uses it too.
+      - "${DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d liftarena"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Creates the app role, applies every module's migrations, seeds demo gyms (Development), then exits.
+  migrate:
+    <<: *api-image
+    command: ["--mode", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # The API, started only after the migrations succeeded.
+  api:
+    <<: *api-image
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Fake inbox: every email the app sends (from #18) lands here instead of a real mailbox.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "8025:8025" # web inbox
+      - "1025:1025" # SMTP the app sends to
+
+  # Forwards Stripe test-mode webhooks to the local API. Optional: needs your Stripe test secret key, and the webhook
+  # endpoint arrives with billing (#30+). Start with: docker compose --profile stripe up
+  stripe-cli:
+    image: stripe/stripe-cli:v1.56.0
+    profiles: ["stripe"]
+    command: ["listen", "--forward-to", "api:8080/api/v1/webhooks/stripe"]
+    environment:
+      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
+    depends_on:
+      - api
+
+volumes:
+  db-data:

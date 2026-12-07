@@ -50,11 +50,11 @@ tests/
 ## Database and migrations
 
 PostgreSQL 17, EF Core (Npgsql), **one DbContext and one schema per module** (`tenancy`, `billing`, ...), all on one
-shared connection pool. Local connection strings are in `appsettings.Development.json` (port 5433; Docker Compose
-arrives in #10). For now, a throwaway database:
+shared connection pool. Local connection strings are in `appsettings.Development.json` (port 5433). Start the local
+database and apply migrations with Docker Compose from the repository root (see the root README):
 
 ```bash
-docker run -d --name liftarena-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=liftarena -p 5433:5432 postgres:17-alpine
+docker compose up -d db migrate
 ```
 
 Conventions are applied by `ModuleDbContext`, so modules don't repeat them (and integration tests check them on the
@@ -95,7 +95,7 @@ call `migrationBuilder.EnableTenantIsolation("<schema>", "<table>")` (a module's
 `GrantAppAccess("<schema>")`). Integration tests fail if any of this is missing.
 
 Locally, `--mode migrate` creates the `liftarena_app` role and (Development only) gives it the password from
-`appsettings.Development.json`. On a brand-new database EF logs one harmless error while it checks for its history
+`ConnectionStrings:Database` (`.env` in Docker Compose, `appsettings.Development.json` with `dotnet run`). On a brand-new database EF logs one harmless error while it checks for its history
 table before creating it.
 
 ## Docker
