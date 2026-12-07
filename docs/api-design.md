@@ -169,6 +169,7 @@ GET /public/platform-plans                  LiftArena pricing
 ```
 POST   /api/v1/gyms                          create a gym (onboarding)              any user
 GET    /                                     gym details                            staff
+GET    /me                                   my roles + locations at this gym       any role here
 PATCH  /                                     name, time zone, language              👑
 GET    /onboarding                           setup checklist                        👑
 GET    /branding                                                                    staff

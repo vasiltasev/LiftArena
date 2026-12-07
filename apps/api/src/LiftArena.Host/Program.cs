@@ -14,6 +14,7 @@ try
 
     builder.AddObservability();
     builder.Services.AddApiPlatform();
+    builder.Services.AddAuthenticationPlatform();
     builder.Services.AddWorker();
     builder.Services.AddDatabase(mode);
 

@@ -42,6 +42,8 @@ public static class ApiPlatform
         app.UseExceptionHandler(); // unhandled exceptions → 500 ProblemDetails, no stack trace to the client
         app.UseStatusCodePages(); // empty 404 / 405 responses → ProblemDetails too
         app.UseSerilogRequestLogging();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         if (app.Environment.IsDevelopment())
         {
@@ -61,12 +63,13 @@ public static class ApiPlatform
     {
         var api = app.MapGroup("/api/v1");
 
-        // Authentication (#19), tenant resolution (#9) and rate limits are added to these groups when they exist.
+        // Rate limits are added to these groups later. The gym group needs a signed-in user; the Tenancy module adds the
+        // tenant check (is this user part of this gym?) to the same group.
         return new ApiGroups(
             Auth: api.MapGroup("/auth").WithTags("Auth"),
             Public: api.MapGroup("/public").WithTags("Public"),
             Me: api.MapGroup("/me").WithTags("Me"),
-            Gym: api.MapGroup("/gyms/{gymId:guid}").WithTags("Gym"),
+            Gym: api.MapGroup("/gyms/{gymId:guid}").WithTags("Gym").RequireAuthorization(),
             Kiosk: api.MapGroup("/kiosk").WithTags("Kiosk"),
             Admin: api.MapGroup("/admin").WithTags("Admin"));
     }

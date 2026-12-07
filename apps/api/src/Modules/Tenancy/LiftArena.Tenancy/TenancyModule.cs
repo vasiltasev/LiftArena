@@ -1,8 +1,11 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Http;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Web;
 using LiftArena.Tenancy.Contracts;
+using LiftArena.Tenancy.Features.GetMyGymAccess;
 using LiftArena.Tenancy.Features.GetPublicGym;
+using LiftArena.Tenancy.Features.TenantResolution;
 using LiftArena.Tenancy.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,6 +23,7 @@ public static class TenancyModule
         services.AddScoped<IDevelopmentSeeder, TenancyDevelopmentSeeder>();
         services.AddScoped<ITenancyApi, TenancyApi>();
         services.AddScoped<GetPublicGymHandler>();
+        services.AddMemoryCache();
         services.AddValidatorsFromAssembly(typeof(TenancyModule).Assembly, includeInternalTypes: true);
         return services;
     }
@@ -28,7 +32,12 @@ public static class TenancyModule
     {
         ArgumentNullException.ThrowIfNull(groups);
 
+        // Every endpoint under /gyms/{gymId}, from any module, passes the tenant check first. Group filters apply to
+        // all endpoints in the group, including ones other modules map later.
+        groups.Gym.AddEndpointFilter<TenantResolutionFilter>();
+
         GetPublicGymEndpoint.Map(groups.Public);
+        GetMyGymAccessEndpoint.Map(groups.Gym);
         return groups;
     }
 }

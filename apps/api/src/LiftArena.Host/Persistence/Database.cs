@@ -1,5 +1,6 @@
 using LiftArena.Host.Platform;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using LiftArena.SharedKernel.Persistence;
 using Npgsql;
 
 namespace LiftArena.Host.Persistence;
@@ -26,6 +27,7 @@ public static class Database
         });
 
         services.AddSingleton<MigrationRunner>();
+        services.AddScoped<IDevelopmentSeeder, DevelopmentAppRoleLogin>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
         return services;
     }
@@ -46,5 +48,19 @@ internal sealed class DatabaseHealthCheck(NpgsqlDataSource dataSource) : IHealth
         {
             return HealthCheckResult.Unhealthy("Database unreachable", ex);
         }
+    }
+}
+
+/// <summary>
+/// Development only: lets the app role log in with a local password (appsettings.Development.json). In Azure the role's
+/// login and password are set by infrastructure (#12), never by the app.
+/// </summary>
+internal sealed class DevelopmentAppRoleLogin(NpgsqlDataSource dataSource) : IDevelopmentSeeder
+{
+    public async Task SeedAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"ALTER ROLE {DatabaseRoles.App} WITH LOGIN PASSWORD '{DatabaseRoles.App}'");
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }
