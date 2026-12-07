@@ -17,6 +17,7 @@ internal sealed class TestLogin(
 {
     public const string SchemeName = "Test";
     public const string Header = "X-Test-User";
+    public const string PlatformAdminHeader = "X-Test-Platform-Admin";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -26,6 +27,11 @@ internal sealed class TestLogin(
         }
 
         var identity = new ClaimsIdentity([new Claim("sub", userId.ToString())], SchemeName);
+        if (Request.Headers.ContainsKey(PlatformAdminHeader))
+        {
+            identity.AddClaim(new Claim("platform_admin", "true"));
+        }
+
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
     }
 }

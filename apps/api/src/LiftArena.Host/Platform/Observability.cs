@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Messaging;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -36,6 +37,7 @@ public static class Observability
         var openTelemetry = builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService("liftarena-api"))
             .WithTracing(tracing => tracing
+                .AddSource(MessagingTelemetry.Source.Name) // outbox / inbox handling, continuing the request's trace
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation())
             .WithMetrics(metrics => metrics

@@ -18,6 +18,13 @@ public enum HostMode
 
 public static class HostModes
 {
+    /// <summary>
+    /// True while the build generates the OpenAPI document. The generator starts the app (hosted services included)
+    /// without any connection string, so background work must not start then. Microsoft's documented check.
+    /// </summary>
+    public static bool IsGeneratingOpenApiDocument =>
+        System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+
     /// <summary>Reads <c>--mode api|worker|migrate</c> from the command line (or the <c>MODE</c> setting). Default: api.</summary>
     public static HostMode Read(IConfiguration configuration)
     {

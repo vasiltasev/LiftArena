@@ -26,6 +26,17 @@ or while the API is waking up from scale-to-zero.
 
 **Idempotent consumers:** deliveries use a unique key (event + user + channel), so a retried event never sends a message twice.
 
+## Implementation (#17)
+
+- **Tables per module.** Every module schema has `outbox_messages`, `outbox_consumers` and `inbox_messages`, added by `ModuleDbContext` and written by the module's own DbContext. A change and its events can then never end up in different transactions, and each module keeps owning its data. The dispatcher loops over the modules.
+- **Stable event names.** Events carry `[EventName("tenancy.gym_created")]`; stored messages are looked up by that name, so renaming a C# class never breaks messages already waiting.
+- **Handlers** implement `IDomainEventHandler<TEvent>` (any module may subscribe to events in another module's `.Contracts`). Each message runs in a fresh DI scope with the message's gym as the tenant, so row-level security applies to handlers as in a request.
+- **Consumers table.** Each handler's success is recorded per message; when one of several handlers fails, the retry runs only the failed one.
+- **Retries:** backoff 30 s × 2ⁿ, capped at 1 hour; after 10 attempts the message is parked (`failed_at`) and logged as an error.
+- **Tracing:** the request's W3C `traceparent` is stored; the dispatcher's activity continues that trace.
+- **Polling, not Hangfire, for the outbox.** The API polls every 2 seconds (Hangfire's recurring jobs run at most once a minute, too slow for a booking confirmation); worker mode drains the outbox and inbox, then runs due Hangfire jobs, then exits. Hangfire (Postgres storage, own `hangfire` schema installed by `--mode migrate`) runs scheduled and recurring jobs. Dashboard: `/admin/jobs`, platform admins only (in Development also local requests).
+- **Generic inbox.** `inbox_messages` (`source` + `external_key` unique) replaces a Stripe-specific table, so other webhooks (delivery reports, ...) can use it too. One `IInboxHandler` per source and type; types nobody handles are marked processed.
+
 ## Alternatives
 
 - **Send side effects directly inside the request.** Simple, but slow requests and both failure cases above.

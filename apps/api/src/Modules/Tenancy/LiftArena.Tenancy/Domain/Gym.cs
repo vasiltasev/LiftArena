@@ -34,8 +34,14 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
     public uint Version { get; private set; }
 
     /// <summary>Self-serve onboarding: a new gym starts a 14-day trial, no card needed.</summary>
-    public static Gym StartTrial(string slug, string name, string? tagline, DateTimeOffset now) =>
-        new(slug, name, tagline) { Status = GymStatus.Trial, TrialEndsAt = now.AddDays(TrialDays) };
+    public static Gym StartTrial(string slug, string name, string? tagline, DateTimeOffset now)
+    {
+        var gym = new Gym(slug, name, tagline) { Status = GymStatus.Trial, TrialEndsAt = now.AddDays(TrialDays) };
+
+        // Saved to the outbox together with the gym (same transaction), delivered to subscribers afterwards.
+        gym.Raise(new GymCreated(gym.Id, slug, name, now));
+        return gym;
+    }
 
     public void Activate()
     {

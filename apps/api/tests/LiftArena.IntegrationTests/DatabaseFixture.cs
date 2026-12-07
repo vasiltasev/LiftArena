@@ -69,6 +69,11 @@ public sealed class ApiFactory(string databaseConnectionString, string migration
         builder.UseSetting("ConnectionStrings:Database", databaseConnectionString);
         builder.UseSetting("ConnectionStrings:Migrations", migrationsConnectionString);
 
+        // No background polling or Hangfire server in tests: tests run the processors and the worker themselves, so
+        // nothing handles messages behind their back.
+        builder.UseSetting("Messaging:PollingEnabled", "false");
+        builder.UseSetting("Jobs:ServerEnabled", "false");
+
         builder.ConfigureTestServices(services => services
             .AddAuthentication(TestLogin.SchemeName)
             .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, TestLogin>(TestLogin.SchemeName, _ => { }));

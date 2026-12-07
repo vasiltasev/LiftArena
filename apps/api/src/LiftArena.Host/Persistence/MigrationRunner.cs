@@ -1,3 +1,4 @@
+using LiftArena.Host.Jobs;
 using LiftArena.SharedKernel.Persistence;
 using Npgsql;
 
@@ -23,6 +24,9 @@ public sealed partial class MigrationRunner(
             LogMigrating(module.Schema);
             await module.MigrateAsync(services, cancellationToken);
         }
+
+        LogMigrating(BackgroundWork.HangfireSchema);
+        await HangfireInstaller.InstallAsync(dataSource, cancellationToken);
 
         if (environment.IsDevelopment())
         {
