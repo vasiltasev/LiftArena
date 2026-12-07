@@ -17,7 +17,7 @@ Build **one deployable ASP.NET Core application** made of **strictly separated m
 - Modules may only reference other modules' `.Contracts`. **Architecture tests in CI** fail the build otherwise.
 - Each module owns its own PostgreSQL schema and DbContext. No foreign keys across modules.
 - Modules talk synchronously through contracts when data must agree (in the same transaction), and asynchronously through outbox events for side effects.
-- The same image runs as the API and as a scheduled worker (`--mode api|worker`).
+- The same image runs as the API and as a scheduled worker (`--mode api|worker`; `--mode migrate` applies migrations before a release).
 
 ## Alternatives
 

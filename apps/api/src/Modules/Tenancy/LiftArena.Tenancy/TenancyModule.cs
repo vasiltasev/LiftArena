@@ -1,4 +1,5 @@
 using FluentValidation;
+using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Web;
 using LiftArena.Tenancy.Contracts;
 using LiftArena.Tenancy.Features.GetPublicGym;
@@ -15,7 +16,8 @@ public static class TenancyModule
 {
     public static IServiceCollection AddTenancyModule(this IServiceCollection services)
     {
-        services.AddSingleton<IGymStore, InMemoryGymStore>();
+        services.AddModuleDbContext<TenancyDbContext>(TenancyDbContext.SchemaName);
+        services.AddScoped<IDevelopmentSeeder, TenancyDevelopmentSeeder>();
         services.AddScoped<ITenancyApi, TenancyApi>();
         services.AddScoped<GetPublicGymHandler>();
         services.AddValidatorsFromAssembly(typeof(TenancyModule).Assembly, includeInternalTypes: true);

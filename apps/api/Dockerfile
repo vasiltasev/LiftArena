@@ -1,0 +1,33 @@
+# The backend as one image with three modes (docs/architecture.md):
+#   docker build -t liftarena-api apps/api
+#   docker run liftarena-api                     → API on port 8080
+#   docker run liftarena-api --mode worker       → runs due background work, exits
+#   docker run liftarena-api --mode migrate      → applies all module migrations, exits
+# Migrate mode reads ConnectionStrings__Migrations (a role allowed to change the schema); API and worker read
+# ConnectionStrings__Database.
+
+# ---------------------------------------------------------------- build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# Restore first, in its own layer: it is only re-run when a project file or package version changes.
+COPY Directory.Build.props Directory.Packages.props ./
+COPY src/LiftArena.Host/LiftArena.Host.csproj src/LiftArena.Host/
+COPY src/BuildingBlocks/LiftArena.SharedKernel/LiftArena.SharedKernel.csproj src/BuildingBlocks/LiftArena.SharedKernel/
+COPY src/Modules/Tenancy/LiftArena.Tenancy/LiftArena.Tenancy.csproj src/Modules/Tenancy/LiftArena.Tenancy/
+COPY src/Modules/Tenancy/LiftArena.Tenancy.Contracts/LiftArena.Tenancy.Contracts.csproj src/Modules/Tenancy/LiftArena.Tenancy.Contracts/
+RUN dotnet restore src/LiftArena.Host/LiftArena.Host.csproj
+
+COPY src/ src/
+RUN dotnet publish src/LiftArena.Host/LiftArena.Host.csproj -c Release -o /app/publish --no-restore
+
+# ---------------------------------------------------------------- runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/publish .
+
+# Non-root user that ships with the .NET images.
+USER $APP_UID
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "LiftArena.Host.dll"]

@@ -1,14 +1,18 @@
 using LiftArena.Tenancy.Contracts;
+using Microsoft.EntityFrameworkCore;
 using LiftArena.Tenancy.Persistence;
 
 namespace LiftArena.Tenancy;
 
 /// <summary>Implements the public contract for other modules on top of Tenancy's own storage.</summary>
-internal sealed class TenancyApi(IGymStore gyms) : ITenancyApi
+internal sealed class TenancyApi(TenancyDbContext db) : ITenancyApi
 {
     public async Task<GymSummary?> GetGymBySlugAsync(string slug, CancellationToken cancellationToken)
     {
-        var gym = await gyms.FindBySlugAsync(slug, cancellationToken);
-        return gym is null ? null : new GymSummary(gym.Id, gym.Slug, gym.Name, gym.Status);
+        // Project straight to the DTO: only the needed columns are read, and nothing is tracked.
+        return await db.Gyms
+            .Where(g => g.Slug == slug)
+            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status))
+            .FirstOrDefaultAsync(cancellationToken);
     }
 }

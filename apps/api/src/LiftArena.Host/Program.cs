@@ -1,4 +1,5 @@
 using LiftArena.Host.Platform;
+using LiftArena.Host.Persistence;
 using LiftArena.Host.Worker;
 using LiftArena.Tenancy;
 using Serilog;
@@ -14,6 +15,7 @@ try
     builder.AddObservability();
     builder.Services.AddApiPlatform();
     builder.Services.AddWorker();
+    builder.Services.AddDatabase(mode);
 
     // Modules: each registers its own services.
     builder.Services.AddTenancyModule();
@@ -24,6 +26,12 @@ try
     {
         // Same services, no web server: run whatever is due and exit (Azure Container Apps Job).
         return await app.Services.GetRequiredService<WorkerRunner>().RunDueWorkAsync(app.Lifetime.ApplicationStopping);
+    }
+
+    if (mode == HostMode.Migrate)
+    {
+        // The API never changes the schema on startup; this one-off run does, before the new version goes live.
+        return await app.Services.GetRequiredService<MigrationRunner>().RunAsync(app.Lifetime.ApplicationStopping);
     }
 
     app.UseApiPlatform();

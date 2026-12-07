@@ -72,7 +72,7 @@ flowchart LR
 | Email / SMS / push | Brevo / Twilio / Expo Push | |
 
 **Key points**
-- **One backend codebase, one Docker image, two modes.** `api` serves requests and runs background jobs while it's awake. `worker` wakes every 5 minutes, runs anything due (reminders, outbox, expiries), and exits, so time-based work happens even while the API is scaled to zero.
+- **One backend codebase, one Docker image, three modes.** `api` serves requests and runs background jobs while it's awake. `worker` wakes every 5 minutes, runs anything due (reminders, outbox, expiries), and exits, so time-based work happens even while the API is scaled to zero. `migrate` applies every module's migrations and exits; it runs once before each release with a database role that may change the schema (the API's role can't).
 - **Uploads skip the API.** The API hands out a link valid for a few minutes; the client uploads straight to Blob Storage.
 - **Secrets never live in environment variables or the repo.** Containers prove their identity to Azure (managed identity) and read Key Vault.
 
@@ -83,7 +83,7 @@ flowchart LR
 ```
 apps/api/
 ├─ src/
-│  ├─ LiftArena.Host/                 Program.cs, middleware, auth, SignalR hub, --mode api|worker
+│  ├─ LiftArena.Host/                 Program.cs, middleware, auth, SignalR hub, --mode api|worker|migrate
 │  ├─ BuildingBlocks/
 │  │  └─ LiftArena.SharedKernel/      base entity, Result type, Money, domain events,
 │  │                                  outbox, inbox, tenant context, audit log writer, clock
@@ -145,7 +145,7 @@ Scheduling/
 
 ### Database layout
 
-- **One PostgreSQL database, one schema per module** (`tenancy`, `identity`, `billing`, `scheduling`, `checkin`, `notifications`, `messaging`, `training`, `waivers`, `sales`, `analytics`). Each module owns its migrations; one EF migration bundle applies them all before a release.
+- **One PostgreSQL database, one schema per module** (`tenancy`, `identity`, `billing`, `scheduling`, `checkin`, `notifications`, `messaging`, `training`, `waivers`, `sales`, `analytics`). Each module owns its migrations (history table in its own schema); `--mode migrate` applies them all, module by module, before a release. (EF migration bundles cover one DbContext each, so with a DbContext per module a migrate mode of the same image replaces a bundle per module.)
 - **No foreign keys across modules.** A cross-module reference (e.g. `ClassBooking.MemberPlanId`) is an ID whose correctness is guaranteed through the owning module's contract. Inside a module, full foreign keys.
 - **Consistency:** when one request touches two modules whose data must agree (Scheduling books a class, Billing records the usage), both run **in the same database transaction**. Side effects that may lag (notifications, analytics) go through the **outbox** and happen afterwards. See [ADR 0004](adr/0004-transactional-outbox-and-stripe-inbox.md).
 - **Tenant isolation:** EF Core global query filters plus Postgres row-level security on every tenant table. See [ADR 0002](adr/0002-shared-database-with-row-level-security.md).

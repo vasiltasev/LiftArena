@@ -9,6 +9,7 @@ and architecture tests. Layout and conventions: [`docs/architecture.md`](../../d
 cd apps/api
 dotnet build                                   # warnings are errors
 dotnet test                                    # Microsoft.Testing.Platform runner (set in /global.json)
+dotnet run --project src/LiftArena.Host -- --mode migrate   # create/update the database (+ demo gyms in Development)
 dotnet run --project src/LiftArena.Host        # API on http://localhost:5080
 dotnet run --project src/LiftArena.Host --launch-profile worker   # worker mode: run due work, exit
 ```
@@ -20,7 +21,7 @@ In development:
 | http://localhost:5080/scalar | Interactive API docs |
 | http://localhost:5080/openapi/v1.json | OpenAPI document (source of the TypeScript client) |
 | http://localhost:5080/health/live · `/health/ready` | Health checks |
-| http://localhost:5080/api/v1/public/gyms/iron-peak | Example endpoint (demo data until the database exists) |
+| http://localhost:5080/api/v1/public/gyms/iron-peak | Example endpoint (demo gym seeded by migrate mode) |
 
 ## Layout
 
@@ -29,19 +30,60 @@ LiftArena.slnx
 Directory.Build.props          net10.0, nullable, warnings as errors, analyzers (all projects)
 Directory.Packages.props       every NuGet version, in one place (Central Package Management)
 src/
-  LiftArena.Host/              Program.cs, --mode api|worker
+  LiftArena.Host/              Program.cs, --mode api|worker|migrate
+    Persistence/               shared NpgsqlDataSource, database health check, MigrationRunner
     Platform/                  JSON, ProblemDetails, OpenAPI, health checks, route groups, Serilog, OpenTelemetry
     Worker/                    worker mode
   BuildingBlocks/LiftArena.SharedKernel/
     Domain/                    Entity (UUID v7), Result + Error(code), Money, IDomainEvent
     Web/                       ApiGroups, Error → ProblemDetails, validation endpoint filter
+    Persistence/               ModuleDbContext (conventions), AuditInterceptor, IVersioned (xmin), AddModuleDbContext
   Modules/Tenancy/
     LiftArena.Tenancy.Contracts/   public: ITenancyApi, GymSummary, GymStatus
-    LiftArena.Tenancy/             internal: Domain/, Features/<UseCase>/, Persistence/, TenancyModule.cs
+    LiftArena.Tenancy/             internal: Domain/, Features/<UseCase>/, Persistence/ (DbContext, migrations), TenancyModule.cs
 tests/
   LiftArena.ArchitectureTests/  module boundary rules (ADR 0001), ArchUnitNET
+  LiftArena.IntegrationTests/   real PostgreSQL 17 via Testcontainers (Docker must be running)
   LiftArena.SharedKernel.UnitTests/
 ```
+
+## Database and migrations
+
+PostgreSQL 17, EF Core (Npgsql), **one DbContext and one schema per module** (`tenancy`, `billing`, ...), all on one
+shared connection pool. Local connection strings are in `appsettings.Development.json` (port 5433; Docker Compose
+arrives in #10). For now, a throwaway database:
+
+```bash
+docker run -d --name liftarena-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=liftarena -p 5433:5432 postgres:17-alpine
+```
+
+Conventions are applied by `ModuleDbContext`, so modules don't repeat them (and integration tests check them on the
+real schema): snake_case names, UUID v7 IDs created in code, enums as `text`, `DateTimeOffset` as `timestamptz`,
+`Money` as `<name>_amount bigint` + `<name>_currency char(3)`, audit columns `created_at` / `updated_at` /
+`created_by` filled by `AuditInterceptor`, and `IVersioned.Version` mapped to Postgres's `xmin` for optimistic
+concurrency (ETags).
+
+Add a migration after changing a module's entities (`dotnet ef` is pinned in `/dotnet-tools.json`; run
+`dotnet tool restore` once):
+
+```bash
+dotnet ef migrations add <Name> --project src/Modules/<Module>/LiftArena.<Module>   --startup-project src/LiftArena.Host --context <Module>DbContext --output-dir Persistence/Migrations
+dotnet run --project src/LiftArena.Host -- --mode migrate
+```
+
+The API never changes the schema on startup. `--mode migrate` applies each module's migrations in registration
+order using `ConnectionStrings:Migrations`; the API and worker use `ConnectionStrings:Database`. If a model change
+has no migration, EF refuses to migrate and an integration test fails.
+
+## Docker
+
+```bash
+docker build -t liftarena-api apps/api
+docker run --rm -e ConnectionStrings__Migrations="Host=..." liftarena-api --mode migrate
+docker run -p 8080:8080 -e ConnectionStrings__Database="Host=..." liftarena-api
+```
+
+Multi-stage build, non-root user, port 8080. A new module adds its two `.csproj` COPY lines to the restore layer.
 
 ## Adding a module
 
@@ -49,7 +91,8 @@ Copy the shape of `Modules/Tenancy`:
 
 1. `LiftArena.<Module>.Contracts` (public interfaces, DTOs, integration events) and `LiftArena.<Module>` (everything
    `internal` except `<Module>Module`).
-2. `<Module>Module.Add<Module>Module(services)` registers services and validators;
+2. `<Module>Module.Add<Module>Module(services)` registers services, validators and the module's DbContext
+   (`services.AddModuleDbContext<<Module>DbContext>("<schema>")`);
    `Map<Module>Endpoints(ApiGroups)` adds endpoints to the shared route groups.
 3. One folder per use case in `Features/`: request + validator, handler (returns `Result<T>`), endpoint.
 4. Error codes are namespaced by module (`scheduling.class_full`) and returned as `Error`, not thrown.

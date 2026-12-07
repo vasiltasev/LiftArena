@@ -12,6 +12,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/LiftArena.ArchitectureTests/LiftArena.ArchitectureTests.csproj" />
+    <Project Path="tests/LiftArena.IntegrationTests/LiftArena.IntegrationTests.csproj" />
     <Project Path="tests/LiftArena.SharedKernel.UnitTests/LiftArena.SharedKernel.UnitTests.csproj" />
   </Folder>
 </Solution>
