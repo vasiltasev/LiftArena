@@ -1,5 +1,6 @@
 // Generates LiftArena mockups (#46) as one self-contained HTML document.
 // Usage (from the repo root): node design/mockups/gen.mjs design/mockups/mockups.html
+// Shared helpers are exported for p1.mjs (Phase 1 screens).
 // The CSS variables below are the design tokens from design/DESIGN.md (draft of the real theme.css).
 import { writeFileSync } from 'node:fs';
 
@@ -418,6 +419,10 @@ body{background:#D4D4D8;font-family:Inter,sans-serif;padding:64px;display:flex;f
 .mini-card{padding:12px}.mini-tabs{display:flex;justify-content:center;padding-top:4px}
 `;
 
-const html = `<!doctype html><html><head><meta charset="utf-8"><title>LiftArena mockups</title><style>${css}</style></head><body>${boards.join('')}</body></html>`;
-writeFileSync(process.argv[2], html);
-console.log('bytes', html.length);
+export { L, money, P, icon, qr, badge, btn, avatar, status, tabbar, sidebar, topbar, GYMS, board, css };
+export const page = (title, bs, extraCss = '') => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${css}${extraCss}</style></head><body>${bs.join('')}</body></html>`;
+if (process.argv[1] && /gen\.mjs$/.test(process.argv[1])) {
+  const html = page('LiftArena mockups', boards);
+  writeFileSync(process.argv[2], html);
+  console.log('bytes', html.length);
+}
