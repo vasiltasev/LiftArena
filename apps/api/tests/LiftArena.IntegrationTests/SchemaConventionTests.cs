@@ -66,7 +66,7 @@ public class SchemaConventionTests(DatabaseFixture fixture)
         var schemas = fixture.Api.Services.GetServices<IModuleDatabase>().Select(m => m.Schema).ToArray();
         schemas.ShouldNotBeEmpty();
 
-        await using var dataSource = NpgsqlDataSource.Create(fixture.ConnectionString);
+        await using var dataSource = NpgsqlDataSource.Create(fixture.AdminConnectionString);
         await using var command = dataSource.CreateCommand(
             """
             SELECT table_schema, table_name, column_name, data_type

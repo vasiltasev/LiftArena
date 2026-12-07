@@ -1,4 +1,5 @@
 using LiftArena.SharedKernel.Persistence;
+using Npgsql;
 
 namespace LiftArena.Host.Persistence;
 
@@ -8,12 +9,15 @@ namespace LiftArena.Host.Persistence;
 /// </summary>
 public sealed partial class MigrationRunner(
     IEnumerable<IModuleDatabase> modules,
+    NpgsqlDataSource dataSource,
     IServiceProvider services,
     IHostEnvironment environment,
     ILogger<MigrationRunner> logger)
 {
     public async Task<int> RunAsync(CancellationToken cancellationToken)
     {
+        await EnsureAppRoleAsync(cancellationToken);
+
         foreach (var module in modules)
         {
             LogMigrating(module.Schema);
@@ -33,6 +37,22 @@ public sealed partial class MigrationRunner(
 
         LogDone();
         return 0;
+    }
+
+    /// <summary>
+    /// The app role must exist before module migrations grant it access. Created without login; each environment gives
+    /// it a login and password (Development: DevelopmentAppRoleLogin; Azure: infrastructure).
+    /// </summary>
+    private async Task EnsureAppRoleAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand($$"""
+            DO $$ BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{DatabaseRoles.App}}') THEN
+                    CREATE ROLE {{DatabaseRoles.App}} NOLOGIN;
+                END IF;
+            END $$;
+            """);
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applying migrations for schema {Schema}")]

@@ -8,5 +8,12 @@ internal static class TenancyErrors
     public static readonly Error GymNotFound =
         Error.NotFound("tenancy.gym_not_found", "No public gym with this address.");
 
+    /// <summary>
+    /// Same code as <see cref="GymNotFound"/> on purpose: "not a member here" must look exactly like "no such gym",
+    /// so nobody can probe which gym IDs exist (docs/api-design.md, 404 for other gyms' data).
+    /// </summary>
+    public static readonly Error GymNotAvailable =
+        Error.NotFound("tenancy.gym_not_found", "Gym not found, or you are not part of it.");
+
     public const string SlugInvalid = "tenancy.slug_invalid";
 }

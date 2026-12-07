@@ -83,6 +83,163 @@ namespace LiftArena.Tenancy.Persistence.Migrations
 
                     b.ToTable("gyms", "tenancy");
                 });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid?>("HomeLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("home_location_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gym_users");
+
+                    b.HasIndex("GymId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gym_users_gym_id_user_id");
+
+                    b.ToTable("gym_users", "tenancy");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUserRole", b =>
+                {
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("role");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GymUserId", "Role")
+                        .HasName("pk_gym_user_roles");
+
+                    b.ToTable("gym_user_roles", "tenancy");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.StaffLocation", b =>
+                {
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GymUserId", "LocationId")
+                        .HasName("pk_staff_locations");
+
+                    b.ToTable("staff_locations", "tenancy");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUser", b =>
+                {
+                    b.HasOne("LiftArena.Tenancy.Domain.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gym_users_gyms_gym_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUserRole", b =>
+                {
+                    b.HasOne("LiftArena.Tenancy.Domain.GymUser", null)
+                        .WithMany("Roles")
+                        .HasForeignKey("GymUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gym_user_roles_gym_users_gym_user_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.StaffLocation", b =>
+                {
+                    b.HasOne("LiftArena.Tenancy.Domain.GymUser", null)
+                        .WithMany("Locations")
+                        .HasForeignKey("GymUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_locations_gym_users_gym_user_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUser", b =>
+                {
+                    b.Navigation("Locations");
+
+                    b.Navigation("Roles");
+                });
 #pragma warning restore 612, 618
         }
     }

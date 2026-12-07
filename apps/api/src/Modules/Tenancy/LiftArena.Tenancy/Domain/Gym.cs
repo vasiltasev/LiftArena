@@ -1,11 +1,15 @@
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Persistence;
+using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
 
 namespace LiftArena.Tenancy.Domain;
 
-/// <summary>A gym is a tenant. Business rules about its lifecycle live here, not in handlers.</summary>
-internal sealed class Gym : Entity, IVersioned
+/// <summary>
+/// A gym is a tenant. Business rules about its lifecycle live here, not in handlers. Not tenant-scoped itself: it is
+/// the tenant, and its public page is read without one.
+/// </summary>
+internal sealed class Gym : Entity, IVersioned, INotTenantScoped
 {
     public const int TrialDays = 14;
 

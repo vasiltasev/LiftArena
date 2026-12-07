@@ -1,7 +1,10 @@
 using LiftArena.Host.Persistence;
+using LiftArena.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 [assembly: AssemblyFixture(typeof(LiftArena.IntegrationTests.DatabaseFixture))]
@@ -9,22 +12,39 @@ using Testcontainers.PostgreSql;
 namespace LiftArena.IntegrationTests;
 
 /// <summary>
-/// One PostgreSQL 17 container for the whole test run (same major version as production), migrated once with the
-/// real "--mode migrate" code path, plus the API running in memory against it.
+/// One PostgreSQL 17 container for the whole run (same major version as production). Migrated once by the real
+/// "--mode migrate" code as the container's superuser (like the migrations role), then the API runs in memory as the
+/// restricted app role, so row-level security is really in force during the tests.
 /// </summary>
 public sealed class DatabaseFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
-    public string ConnectionString => _container.GetConnectionString();
+    /// <summary>Superuser: bypasses RLS. Tests use it to arrange data across gyms.</summary>
+    public string AdminConnectionString => _container.GetConnectionString();
+
+    /// <summary>The app role (password set by the Development seeder during migrate).</summary>
+    public string AppConnectionString => new NpgsqlConnectionStringBuilder(AdminConnectionString)
+    {
+        Username = DatabaseRoles.App,
+        Password = DatabaseRoles.App,
+    }.ConnectionString;
 
     public ApiFactory Api { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
     {
         await _container.StartAsync();
-        Api = new ApiFactory(ConnectionString);
-        await Api.Services.GetRequiredService<MigrationRunner>().RunAsync(CancellationToken.None);
+
+        await using (var migrator = new ApiFactory(AdminConnectionString, mode: "migrate"))
+        {
+            await migrator.Services.GetRequiredService<MigrationRunner>().RunAsync(CancellationToken.None);
+        }
+
+        // Build the in-memory API now, once: tests run in parallel, and two hosts starting at the same moment would
+        // race on Serilog's static bootstrap logger.
+        Api = new ApiFactory(AppConnectionString);
+        _ = Api.Services;
     }
 
     public async ValueTask DisposeAsync()
@@ -38,12 +58,30 @@ public sealed class DatabaseFixture : IAsyncLifetime
     }
 }
 
-/// <summary>The real Program, in memory, in the Development environment (so demo gyms are seeded).</summary>
-public sealed class ApiFactory(string connectionString) : WebApplicationFactory<Program>
+/// <summary>The real Program, in memory, in Development, with a test-only login (header X-Test-User).</summary>
+public sealed class ApiFactory(string connectionString, string mode = "api") : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.UseSetting("mode", mode);
         builder.UseSetting("ConnectionStrings:Database", connectionString);
+        builder.UseSetting("ConnectionStrings:Migrations", connectionString);
+
+        builder.ConfigureTestServices(services => services
+            .AddAuthentication(TestLogin.SchemeName)
+            .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, TestLogin>(TestLogin.SchemeName, _ => { }));
+    }
+
+    /// <summary>A client signed in as the given user (or anonymous).</summary>
+    public HttpClient ClientFor(Guid? userId)
+    {
+        var client = CreateClient();
+        if (userId is { } id)
+        {
+            client.DefaultRequestHeaders.Add(TestLogin.Header, id.ToString());
+        }
+
+        return client;
     }
 }

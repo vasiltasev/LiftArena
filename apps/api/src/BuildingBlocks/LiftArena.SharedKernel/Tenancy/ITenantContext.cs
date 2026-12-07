@@ -1,0 +1,57 @@
+namespace LiftArena.SharedKernel.Tenancy;
+
+/// <summary>
+/// The gym the current request works in, and who the caller is there. Set by the tenant filter on
+/// <c>/api/v1/gyms/{gymId}/...</c> after checking the caller belongs to that gym; empty everywhere else.
+/// EF query filters and Postgres row-level security both read <see cref="GymId"/>.
+/// </summary>
+public interface ITenantContext
+{
+    Guid? GymId { get; }
+
+    Guid? GymUserId { get; }
+
+    IReadOnlySet<GymRole> Roles { get; }
+
+    /// <summary>Locations a staff member is assigned to (Owners act everywhere).</summary>
+    IReadOnlyCollection<Guid> LocationIds { get; }
+
+    bool HasAnyRole(params GymRole[] roles) => roles.Any(Roles.Contains);
+}
+
+/// <summary>Scoped (one per request). Only the tenant filter changes it.</summary>
+public sealed class TenantContext : ITenantContext
+{
+    private static readonly IReadOnlySet<GymRole> NoRoles = new HashSet<GymRole>();
+
+    public Guid? GymId { get; private set; }
+
+    public Guid? GymUserId { get; private set; }
+
+    public IReadOnlySet<GymRole> Roles { get; private set; } = NoRoles;
+
+    public IReadOnlyCollection<Guid> LocationIds { get; private set; } = [];
+
+    /// <summary>Selects the gym before the caller's membership is known (needed to read that membership under RLS).</summary>
+    public void SelectGym(Guid gymId)
+    {
+        Clear();
+        GymId = gymId;
+    }
+
+    public void Resolve(Guid gymId, Guid gymUserId, IEnumerable<GymRole> roles, IEnumerable<Guid> locationIds)
+    {
+        GymId = gymId;
+        GymUserId = gymUserId;
+        Roles = roles.ToHashSet();
+        LocationIds = locationIds.ToList();
+    }
+
+    public void Clear()
+    {
+        GymId = null;
+        GymUserId = null;
+        Roles = NoRoles;
+        LocationIds = [];
+    }
+}

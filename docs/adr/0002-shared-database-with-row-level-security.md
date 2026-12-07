@@ -12,8 +12,10 @@ stay cheap to run and simple to migrate while there are few tenants.
 
 - **One shared PostgreSQL database.** Every tenant-scoped table has a `GymId` column, **child tables included**, so isolation never depends on joins.
 - **Layer 1: EF Core global query filters** add `WHERE GymId = @currentGym` to every query automatically.
-- **Layer 2: Postgres row-level security** on every tenant table: `USING (gym_id = current_setting('app.current_gym_id')::uuid)`. The current gym is set per transaction with `set_config('app.current_gym_id', ..., true)`, which is safe with connection pooling.
-- The current gym comes from the route (`/api/v1/gyms/{gymId}/...`) and is checked against the user's roles at that gym before anything runs.
+- **Layer 2: Postgres row-level security** on every tenant table: `USING (gym_id = nullif(current_setting('app.current_gym_id', true), '')::uuid)`, same `WITH CHECK` for writes. An unset or empty value matches no rows, so a missing tenant shows nothing, never everything.
+- **How the current gym reaches Postgres** (revised while implementing, #9): EF runs most queries without an explicit transaction, so a per-transaction `set_config(..., true)` would vanish after one statement. Instead an EF connection interceptor writes the session setting `set_config('app.current_gym_id', <gym or ''>, false)` every time EF opens a connection. That is safe with connection pooling because the value is overwritten on every open.
+- **Two database roles.** The API and worker connect as `liftarena_app` (data access only, RLS applies). Tables are owned by the migrations role, which RLS doesn't restrict (no `FORCE`): it is the dedicated bypass role for migrations and, later, deliberate cross-gym jobs. Superusers and owners skip RLS, so the API must never connect as one.
+- The current gym comes from the route (`/api/v1/gyms/{gymId}/...`) and is checked against the user's roles at that gym before anything runs (an endpoint filter on the route group, cached for 30 seconds). Not being part of a gym returns **404**, identical to a gym that doesn't exist.
 - **Integration tests** prove that a user of Gym A gets nothing from Gym B, for every module.
 - Not tenant-scoped on purpose: `User` and other per-person data (tokens, push devices, preferences, workouts), plus system tables (`PlatformPlan`, outbox, Stripe inbox).
 
@@ -27,6 +29,6 @@ stay cheap to run and simple to migrate while there are few tenants.
 
 - Cheap and simple: one database, one set of migrations.
 - Defense in depth: even a bug in application code cannot read another gym's rows.
-- Every new tenant table must get a `GymId` and an RLS policy; a test checks that none is missing.
+- Every entity must declare `ITenantScoped` (has `GymId`, gets the query filter automatically) or `INotTenantScoped`. Every tenant table needs `migrationBuilder.EnableTenantIsolation(...)` in its migration. Integration tests fail if an entity is undecided, a tenant table lacks a filter or policy, or a table has `gym_id` without being tenant-scoped.
 - Background jobs that work across gyms must set the tenant explicitly per gym, or run as a dedicated role that bypasses RLS, used only by the worker.
 - A very large tenant could later be moved to its own database if needed; the `GymId` design doesn't prevent it.

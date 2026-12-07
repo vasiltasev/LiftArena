@@ -1,5 +1,6 @@
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Persistence;
+using LiftArena.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ public sealed class PersistenceConventionTests(DatabaseFixture fixture) : IAsync
 
     public async ValueTask InitializeAsync()
     {
-        _dataSource = NpgsqlDataSource.Create(fixture.ConnectionString);
+        _dataSource = NpgsqlDataSource.Create(fixture.AdminConnectionString);
         _services = new ServiceCollection()
             .AddSingleton<TimeProvider>(_clock)
             .AddSingleton(_dataSource)
@@ -108,6 +109,24 @@ public sealed class PersistenceConventionTests(DatabaseFixture fixture) : IAsync
         await Should.ThrowAsync<DbUpdateConcurrencyException>(() => bob.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Tenant_query_filter_returns_only_the_current_gyms_rows()
+    {
+        // Superuser connection: RLS doesn't apply, so this tests the EF filter (layer 1) on its own. New contexts per
+        // gym also prove the cached model reads each context's current gym, not the first one's.
+        var gymA = Guid.CreateVersion7();
+        var gymB = Guid.CreateVersion7();
+        await using (var db = NewContext())
+        {
+            db.TenantProbes.AddRange(new TenantProbe(gymA), new TenantProbe(gymA), new TenantProbe(gymB));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        (await CountTenantProbesAsync(gymA)).ShouldBe(2);
+        (await CountTenantProbesAsync(gymB)).ShouldBe(1);
+        (await CountTenantProbesAsync(null)).ShouldBe(0); // no gym selected → nothing, never everything
+    }
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     public void Dispose()
@@ -116,7 +135,22 @@ public sealed class PersistenceConventionTests(DatabaseFixture fixture) : IAsync
         _dataSource.Dispose();
     }
 
-    private ProbeDbContext NewContext() => _services.CreateScope().ServiceProvider.GetRequiredService<ProbeDbContext>();
+    private ProbeDbContext NewContext(Guid? gymId = null)
+    {
+        var scope = _services.CreateScope().ServiceProvider;
+        if (gymId is { } id)
+        {
+            scope.GetRequiredService<TenantContext>().SelectGym(id);
+        }
+
+        return scope.GetRequiredService<ProbeDbContext>();
+    }
+
+    private async Task<int> CountTenantProbesAsync(Guid? gymId)
+    {
+        await using var db = NewContext(gymId);
+        return await db.TenantProbes.CountAsync(TestContext.Current.CancellationToken);
+    }
 }
 
 public enum ProbeStatus
@@ -125,7 +159,7 @@ public enum ProbeStatus
     Paused,
 }
 
-public sealed class Probe : Entity, IVersioned
+public sealed class Probe : Entity, IVersioned, INotTenantScoped
 {
     public Probe(string name, ProbeStatus status, Money price)
     {
@@ -150,11 +184,19 @@ public sealed class Probe : Entity, IVersioned
     public void Rename(string name) => Name = name;
 }
 
-public sealed class ProbeDbContext(DbContextOptions<ProbeDbContext> options) : ModuleDbContext(options)
+public sealed class TenantProbe(Guid gymId) : Entity, ITenantScoped
+{
+    public Guid GymId { get; private set; } = gymId;
+}
+
+public sealed class ProbeDbContext(DbContextOptions<ProbeDbContext> options, ITenantContext tenant)
+    : ModuleDbContext(options, tenant)
 {
     public const string SchemaName = "probe";
 
     public DbSet<Probe> Probes => Set<Probe>();
+
+    public DbSet<TenantProbe> TenantProbes => Set<TenantProbe>();
 
     protected override string Schema => SchemaName;
 }
@@ -165,6 +207,11 @@ internal sealed class ProbeConfiguration : IEntityTypeConfiguration<Probe>
     {
         builder.ToTable("probes"); // Price (Money) is mapped by ModuleDbContext, nothing to configure here
     }
+}
+
+internal sealed class TenantProbeConfiguration : IEntityTypeConfiguration<TenantProbe>
+{
+    public void Configure(EntityTypeBuilder<TenantProbe> builder) => builder.ToTable("tenant_probes");
 }
 
 /// <summary>A clock the test moves by hand.</summary>

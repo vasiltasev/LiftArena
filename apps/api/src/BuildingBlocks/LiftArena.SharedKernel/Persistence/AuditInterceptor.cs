@@ -31,7 +31,7 @@ internal sealed class AuditInterceptor(TimeProvider clock, ICurrentUser currentU
         }
 
         var now = clock.GetUtcNow();
-        foreach (var entry in context.ChangeTracker.Entries<Entity>())
+        foreach (var entry in context.ChangeTracker.Entries<Audited>())
         {
             switch (entry.State)
             {

@@ -75,6 +75,29 @@ The API never changes the schema on startup. `--mode migrate` applies each modul
 order using `ConnectionStrings:Migrations`; the API and worker use `ConnectionStrings:Database`. If a model change
 has no migration, EF refuses to migrate and an integration test fails.
 
+## Multi-tenancy (ADR 0002)
+
+Every route under `/api/v1/gyms/{gymId}` needs a signed-in user (401 otherwise; until #19 nobody can sign in, so
+these routes answer 401 outside tests). The Tenancy module's `TenantResolutionFilter` then checks the user is part of
+that gym (`gym_users`, not `Left`; cached 30 s) and fills `ITenantContext` with the gym, roles and locations. Not part
+of the gym → **404 `tenancy.gym_not_found`**, exactly like a gym that doesn't exist.
+
+Two layers keep gyms apart:
+
+1. **EF query filter**: every `ITenantScoped` entity automatically gets `WHERE gym_id = <current gym>`; with no gym
+   selected it matches nothing.
+2. **Postgres row-level security**: the API connects as `liftarena_app`, and each tenant table has a policy on
+   `app.current_gym_id`, which `TenantConnectionInterceptor` sets whenever EF opens a connection. Raw SQL or a
+   forgotten filter still can't cross gyms.
+
+Adding a tenant table: implement `ITenantScoped` (or `INotTenantScoped` if it belongs to no gym), and in its migration
+call `migrationBuilder.EnableTenantIsolation("<schema>", "<table>")` (a module's first migration also calls
+`GrantAppAccess("<schema>")`). Integration tests fail if any of this is missing.
+
+Locally, `--mode migrate` creates the `liftarena_app` role and (Development only) gives it the password from
+`appsettings.Development.json`. On a brand-new database EF logs one harmless error while it checks for its history
+table before creating it.
+
 ## Docker
 
 ```bash
