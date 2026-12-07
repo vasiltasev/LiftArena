@@ -167,7 +167,7 @@ flowchart TB
 
 **Also part of the pipeline**
 - **Idempotency keys** on booking and payment requests: a retried request (bad mobile connection) is recognized and not executed twice.
-- **Outbox and inbox processing** use `SELECT ... FOR UPDATE SKIP LOCKED`, so the API and the worker never process the same message twice. Hangfire uses Postgres locks the same way for jobs.
+- **Outbox and inbox processing** use `SELECT ... FOR UPDATE SKIP LOCKED`, so the API and the worker never process the same message twice. Hangfire uses Postgres locks the same way for jobs. Each module has its own outbox / inbox tables; the API polls them every 2 s, worker mode drains them and then runs due Hangfire jobs (details in [ADR 0004](adr/0004-transactional-outbox-and-stripe-inbox.md)). Hangfire dashboard: `/admin/jobs` (platform admins).
 
 ### Real-time
 

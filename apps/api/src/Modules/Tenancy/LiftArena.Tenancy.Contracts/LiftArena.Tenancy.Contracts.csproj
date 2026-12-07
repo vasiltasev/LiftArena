@@ -1,5 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Public face of the Tenancy module: the only Tenancy project other modules may reference. -->
+  <!-- Public face of the Tenancy module: the only Tenancy project other modules may reference.
+       SharedKernel is referenced for IDomainEvent / [EventName], so other modules can subscribe to Tenancy's events. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+  </ItemGroup>
 
 </Project>

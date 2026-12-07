@@ -1,3 +1,4 @@
+using LiftArena.Host.Jobs;
 using LiftArena.Host.Platform;
 using LiftArena.Host.Persistence;
 using LiftArena.Host.Worker;
@@ -17,6 +18,8 @@ try
     builder.Services.AddAuthenticationPlatform();
     builder.Services.AddWorker();
     builder.Services.AddDatabase(mode);
+    builder.Services.AddBackgroundWork(mode, builder.Configuration);
+    builder.Services.AddJobsDashboardPolicy();
 
     // Modules: each registers its own services.
     builder.Services.AddTenancyModule();
@@ -40,6 +43,8 @@ try
     // Modules: each adds its endpoints to the shared route groups.
     app.MapApiGroups()
         .MapTenancyEndpoints();
+
+    app.MapJobsDashboard();
 
     await app.RunAsync();
     return 0;

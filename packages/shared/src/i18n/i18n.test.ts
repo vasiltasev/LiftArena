@@ -31,6 +31,7 @@ describe('translations', () => {
         const code = readFileSync(join(apiSource, file), 'utf8')
           .split('\n')
           .filter((line) => !line.trimStart().startsWith('//')) // skip comments and XML docs
+          .filter((line) => !line.includes('[EventName(')) // outbox event names look like codes but aren't errors
           .join('\n');
         for (const match of code.matchAll(pattern)) {
           codes.add(match[1]!);

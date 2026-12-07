@@ -47,6 +47,7 @@ public class SchemaConventionTests(DatabaseFixture fixture)
     {
         var columns = await Columns();
         var missing = columns
+            .Where(c => !MessagingTables.Contains(c.Table)) // own timestamps (occurred_at, received_at, processed_at)
             .GroupBy(c => $"{c.Schema}.{c.Table}")
             .SelectMany(table => new[] { "created_at", "updated_at", "created_by" }
                 .Where(audit => table.All(c => c.Column != audit))
@@ -55,6 +56,9 @@ public class SchemaConventionTests(DatabaseFixture fixture)
 
         missing.ShouldBeEmpty();
     }
+
+    /// <summary>Outbox / inbox tables every module gets from ModuleDbContext: system rows, not business data.</summary>
+    private static readonly HashSet<string> MessagingTables = ["outbox_messages", "outbox_consumers", "inbox_messages"];
 
     private sealed record ColumnInfo(string Schema, string Table, string Column, string Type);
 

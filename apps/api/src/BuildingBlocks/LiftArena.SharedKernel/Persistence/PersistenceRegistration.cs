@@ -1,3 +1,5 @@
+using System.Reflection;
+using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +20,7 @@ public static class PersistenceRegistration
         services.TryAddScoped<ICurrentUser, AnonymousCurrentUser>();
         services.TryAddScoped<AuditInterceptor>();
         services.TryAddScoped<TenantConnectionInterceptor>();
+        services.TryAddScoped<OutboxInterceptor>();
         services.TryAddScoped<TenantContext>();
         services.TryAddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
 
@@ -28,7 +31,16 @@ public static class PersistenceRegistration
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(
                 sp.GetRequiredService<AuditInterceptor>(),
+                sp.GetRequiredService<OutboxInterceptor>(),
                 sp.GetRequiredService<TenantConnectionInterceptor>()));
+
+        // Events this module raises may be defined in the module itself or in its (or another module's) Contracts.
+        var assembly = typeof(TContext).Assembly;
+        services.AddEventTypes(assembly);
+        foreach (var referenced in assembly.GetReferencedAssemblies().Where(a => a.Name?.StartsWith("LiftArena.", StringComparison.Ordinal) == true))
+        {
+            services.AddEventTypes(Assembly.Load(referenced));
+        }
 
         services.AddSingleton<IModuleDatabase>(new ModuleDatabase<TContext>(schema));
         return services;

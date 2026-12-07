@@ -1,0 +1,45 @@
+using System.Text.RegularExpressions;
+
+namespace LiftArena.SharedKernel.Messaging;
+
+/// <summary>
+/// The raw SQL of the outbox and inbox. Table names can't be SQL parameters, so the module's schema is put into the
+/// text; it comes from code (each module's schema constant), and is checked to be a plain identifier anyway. Every
+/// value is still passed as a parameter.
+/// </summary>
+internal static partial class MessagingSql
+{
+    public static string ClaimOutbox(string schema) => $"""
+        SELECT * FROM {Checked(schema)}.outbox_messages
+        WHERE processed_at IS NULL AND failed_at IS NULL AND next_attempt_at <= @now
+        ORDER BY occurred_at
+        LIMIT @limit
+        FOR UPDATE SKIP LOCKED
+        """;
+
+    public static string ClaimInbox(string schema) => $"""
+        SELECT * FROM {Checked(schema)}.inbox_messages
+        WHERE processed_at IS NULL AND failed_at IS NULL AND next_attempt_at <= @now
+        ORDER BY received_at
+        LIMIT @limit
+        FOR UPDATE SKIP LOCKED
+        """;
+
+    public static string StoreInbox(string schema) => $"""
+        INSERT INTO {Checked(schema)}.inbox_messages (id, source, external_key, type, payload, received_at, next_attempt_at, attempts)
+        VALUES (@id, @source, @key, @type, @payload, @now, @now, 0)
+        ON CONFLICT (source, external_key) DO NOTHING
+        """;
+
+    public static string DeleteProcessedOutbox(string schema) =>
+        $"DELETE FROM {Checked(schema)}.outbox_messages WHERE processed_at < @before";
+
+    public static string DeleteProcessedInbox(string schema) =>
+        $"DELETE FROM {Checked(schema)}.inbox_messages WHERE processed_at < @before";
+
+    private static string Checked(string schema) =>
+        Identifier().IsMatch(schema) ? schema : throw new ArgumentException($"Not a plain schema name: '{schema}'.", nameof(schema));
+
+    [GeneratedRegex("^[a-z][a-z0-9_]{0,62}$")]
+    private static partial Regex Identifier();
+}

@@ -99,6 +99,23 @@ Locally, `--mode migrate` creates the `liftarena_app` role and (Development only
 `ConnectionStrings:Database` (`.env` in Docker Compose, `appsettings.Development.json` with `dotnet run`). On a brand-new database EF logs one harmless error while it checks for its history
 table before creating it.
 
+## Events, outbox and background jobs (ADR 0004)
+
+- **Raise** an event in an entity: `Raise(new GymCreated(...))`. The event type needs `[EventName("module.something_happened")]`
+  and lives in the module's `.Contracts` when other modules may react to it.
+- **Saved automatically**: on `SaveChanges` an interceptor writes the module's events to its own `outbox_messages`, in
+  the same transaction as the change.
+- **Subscribe** from any module: `services.AddDomainEventHandler<GymCreated, SendWelcomeEmail>()`. Handlers run after
+  commit, in their own scope with the event's gym as tenant, at least once (make them safe to repeat). A failing handler
+  is retried with backoff (30 s, 1 min, 2 min, ... max 1 h, 10 attempts); handlers that succeeded aren't run again.
+- **Incoming webhooks**: `db.StoreInboxMessageAsync("stripe", eventId, type, json, now, ct)` stores (duplicates are
+  ignored); an `IInboxHandler` for that source and type handles it in the background.
+- **Recurring / scheduled jobs**: Hangfire, registered in `Jobs/BackgroundWork.cs` (`RecurringJobs`). Dashboard:
+  http://localhost:5080/admin/jobs (Development: open from this computer; elsewhere platform admins only).
+- **Who runs it**: the API polls outbox + inbox every 2 s and runs a Hangfire server; `--mode worker` drains outbox +
+  inbox, runs due Hangfire jobs and exits (Azure: a Container Apps Job every 5 minutes). `--mode migrate` installs
+  Hangfire's tables in the `hangfire` schema.
+
 ## Docker
 
 ```bash
@@ -113,7 +130,7 @@ Multi-stage build, non-root user, port 8080. A new module adds its two `.csproj`
 
 Copy the shape of `Modules/Tenancy`:
 
-1. `LiftArena.<Module>.Contracts` (public interfaces, DTOs, integration events) and `LiftArena.<Module>` (everything
+1. `LiftArena.<Module>.Contracts` (public interfaces, DTOs, events other modules may subscribe to) and `LiftArena.<Module>` (everything
    `internal` except `<Module>Module`).
 2. `<Module>Module.Add<Module>Module(services)` registers services, validators and the module's DbContext
    (`services.AddModuleDbContext<<Module>DbContext>("<schema>")`);

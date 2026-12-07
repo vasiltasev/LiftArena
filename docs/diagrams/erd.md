@@ -101,7 +101,7 @@ member's active `MemberPlan`s covers the service and returns it, so usage can be
 | Recurring schedule times | `time` (local) + the location's IANA time zone, so clock changes don't shift classes |
 | Enums | Stored as `text` (e.g. `'Active'`), never as numbers |
 | Tenancy | Every tenant-scoped table has a `GymId`, **child tables included**, so one row-level security policy (`GymId = current_setting('app.current_gym_id')`) works on every table without joins. EF Core global query filters are the first layer. |
-| Not tenant-scoped | `User`, `RefreshToken`, `PushDevice`, `NotificationPreference` (belong to a person), `Exercise`, `Workout`, `WorkoutExercise`, `WorkoutSet`, `BodyMeasurement` (belong to a person, access by `UserId` or trainer assignment), `PlatformPlan`, `OutboxMessage`, `StripeWebhookEvent` (system) |
+| Not tenant-scoped | `User`, `RefreshToken`, `PushDevice`, `NotificationPreference` (belong to a person), `Exercise`, `Workout`, `WorkoutExercise`, `WorkoutSet`, `BodyMeasurement` (belong to a person, access by `UserId` or trainer assignment), `PlatformPlan`, `OutboxMessage`, `OutboxConsumer`, `InboxMessage` (system, one set per module schema) |
 | Audit columns | `CreatedAt`, `UpdatedAt`, `CreatedBy` on every table, filled by an EF interceptor (omitted from the diagrams for readability) |
 | Deletion | Accounts are anonymized, not deleted, so payment and attendance history stays consistent |
 
@@ -433,22 +433,25 @@ erDiagram
         uuid PlanId PK, FK
         uuid GymId FK
     }
-    StripeWebhookEvent {
-        text EventId PK
-        text Type
-        text ConnectedAccountId
-        jsonb Payload
+    InboxMessage {
+        uuid Id PK
+        text Source "stripe"
+        text ExternalKey "Stripe event ID (evt_...)"
+        text Type "invoice.paid, ..."
+        jsonb Payload "includes the connected account"
         timestamptz ReceivedAt
-        timestamptz ProcessedAt
+        timestamptz NextAttemptAt
         int Attempts
         text LastError
+        timestamptz ProcessedAt
+        timestamptz FailedAt
     }
 ```
 
 **Notes**
 - Unique (`GymId`, `Code`) on `PromoCode`.
 - `EntitlementUsage` is a ledger: remaining allowance = allowance − sum of usage in the current period. It is never a counter that gets overwritten.
-- `StripeWebhookEvent` is the **inbox**: the webhook endpoint only stores the event and returns 200; a background worker processes it. A repeated `EventId` is ignored.
+- Stripe webhooks use Billing's **inbox** (`billing.inbox_messages`, the generic `InboxMessage` every module schema has, #17): the webhook endpoint only stores the event and returns 200; a background processor handles it. Unique (`Source`, `ExternalKey`), so a repeated Stripe event ID is ignored. (Replaces the earlier `StripeWebhookEvent` table.)
 - `Payment` rows for card payments are written only from Stripe webhooks, never because the frontend says a payment succeeded.
 - A semi-personal `TrainerAssignment` can only change at the `MemberPlan`'s renewal.
 
@@ -770,12 +773,21 @@ erDiagram
 
     OutboxMessage {
         uuid Id PK
-        text Type "BookingConfirmed, PaymentFailed, ..."
+        text Type "stable name, e.g. scheduling.booking_confirmed"
         jsonb Payload
+        uuid TenantGymId "handlers run as this gym (not gym_id: no RLS here)"
+        text TraceParent "W3C trace of the request"
         timestamptz OccurredAt
-        timestamptz ProcessedAt
+        timestamptz NextAttemptAt
         int Attempts
         text LastError
+        timestamptz ProcessedAt
+        timestamptz FailedAt "gave up after 10 attempts"
+    }
+    OutboxConsumer {
+        uuid MessageId PK, FK
+        text Consumer PK "handler type"
+        timestamptz ProcessedAt
     }
     Notification {
         uuid Id PK
@@ -847,7 +859,9 @@ erDiagram
 ```
 
 **Notes**
-- `OutboxMessage` is written in the same database transaction as the business change, so an event is never lost and never sent for a change that failed.
+- `OutboxMessage` is written in the same database transaction as the business change, so an event is never lost and never sent for a change that failed. **Every module schema has its own `outbox_messages`, `outbox_consumers` and `inbox_messages`** (added by `ModuleDbContext`), so a module's change and its events always share one transaction. Shown here under Notifications because Notifications is the main subscriber.
+- `OutboxConsumer` records which handlers already handled a message: a retry runs only the handlers that failed.
+- Delivered outbox rows are deleted after 7 days, inbox rows after 30 days (daily Hangfire job).
 - Unique key per event + user + channel on deliveries: a retried event never sends the same message twice.
 - Quiet hours (22:00–08:00 local) and the SMS quota show up as `Skipped` / held deliveries with a `SkipReason`.
 - `AudienceFilter` is turned into a parameterized query in code, never concatenated SQL.

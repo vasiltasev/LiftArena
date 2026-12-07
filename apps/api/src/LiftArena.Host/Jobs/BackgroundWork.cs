@@ -1,0 +1,191 @@
+using Hangfire;
+using Hangfire.PostgreSql;
+using LiftArena.Host.Platform;
+using LiftArena.SharedKernel.Messaging;
+using LiftArena.SharedKernel.Persistence;
+using Microsoft.Extensions.Options;
+using Npgsql;
+
+namespace LiftArena.Host.Jobs;
+
+/// <summary>
+/// Background work (ADR 0004, docs/architecture.md):
+/// - the outbox and inbox are polled every few seconds by <see cref="MessagingBackgroundService"/> (API mode), because
+///   a booking confirmation should go out within seconds and Hangfire's recurring jobs run at most once a minute;
+/// - Hangfire runs scheduled and recurring jobs (reminders, session generation, cleanup) with Postgres storage, so jobs
+///   survive restarts and several instances share them through database locks;
+/// - worker mode runs all of it once and exits (<see cref="Worker.WorkerRunner"/>).
+/// </summary>
+public static class BackgroundWork
+{
+    public const string HangfireSchema = "hangfire";
+
+    public static IServiceCollection AddBackgroundWork(this IServiceCollection services, HostMode mode, IConfiguration configuration)
+    {
+        services.AddMessaging();
+        services.AddOptions<JobsOptions>().BindConfiguration(JobsOptions.Section);
+        services.AddScoped<MessagingCleanupJob>();
+
+        if (mode == HostMode.Migrate)
+        {
+            return services; // migrate mode only installs Hangfire's tables (HangfireInstaller), it runs no jobs
+        }
+
+        services.AddHangfire((sp, config) => config
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(
+                storage => storage.UseConnectionFactory(new DataSourceConnectionFactory(sp)),
+                new PostgreSqlStorageOptions
+                {
+                    SchemaName = HangfireSchema,
+                    // The API's database role may not create tables; "--mode migrate" installs them (HangfireInstaller).
+                    PrepareSchemaIfNecessary = false,
+                }));
+
+        if (mode == HostMode.Api && !HostModes.IsGeneratingOpenApiDocument)
+        {
+            if (configuration.GetValue(JobsOptions.Section + ":" + nameof(JobsOptions.ServerEnabled), true))
+            {
+                services.AddHangfireServer(o => o.ServerName = $"api:{Environment.MachineName}");
+            }
+
+            services.AddHostedService<MessagingBackgroundService>();
+            services.AddHostedService<RecurringJobsRegistration>();
+        }
+
+        return services;
+    }
+}
+
+public sealed class JobsOptions
+{
+    public const string Section = "Jobs";
+
+    /// <summary>Whether the API runs a Hangfire server (tests turn it off and run jobs directly).</summary>
+    public bool ServerEnabled { get; set; } = true;
+
+    /// <summary>Worker mode stops by then at the latest, so a run never overlaps the next one (every 5 minutes).</summary>
+    public TimeSpan WorkerMaxRuntime { get; set; } = TimeSpan.FromMinutes(4);
+}
+
+/// <summary>
+/// Hangfire uses the app's one connection pool (and so the same credentials and settings) instead of its own. The pool
+/// is looked up on first use, not when Hangfire is configured: mapping the dashboard already builds the storage, and the
+/// build-time OpenAPI generation starts the app without any connection string.
+/// </summary>
+internal sealed class DataSourceConnectionFactory(IServiceProvider services) : IConnectionFactory
+{
+    public NpgsqlConnection GetOrCreateConnection() => services.GetRequiredService<NpgsqlDataSource>().CreateConnection();
+}
+
+/// <summary>
+/// API mode: polls the outbox and inbox. Busy → next batch at once; idle → wait <see cref="MessagingOptions.PollInterval"/>.
+/// A <c>BackgroundService</c> is a singleton, so it never holds a DbContext itself: the processors create a DI scope
+/// per batch (IServiceScopeFactory), the same way a request gets its own scope.
+/// </summary>
+internal sealed partial class MessagingBackgroundService(
+    OutboxProcessor outbox,
+    InboxProcessor inbox,
+    IOptions<MessagingOptions> options,
+    ILogger<MessagingBackgroundService> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!options.Value.PollingEnabled)
+        {
+            return;
+        }
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                var handled = await outbox.ProcessBatchAsync(stoppingToken) + await inbox.ProcessBatchAsync(stoppingToken);
+                if (handled > 0)
+                {
+                    continue;
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+#pragma warning disable CA1031 // e.g. database briefly unreachable: log, wait, try again; never crash the API.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogPollFailed(ex);
+            }
+
+            await Task.Delay(options.Value.PollInterval, stoppingToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Polling the outbox / inbox failed; trying again shortly")]
+    private partial void LogPollFailed(Exception exception);
+}
+
+/// <summary>Every recurring job in one place. AddOrUpdate is idempotent, so each API start and worker run re-registers them.</summary>
+public static class RecurringJobs
+{
+    public const string MessagingCleanup = "messaging-cleanup";
+
+    public static void Register(IRecurringJobManager jobs)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+
+        // Hangfire stores the call (type + method), not a delegate; the CancellationToken argument is replaced by a
+        // token that fires when the server shuts down.
+        jobs.AddOrUpdate<MessagingCleanupJob>(MessagingCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3));
+    }
+}
+
+internal sealed class RecurringJobsRegistration(IRecurringJobManager jobs) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        RecurringJobs.Register(jobs);
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+/// <summary>Daily: deletes delivered outbox (7 days) and inbox (30 days) messages.</summary>
+public sealed partial class MessagingCleanupJob(MessagingCleanup cleanup, ILogger<MessagingCleanupJob> logger)
+{
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        var deleted = await cleanup.RunAsync(cancellationToken);
+        LogDeleted(deleted);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Messaging cleanup deleted {Count} delivered messages")]
+    private partial void LogDeleted(int count);
+}
+
+/// <summary>
+/// "--mode migrate": creates or upgrades Hangfire's tables in their own schema (Hangfire tracks its own version there,
+/// so this is safe to repeat), then lets the app role use them. Hangfire uses serial IDs, so the app role also needs
+/// its sequences.
+/// </summary>
+internal static class HangfireInstaller
+{
+    public static async Task InstallAsync(NpgsqlDataSource dataSource, CancellationToken cancellationToken)
+    {
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+        {
+            PostgreSqlObjectsInstaller.Install(connection, BackgroundWork.HangfireSchema);
+        }
+
+        const string schema = BackgroundWork.HangfireSchema;
+        await using var grant = dataSource.CreateCommand($"""
+            GRANT USAGE ON SCHEMA {schema} TO {DatabaseRoles.App};
+            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {DatabaseRoles.App};
+            GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {schema} TO {DatabaseRoles.App};
+            """);
+        await grant.ExecuteNonQueryAsync(cancellationToken);
+    }
+}

@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using LiftArena.SharedKernel.Domain;
+using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,6 +35,10 @@ public abstract class ModuleDbContext(DbContextOptions options, ITenantContext t
 
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly); // one DbContext per module assembly
+
+        // Every module gets its own outbox, outbox consumer and inbox tables in its own schema (ADR 0004), so its
+        // events are saved in the same transaction as its data.
+        MessagingModel.Configure(modelBuilder);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().ToList())
         {
