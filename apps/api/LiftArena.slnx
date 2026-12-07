@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LiftArena.Host/LiftArena.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/LiftArena.SharedKernel/LiftArena.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Tenancy/">
+    <Project Path="src/Modules/Tenancy/LiftArena.Tenancy.Contracts/LiftArena.Tenancy.Contracts.csproj" />
+    <Project Path="src/Modules/Tenancy/LiftArena.Tenancy/LiftArena.Tenancy.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LiftArena.SharedKernel.UnitTests/LiftArena.SharedKernel.UnitTests.csproj" />
+  </Folder>
+</Solution>

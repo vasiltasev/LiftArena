@@ -1,0 +1,50 @@
+using LiftArena.SharedKernel.Domain;
+using LiftArena.Tenancy.Contracts;
+
+namespace LiftArena.Tenancy.Domain;
+
+/// <summary>A gym is a tenant. Business rules about its lifecycle live here, not in handlers.</summary>
+internal sealed class Gym : Entity
+{
+    public const int TrialDays = 14;
+
+    private Gym(string slug, string name, string? tagline)
+    {
+        Slug = slug;
+        Name = name;
+        Tagline = tagline;
+    }
+
+    public string Slug { get; private set; }
+
+    public string Name { get; private set; }
+
+    public string? Tagline { get; private set; }
+
+    public GymStatus Status { get; private set; }
+
+    public DateTimeOffset? TrialEndsAt { get; private set; }
+
+    /// <summary>Self-serve onboarding: a new gym starts a 14-day trial, no card needed.</summary>
+    public static Gym StartTrial(string slug, string name, string? tagline, DateTimeOffset now) =>
+        new(slug, name, tagline) { Status = GymStatus.Trial, TrialEndsAt = now.AddDays(TrialDays) };
+
+    public void Activate()
+    {
+        Status = GymStatus.Active;
+        TrialEndsAt = null;
+    }
+
+    public void Suspend() => Status = GymStatus.Suspended;
+
+    /// <summary>
+    /// Whether the public page and member sign-up are available. A trial that has run out counts as suspended even
+    /// before the nightly job updates the status, so the answer never depends on when a job last ran.
+    /// </summary>
+    public bool IsPubliclyVisible(DateTimeOffset now) => Status switch
+    {
+        GymStatus.Active or GymStatus.PastDue => true,
+        GymStatus.Trial => TrialEndsAt > now,
+        _ => false,
+    };
+}

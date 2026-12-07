@@ -1,0 +1,5 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public face of the Tenancy module: the only Tenancy project other modules may reference. -->
+
+</Project>
