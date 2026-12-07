@@ -2,8 +2,17 @@
 
   <!-- One image, three modes: "mode api" (default) serves HTTP; "mode worker" runs due background work and exits;
        "mode migrate" applies all module migrations and exits. -->
+  <!-- Build-time OpenAPI document: every build writes packages/shared/openapi/liftarena.v1.json, the source of the
+       generated TypeScript client. Committed, so API changes are visible in pull requests; CI checks it's current.
+       Turned off in the Docker build (-p:OpenApiGenerateDocuments=false), where packages/ isn't in the context. -->
+  <PropertyGroup>
+    <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../../../packages/shared/openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name liftarena</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
     <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="Serilog.AspNetCore" />

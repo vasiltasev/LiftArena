@@ -1,7 +1,7 @@
 # Web CI: install, audit, lint, type-check, test, build for apps/web and the shared packages it uses.
 # Until apps/web exists (#15), the filtered steps find no project and pass; they start
 # working as soon as the app defines its scripts, with no change here. "@liftarena/web..." means the app plus every
-# workspace package it depends on (packages/shared).
+# workspace package it depends on (packages/shared); packages/shared is also checked on its own.
 #
 # Note for later: when branch protection *requires* this check, a run skipped by the path filter stays "pending"
 # and blocks the merge. Then add an always-running gate job (or drop the path filter for required checks).
@@ -53,13 +53,13 @@ jobs:
         run: pnpm audit --prod --audit-level high
 
       - name: Lint
-        run: pnpm --filter "@liftarena/web..." --if-present run lint
+        run: pnpm --filter "@liftarena/web..." --filter @liftarena/shared --if-present run lint
 
       - name: Type-check
-        run: pnpm --filter "@liftarena/web..." --if-present run typecheck
+        run: pnpm --filter "@liftarena/web..." --filter @liftarena/shared --if-present run typecheck
 
       - name: Test
-        run: pnpm --filter "@liftarena/web..." --if-present run test
+        run: pnpm --filter "@liftarena/web..." --filter @liftarena/shared --if-present run test
 
       - name: Build
-        run: pnpm --filter "@liftarena/web..." --if-present run build
+        run: pnpm --filter "@liftarena/web..." --filter @liftarena/shared --if-present run build

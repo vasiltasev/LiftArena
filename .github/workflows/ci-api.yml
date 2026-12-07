@@ -10,6 +10,7 @@ on:
   pull_request:
     paths: &paths
       - "apps/api/**"
+      - "packages/shared/openapi/**"
       - "global.json"
       - "dotnet-tools.json"
       - ".github/workflows/ci-api.yml"
@@ -54,6 +55,13 @@ jobs:
 
       - name: Build (warnings are errors)
         run: dotnet build LiftArena.slnx -c Release --no-restore
+
+      # The build writes packages/shared/openapi/liftarena.json; the committed copy must match, or the TypeScript
+      # client would be generated from a stale API description.
+      - name: OpenAPI document is up to date
+        working-directory: .
+        run: |
+          git diff --exit-code -- packages/shared/openapi             || { echo "::error::packages/shared/openapi is out of date. Build the API locally and commit the file."; exit 1; }
 
       # Unit, architecture and integration tests. Microsoft.Testing.Platform options: code coverage (Cobertura) and
       # an xUnit TRX report per test project.

@@ -1,0 +1,33 @@
+{
+  "name": "@liftarena/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Code shared by the web and mobile apps: generated API client, validation, translations, formatting, theme",
+  "type": "module",
+  "exports": {
+    "./api": "./src/api/index.ts",
+    "./validation": "./src/validation/index.ts",
+    "./i18n": "./src/i18n/index.ts",
+    "./format": "./src/format/index.ts",
+    "./theme": "./src/theme/index.ts"
+  },
+  "scripts": {
+    "generate": "orval --config orval.config.ts",
+    "postinstall": "orval --config orval.config.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "culori": "4.0.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "5.108.3",
+    "@types/culori": "4.0.1",
+    "@types/node": "22.19.1",
+    "orval": "8.49.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  }
+}
