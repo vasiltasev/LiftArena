@@ -18,6 +18,7 @@ packages/shared/src/api/generated/
 node_modules/
 dist/
 .expo/
+expo-env.d.ts
 web-build/
 coverage/
 .pnpm-store/

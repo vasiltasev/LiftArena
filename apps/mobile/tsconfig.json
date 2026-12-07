@@ -1,0 +1,12 @@
+{
+  "extends": ["expo/tsconfig.base", "../../tsconfig.base.json"],
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "module": "preserve",
+    "customConditions": ["react-native"],
+    "jsx": "react-jsx",
+    "types": ["jest", "node"],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "nativewind-env.d.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+}
