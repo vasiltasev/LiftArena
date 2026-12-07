@@ -1,0 +1,82 @@
+# Backend CI: on every pull request and push to main that touches the backend, a fresh Linux machine restores,
+# scans packages, builds with warnings as errors, runs every test (integration tests start PostgreSQL in Docker via
+# Testcontainers) and checks the Docker image still builds.
+#
+# Note for later: when branch protection *requires* this check, a run skipped by the path filter stays "pending"
+# and blocks the merge. Then add an always-running gate job (or drop the path filter for required checks).
+name: ci-api
+
+on:
+  pull_request:
+    paths: &paths
+      - "apps/api/**"
+      - "global.json"
+      - "dotnet-tools.json"
+      - ".github/workflows/ci-api.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+# A newer push to the same branch cancels the run still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the .NET SDK pinned in global.json
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore LiftArena.slnx
+
+      # Fails if any NuGet package, direct or transitive, has a known vulnerability.
+      - name: Scan packages for known vulnerabilities
+        run: |
+          set -o pipefail
+          dotnet list LiftArena.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+      - name: Build (warnings are errors)
+        run: dotnet build LiftArena.slnx -c Release --no-restore
+
+      # Unit, architecture and integration tests. Microsoft.Testing.Platform options: code coverage (Cobertura) and
+      # an xUnit TRX report per test project.
+      - name: Test
+        run: >
+          dotnet test --solution LiftArena.slnx -c Release --no-build
+          --coverage --coverage-output-format cobertura
+          --report-xunit-trx
+          --results-directory "${{ github.workspace }}/apps/api/TestResults"
+
+      - name: Upload test results and coverage
+        if: always() # also when tests failed
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-test-results
+          path: apps/api/TestResults
+          if-no-files-found: warn
+
+  docker-image:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the API image (not pushed)
+        run: docker build -t liftarena-api:ci apps/api

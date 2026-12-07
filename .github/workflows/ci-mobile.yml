@@ -1,0 +1,63 @@
+# Mobile CI: install, audit, lint, type-check, test for apps/mobile and the shared packages it uses.
+# Until apps/mobile exists (#16), the filtered steps find no project and pass; they start
+# working as soon as the app defines its scripts, with no change here. "@liftarena/mobile..." means the app plus every
+# workspace package it depends on (packages/shared).
+#
+# Note for later: when branch protection *requires* this check, a run skipped by the path filter stays "pending"
+# and blocks the merge. Then add an always-running gate job (or drop the path filter for required checks).
+name: ci-mobile
+
+on:
+  pull_request:
+    paths: &paths
+      - "apps/mobile/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/ci-mobile.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, type-check, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pnpm (version from package.json)
+        uses: pnpm/action-setup@v6
+
+      - name: Install Node (version from .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install packages (exact versions from pnpm-lock.yaml)
+        run: pnpm install --frozen-lockfile
+
+      # Fails on a high or critical vulnerability in a package that ships to users.
+      - name: Audit packages
+        run: pnpm audit --prod --audit-level high
+
+      - name: Lint
+        run: pnpm --filter "@liftarena/mobile..." --if-present run lint
+
+      - name: Type-check
+        run: pnpm --filter "@liftarena/mobile..." --if-present run typecheck
+
+      - name: Test
+        run: pnpm --filter "@liftarena/mobile..." --if-present run test
+
