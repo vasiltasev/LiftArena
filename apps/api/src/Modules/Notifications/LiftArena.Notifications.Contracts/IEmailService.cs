@@ -30,6 +30,7 @@ public interface IEmailService
 /// </param>
 /// <param name="TimeZone">IANA zone for dates and times in the email (the location's), e.g. "Europe/Skopje".</param>
 /// <param name="Attachments">Files to attach, e.g. the signed waiver PDF.</param>
+/// <param name="RecipientUserId">The recipient's user ID when known, so their addresses can be forgotten if they delete their account.</param>
 public sealed record EmailRequest(
     string To,
     string? RecipientName,
@@ -38,7 +39,8 @@ public sealed record EmailRequest(
     EmailContent Content,
     string DedupeKey,
     string TimeZone = "Europe/Skopje",
-    IReadOnlyList<EmailAttachment>? Attachments = null);
+    IReadOnlyList<EmailAttachment>? Attachments = null,
+    Guid? RecipientUserId = null);
 
 public sealed record EmailAttachment(string FileName, string ContentType, byte[] Content);
 

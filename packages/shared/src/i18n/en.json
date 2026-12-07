@@ -115,7 +115,10 @@
       "password_too_short": "Use at least 10 characters.",
       "date_of_birth_invalid": "Enter a valid date of birth.",
       "language_invalid": "Choose Macedonian or English.",
-      "gender_invalid": "Choose an option."
+      "gender_invalid": "Choose an option.",
+      "wrong_password": "The current password is wrong.",
+      "sole_owner": "You're the only owner of a gym. Add another owner before deleting your account.",
+      "photo_invalid": "Upload a JPEG, PNG or WebP image up to 2 MB."
     }
   }
 }

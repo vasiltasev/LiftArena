@@ -1,5 +1,6 @@
 using LiftArena.Host.Jobs;
 using LiftArena.Host.Platform;
+using LiftArena.Host.Storage;
 using LiftArena.Host.Persistence;
 using LiftArena.Host.Worker;
 using LiftArena.Identity;
@@ -22,6 +23,7 @@ try
     builder.Services.AddWorker();
     builder.Services.AddDatabase(mode);
     builder.Services.AddBackgroundWork(mode, builder.Configuration);
+    builder.Services.AddFileStorage();
     builder.Services.AddJobsDashboardPolicy();
 
     // Modules: each registers its own services.

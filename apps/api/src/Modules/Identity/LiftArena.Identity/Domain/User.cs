@@ -64,7 +64,14 @@ internal sealed class User : Entity, IVersioned, INotTenantScoped
     /// <summary>"mk" or "en": emails, push and SMS use it.</summary>
     public string PreferredLanguage { get; private set; }
 
-    public string? ProfilePhotoUrl { get; private set; }
+    /// <summary>
+    /// File name of the photo in the private "profile-photos" container (not a URL: read links are short-lived and made
+    /// when the photo is shown).
+    /// </summary>
+    public string? ProfilePhotoBlob { get; private set; }
+
+    /// <summary>Set when the account was deleted: personal data is anonymized, the row stays for history (CLAUDE.md).</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
 
     public bool IsPlatformAdmin { get; private set; }
 
@@ -99,6 +106,55 @@ internal sealed class User : Entity, IVersioned, INotTenantScoped
         };
 
     public void RequestConfirmationEmail(DateTimeOffset now) => Raise(new ConfirmationRequested(Id, now));
+
+    /// <summary>Profile edits: null leaves a field as it is; emergency contact can be cleared with an empty string.</summary>
+    public void UpdateProfile(
+        string? firstName, string? lastName, string? phoneNumber, DateOnly? dateOfBirth, Gender? gender,
+        string? preferredLanguage, string? emergencyContactName, string? emergencyContactPhone)
+    {
+        FirstName = firstName?.Trim() ?? FirstName;
+        LastName = lastName?.Trim() ?? LastName;
+        PhoneNumber = phoneNumber ?? PhoneNumber;
+        DateOfBirth = dateOfBirth ?? DateOfBirth;
+        Gender = gender ?? Gender;
+        PreferredLanguage = preferredLanguage ?? PreferredLanguage;
+        EmergencyContactName = emergencyContactName is null ? EmergencyContactName : NullIfEmpty(emergencyContactName.Trim());
+        EmergencyContactPhone = emergencyContactPhone is null ? EmergencyContactPhone : NullIfEmpty(emergencyContactPhone);
+    }
+
+    /// <summary>Sets (or removes) the photo; returns the previous file so it can be deleted.</summary>
+    public string? ReplacePhoto(string? blob)
+    {
+        var previous = ProfilePhotoBlob;
+        ProfilePhotoBlob = blob;
+        return previous;
+    }
+
+    /// <summary>
+    /// Account deletion: personal data is overwritten, the row (and its ID, referenced by payments, check-ins, workouts)
+    /// stays. Nobody can log in to it or email it any more. Other modules clean up their own data on UserDeleted.
+    /// </summary>
+    public void Anonymize(DateTimeOffset now)
+    {
+        Email = $"deleted-{Id:N}@deleted.invalid"; // .invalid is reserved: it can never receive mail
+        NormalizedEmail = Email.ToUpperInvariant();
+        EmailConfirmed = false;
+        PasswordHash = null;
+        SecurityStamp = Guid.NewGuid().ToString("N"); // outstanding confirm / reset links stop working
+        FirstName = "Deleted";
+        LastName = "user";
+        PhoneNumber = "+00000000000";
+        DateOfBirth = new DateOnly(1900, 1, 1);
+        Gender = Gender.PreferNotToSay;
+        EmergencyContactName = null;
+        EmergencyContactPhone = null;
+        ProfilePhotoBlob = null;
+        IsPlatformAdmin = false;
+        DeletedAt = now;
+        Raise(new UserDeleted(Id, now));
+    }
+
+    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
     public void RequestPasswordReset(DateTimeOffset now) => Raise(new PasswordResetRequested(Id, now));
 

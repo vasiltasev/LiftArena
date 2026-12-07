@@ -32,6 +32,14 @@ public sealed class TenantContext : ITenantContext
 
     public IReadOnlyCollection<Guid> LocationIds { get; private set; } = [];
 
+    /// <summary>
+    /// Background work on behalf of a person (e.g. cleaning up after an account deletion): the database treats this user
+    /// as the current user for "own rows" policies. Requests use the signed-in user instead.
+    /// </summary>
+    public Guid? ActingUserId { get; private set; }
+
+    public void ActAs(Guid userId) => ActingUserId = userId;
+
     /// <summary>Selects the gym before the caller's membership is known (needed to read that membership under RLS).</summary>
     public void SelectGym(Guid gymId)
     {

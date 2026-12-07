@@ -43,7 +43,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.EmergencyContactName).HasMaxLength(200);
         builder.Property(u => u.EmergencyContactPhone).HasMaxLength(16);
         builder.Property(u => u.PreferredLanguage).HasMaxLength(2).IsFixedLength();
-        builder.Property(u => u.ProfilePhotoUrl).HasMaxLength(2000);
+        builder.Property(u => u.ProfilePhotoBlob).HasMaxLength(200);
     }
 }
 

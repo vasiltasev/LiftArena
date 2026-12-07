@@ -93,6 +93,8 @@ public static class IdentityModule
         SessionEndpoints.Map(groups.Auth);
         EmailLinkEndpoints.Map(groups.Auth);
         MySessionsEndpoints.Map(groups.Me);
+        MeEndpoints.Map(groups.Me);
+        PhotoEndpoints.Map(groups.Me);
         return groups;
     }
 }

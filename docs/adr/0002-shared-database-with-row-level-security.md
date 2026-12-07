@@ -19,6 +19,15 @@ stay cheap to run and simple to migrate while there are few tenants.
 - **Integration tests** prove that a user of Gym A gets nothing from Gym B, for every module.
 - Not tenant-scoped on purpose: `User` and other per-person data (tokens, push devices, preferences, workouts), plus system tables (`PlatformPlan`, outbox, Stripe inbox).
 
+## Own rows (#20)
+
+A person's own data across gyms (`GET /me/gyms`) has no gym to select. A second, **read-only** policy `own_rows`
+allows rows of the current user: the connection also sends `app.current_user_id` (set from the JWT, or by background
+handlers acting for a person). Postgres combines permissive policies with OR, so tenant isolation still governs every
+other read and all writes. In EF the tenant query filter is skipped for that one query (`IgnoreQueryFilters`) and
+replaced by an explicit `user_id = me`. Tests check, as the restricted app role, that each user sees exactly their own
+rows and nobody's else. Helper: `migrationBuilder.AllowReadingOwnRows(schema, table, condition)`.
+
 ## Alternatives
 
 - **Schema per tenant.** Stronger isolation, but every migration runs once per gym, and the number of schemas grows with customers.

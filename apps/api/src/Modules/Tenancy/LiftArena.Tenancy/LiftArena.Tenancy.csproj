@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
     <ProjectReference Include="..\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

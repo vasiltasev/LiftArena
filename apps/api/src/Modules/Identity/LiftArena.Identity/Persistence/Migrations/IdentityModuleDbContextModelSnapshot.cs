@@ -99,6 +99,10 @@ namespace LiftArena.Identity.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("date_of_birth");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)
@@ -169,10 +173,10 @@ namespace LiftArena.Identity.Persistence.Migrations
                         .HasColumnName("preferred_language")
                         .IsFixedLength();
 
-                    b.Property<string>("ProfilePhotoUrl")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("profile_photo_url");
+                    b.Property<string>("ProfilePhotoBlob")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("profile_photo_blob");
 
                     b.Property<string>("SecurityStamp")
                         .HasMaxLength(100)

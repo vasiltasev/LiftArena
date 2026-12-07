@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Testcontainers.Azurite;
 using Testcontainers.PostgreSql;
 
 [assembly: AssemblyFixture(typeof(LiftArena.IntegrationTests.DatabaseFixture))]
@@ -20,6 +21,11 @@ public sealed class DatabaseFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
+    /// <summary>Azure Blob emulator for uploads (profile photos), same image as Docker Compose.</summary>
+    private readonly AzuriteContainer _storage = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.38.0").Build();
+
+    public string StorageConnectionString => _storage.GetConnectionString();
+
     /// <summary>Superuser: bypasses RLS. Tests use it to arrange data across gyms.</summary>
     public string AdminConnectionString => _container.GetConnectionString();
 
@@ -34,16 +40,16 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await _container.StartAsync();
+        await Task.WhenAll(_container.StartAsync(), _storage.StartAsync());
 
-        await using (var migrator = new ApiFactory(AppConnectionString, AdminConnectionString, mode: "migrate"))
+        await using (var migrator = new ApiFactory(AppConnectionString, AdminConnectionString, StorageConnectionString, mode: "migrate"))
         {
             await migrator.Services.GetRequiredService<MigrationRunner>().RunAsync(CancellationToken.None);
         }
 
         // Build the in-memory API now, once: tests run in parallel, and two hosts starting at the same moment would
         // race on Serilog's static bootstrap logger.
-        Api = new ApiFactory(AppConnectionString, AdminConnectionString);
+        Api = new ApiFactory(AppConnectionString, AdminConnectionString, StorageConnectionString);
         _ = Api.Services;
     }
 
@@ -55,11 +61,13 @@ public sealed class DatabaseFixture : IAsyncLifetime
         }
 
         await _container.DisposeAsync();
+        await _storage.DisposeAsync();
     }
 }
 
 /// <summary>The real Program, in memory, in Development, with a test-only login (header X-Test-User).</summary>
-public sealed class ApiFactory(string databaseConnectionString, string migrationsConnectionString, string mode = "api")
+public sealed class ApiFactory(
+    string databaseConnectionString, string migrationsConnectionString, string storageConnectionString, string mode = "api")
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -68,6 +76,7 @@ public sealed class ApiFactory(string databaseConnectionString, string migration
         builder.UseSetting("mode", mode);
         builder.UseSetting("ConnectionStrings:Database", databaseConnectionString);
         builder.UseSetting("ConnectionStrings:Migrations", migrationsConnectionString);
+        builder.UseSetting("Storage:ConnectionString", storageConnectionString);
 
         // No background polling or Hangfire server in tests: tests run the processors and the worker themselves, so
         // nothing handles messages behind their back.

@@ -14,3 +14,11 @@ public sealed record UserContact(Guid UserId, string Email, string FirstName, st
 /// <summary>Someone created an account (not yet confirmed). Public so other modules can react, e.g. analytics.</summary>
 [EventName("identity.user_registered")]
 public sealed record UserRegistered(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>
+/// An account was deleted and Identity anonymized its own data. Every module that stores personal data about the
+/// person cleans it up in its own handler (Tenancy: leaves gyms, clears staff notes; Notifications: forgets email
+/// addresses; Billing later: cancels subscriptions). IDs stay, so history remains consistent.
+/// </summary>
+[EventName("identity.user_deleted")]
+public sealed record UserDeleted(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;

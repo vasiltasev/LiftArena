@@ -50,6 +50,36 @@ internal static class TestData
         return new Member(gymId, userId, gymUserId);
     }
 
+    /// <summary>Puts an existing user (e.g. one registered through the API) into a gym.</summary>
+    public static async Task<Guid> AddUserToGymAsync(
+        string adminConnectionString, Guid gymId, Guid userId, string status, string? notes, params string[] roles)
+    {
+        var gymUserId = Guid.CreateVersion7();
+        await ExecuteAsync(
+            adminConnectionString,
+            """
+            INSERT INTO tenancy.gym_users (id, gym_id, user_id, status, notes, joined_at, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, now(), now(), now())
+            """,
+            gymUserId,
+            gymId,
+            userId,
+            status,
+            (object?)notes ?? DBNull.Value);
+
+        foreach (var role in roles)
+        {
+            await ExecuteAsync(
+                adminConnectionString,
+                "INSERT INTO tenancy.gym_user_roles (gym_user_id, gym_id, role, created_at, updated_at) VALUES ($1, $2, $3, now(), now())",
+                gymUserId,
+                gymId,
+                role);
+        }
+
+        return gymUserId;
+    }
+
     public static async Task ExecuteAsync(string connectionString, string sql, params object[] values)
     {
         await using var dataSource = NpgsqlDataSource.Create(connectionString);
