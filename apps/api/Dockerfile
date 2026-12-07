@@ -16,6 +16,8 @@ COPY src/LiftArena.Host/LiftArena.Host.csproj src/LiftArena.Host/
 COPY src/BuildingBlocks/LiftArena.SharedKernel/LiftArena.SharedKernel.csproj src/BuildingBlocks/LiftArena.SharedKernel/
 COPY src/Modules/Tenancy/LiftArena.Tenancy/LiftArena.Tenancy.csproj src/Modules/Tenancy/LiftArena.Tenancy/
 COPY src/Modules/Tenancy/LiftArena.Tenancy.Contracts/LiftArena.Tenancy.Contracts.csproj src/Modules/Tenancy/LiftArena.Tenancy.Contracts/
+COPY src/Modules/Notifications/LiftArena.Notifications/LiftArena.Notifications.csproj src/Modules/Notifications/LiftArena.Notifications/
+COPY src/Modules/Notifications/LiftArena.Notifications.Contracts/LiftArena.Notifications.Contracts.csproj src/Modules/Notifications/LiftArena.Notifications.Contracts/
 RUN dotnet restore src/LiftArena.Host/LiftArena.Host.csproj
 
 COPY src/ src/

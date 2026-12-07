@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Notifications implementation: everything internal except NotificationsModule. The Razor SDK compiles the email
+       templates (.razor components), which are rendered to HTML with HtmlRenderer, no web page involved. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+    <ProjectReference Include="..\LiftArena.Notifications.Contracts\LiftArena.Notifications.Contracts.csproj" />
+    <ProjectReference Include="..\..\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiftArena.Notifications.Tests" />
+    <InternalsVisibleTo Include="LiftArena.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

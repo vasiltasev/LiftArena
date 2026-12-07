@@ -116,6 +116,19 @@ table before creating it.
   inbox, runs due Hangfire jobs and exits (Azure: a Container Apps Job every 5 minutes). `--mode migrate` installs
   Hangfire's tables in the `hangfire` schema.
 
+## Email (Notifications module, #18)
+
+- **Send** from an outbox handler only: `IEmailService.SendAsync(new EmailRequest(to, name, "mk", gymId, new ReceiptContent(...), dedupeKey))`.
+  Inside an HTTP request it throws. Create secret links (confirm / reset tokens) in the handler, never in the event.
+- **Templates** are Razor components in `Modules/Notifications/.../Email/Templates` (shared `EmailLayout`, `EmailButton`),
+  rendered with `HtmlRenderer`; texts in `Email/EmailText.resx` (English) and `EmailText.mk.resx` (Macedonian), same
+  keys (tested). A plain-text part is generated from the HTML.
+- **Preview** in Development: http://localhost:5080/dev/emails (`?lang=en`, `&brand=%23B91C1C`, `&text`).
+- **Providers** (`Email:Provider`): `Smtp` (Mailpit locally: inbox at http://localhost:8025, SMTP on 1025; start it with
+  `docker compose up -d mailpit`) or `Brevo` (HTTP API, `Email:Brevo:ApiKey` from Key Vault). Settings are validated at
+  startup.
+- **Delivery log** `notifications.email_messages`: one row per dedupe key; a retry never re-sends a `Sent` email.
+
 ## Docker
 
 ```bash
@@ -139,6 +152,8 @@ Copy the shape of `Modules/Tenancy`:
 4. Error codes are namespaced by module (`scheduling.class_full`) and returned as `Error`, not thrown.
 5. Call both registration methods in `Program.cs`. Modules reference only other modules' `.Contracts`
    (enforced by the architecture tests below).
+6. Add both projects to `LiftArena.slnx`, the Host's references, and the restore step of the `Dockerfile` (it copies
+   each `.csproj` first so restores are cached). Create the first migration with `migrationBuilder.GrantAppAccess("<schema>")`.
 
 ## Architecture rules
 

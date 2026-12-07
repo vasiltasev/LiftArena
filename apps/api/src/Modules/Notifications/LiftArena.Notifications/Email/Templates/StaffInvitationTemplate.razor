@@ -1,0 +1,11 @@
+<EmailLayout Frame="Frame">
+    <p style="margin:0 0 16px;">@L["StaffInvitation_Intro", Model.InvitedByName, Frame.Branding.Name, L[$"Role_{Model.Role}"]]</p>
+    <EmailButton Branding="Frame.Branding" Url="Model.AcceptUrl" Text="@L["StaffInvitation_Button"]" />
+    <p style="margin:0;color:@EmailColors.TextSecondary;">@L["StaffInvitation_Expiry", EmailFormat.DateTime(Model.ExpiresAt, Frame.TimeZone, Frame.Culture)]</p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public EmailFrame Frame { get; set; } = null!;
+
+    [Parameter, EditorRequired] public StaffInvitationContent Model { get; set; } = null!;
+}

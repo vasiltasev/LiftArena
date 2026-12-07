@@ -4,6 +4,8 @@ namespace LiftArena.Tenancy.Contracts;
 public interface ITenancyApi
 {
     Task<GymSummary?> GetGymBySlugAsync(string slug, CancellationToken cancellationToken);
+
+    Task<GymSummary?> GetGymByIdAsync(Guid gymId, CancellationToken cancellationToken);
 }
 
 public sealed record GymSummary(Guid Id, string Slug, string Name, GymStatus Status);

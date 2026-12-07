@@ -1,0 +1,56 @@
+@* The frame every email shares. Email clients ignore most modern CSS, so this is the classic recipe: nested tables,
+   inline styles, a 560 px column, system font fallbacks. The header carries the gym's brand colour and name (or logo). *@
+<html lang="@Frame.Language">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>@Frame.Subject</title>
+</head>
+<body style="margin:0;padding:0;background:@EmailColors.Canvas;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:@EmailColors.Canvas;">
+        <tr>
+            <td align="center" style="padding:24px 12px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                       style="max-width:560px;background:@EmailColors.Surface;border:1px solid @EmailColors.Border;border-radius:14px;overflow:hidden;">
+                    <tr>
+                        <td style="background:@Frame.Branding.PrimaryColor;padding:20px 32px;">
+                            @if (Frame.Branding.LogoUrl is { } logo)
+                            {
+                                <img src="@logo" alt="@Frame.Branding.Name" height="40" style="display:block;height:40px;border:0;" />
+                            }
+                            else
+                            {
+                                <span style="font-family:@Fonts;font-size:20px;font-weight:700;color:@Frame.Branding.OnPrimaryColor;">@Frame.Branding.Name</span>
+                            }
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:32px;font-family:@Fonts;font-size:16px;line-height:24px;color:@EmailColors.Text;">
+                            <p style="margin:0 0 16px;">@Greeting</p>
+                            @ChildContent
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:20px 32px;border-top:1px solid @EmailColors.Border;font-family:@Fonts;font-size:12px;line-height:18px;color:@EmailColors.TextMuted;">
+                            <p style="margin:0 0 4px;">@L["Footer", Frame.Branding.Name]</p>
+                            <p style="margin:0;">@L["SentBy"]</p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+
+@code {
+    /// <summary>Inter when installed, else the platform's UI font: body text is always Inter (DESIGN.md).</summary>
+    public const string Fonts = "Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+    [Parameter, EditorRequired] public EmailFrame Frame { get; set; } = null!;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string Greeting => Frame.RecipientName is { Length: > 0 } name ? L["Greeting", name] : L["GreetingNoName"];
+}

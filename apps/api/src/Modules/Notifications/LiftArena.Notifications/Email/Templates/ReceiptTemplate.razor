@@ -1,0 +1,38 @@
+<EmailLayout Frame="Frame">
+    <p style="margin:0 0 24px;">@L["Receipt_Intro"]</p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;font-size:14px;line-height:20px;">
+        <tr><td style="color:@EmailColors.TextSecondary;padding:2px 0;">@L["Receipt_Number"]</td><td align="right">@Model.ReceiptNumber</td></tr>
+        <tr><td style="color:@EmailColors.TextSecondary;padding:2px 0;">@L["Receipt_Date"]</td><td align="right">@EmailFormat.DateTime(Model.PaidAt, Frame.TimeZone, Frame.Culture)</td></tr>
+        <tr><td style="color:@EmailColors.TextSecondary;padding:2px 0;">@L["Receipt_Method"]</td><td align="right">@L[$"Method_{Model.Method}"]</td></tr>
+    </table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:20px;border-collapse:collapse;">
+        <tr style="color:@EmailColors.TextSecondary;">
+            <td style="padding:8px 0;border-bottom:1px solid @EmailColors.Border;">@L["Receipt_Item"]</td>
+            <td align="right" style="padding:8px 0;border-bottom:1px solid @EmailColors.Border;">@L["Receipt_Quantity"]</td>
+            <td align="right" style="padding:8px 0;border-bottom:1px solid @EmailColors.Border;">@L["Receipt_Amount"]</td>
+        </tr>
+        @foreach (var line in Model.Lines)
+        {
+            <tr>
+                <td style="padding:8px 0;border-bottom:1px solid @EmailColors.Border;">@line.Description</td>
+                <td align="right" style="padding:8px 0;border-bottom:1px solid @EmailColors.Border;">@line.Quantity</td>
+                <td align="right" style="padding:8px 0;border-bottom:1px solid @EmailColors.Border;white-space:nowrap;">@EmailFormat.Money(line.LineTotal, Frame.Culture)</td>
+            </tr>
+        }
+        <tr style="font-weight:700;">
+            <td colspan="2" style="padding:12px 0;">@L["Receipt_Total"]</td>
+            <td align="right" style="padding:12px 0;white-space:nowrap;">@EmailFormat.Money(Model.Total, Frame.Culture)</td>
+        </tr>
+    </table>
+
+    @* No fiscal integration (Module 7): every receipt says so, in both languages. *@
+    <p style="margin:16px 0 0;font-size:12px;color:@EmailColors.TextMuted;">@L["Receipt_NotFiscal"]</p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public EmailFrame Frame { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ReceiptContent Model { get; set; } = null!;
+}

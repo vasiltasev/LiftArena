@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public face of the Notifications module: what other modules may use to notify people (email in Phase 1;
+       in-app, push and SMS in Phase 3). SharedKernel for Money and GymRole in template models. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>

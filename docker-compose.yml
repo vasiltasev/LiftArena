@@ -19,6 +19,10 @@ x-api-image: &api-image
     ConnectionStrings__Database: Host=db;Port=5432;Database=liftarena;Username=liftarena_app;Password=${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
     # Migrate mode connects as the database owner, which may change the schema.
     ConnectionStrings__Migrations: Host=db;Port=5432;Database=liftarena;Username=postgres;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Every email goes to Mailpit (http://localhost:8025), never to a real mailbox.
+    Email__Provider: Smtp
+    Email__Smtp__Host: mailpit
+    Email__Smtp__Port: "1025"
 
 services:
   # PostgreSQL 17, the same major version as Azure. Data lives in the "db-data" volume and survives "down".
@@ -57,7 +61,7 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Fake inbox: every email the app sends (from #18) lands here instead of a real mailbox.
+  # Fake inbox: every email the app sends lands here instead of a real mailbox.
   mailpit:
     image: axllent/mailpit:v1.34.1
     ports:

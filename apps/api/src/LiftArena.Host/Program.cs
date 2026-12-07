@@ -2,6 +2,7 @@ using LiftArena.Host.Jobs;
 using LiftArena.Host.Platform;
 using LiftArena.Host.Persistence;
 using LiftArena.Host.Worker;
+using LiftArena.Notifications;
 using LiftArena.Tenancy;
 using Serilog;
 
@@ -23,6 +24,7 @@ try
 
     // Modules: each registers its own services.
     builder.Services.AddTenancyModule();
+    builder.Services.AddNotificationsModule();
 
     var app = builder.Build();
 
@@ -45,6 +47,11 @@ try
         .MapTenancyEndpoints();
 
     app.MapJobsDashboard();
+
+    if (app.Environment.IsDevelopment())
+    {
+        app.MapNotificationsDevelopmentEndpoints(); // /dev/emails: template previews
+    }
 
     await app.RunAsync();
     return 0;
