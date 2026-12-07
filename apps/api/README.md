@@ -39,6 +39,7 @@ src/
     LiftArena.Tenancy.Contracts/   public: ITenancyApi, GymSummary, GymStatus
     LiftArena.Tenancy/             internal: Domain/, Features/<UseCase>/, Persistence/, TenancyModule.cs
 tests/
+  LiftArena.ArchitectureTests/  module boundary rules (ADR 0001), ArchUnitNET
   LiftArena.SharedKernel.UnitTests/
 ```
 
@@ -53,4 +54,20 @@ Copy the shape of `Modules/Tenancy`:
 3. One folder per use case in `Features/`: request + validator, handler (returns `Result<T>`), endpoint.
 4. Error codes are namespaced by module (`scheduling.class_full`) and returned as `Error`, not thrown.
 5. Call both registration methods in `Program.cs`. Modules reference only other modules' `.Contracts`
-   (enforced by architecture tests, #7).
+   (enforced by the architecture tests below).
+
+## Architecture rules
+
+`tests/LiftArena.ArchitectureTests` turns ADR 0001 into tests, so `dotnet test` (and CI) fails when a boundary is
+broken. Modules are discovered from the Host's references, so a new module is checked without editing the tests.
+
+| Rule | How it's checked |
+|---|---|
+| A module uses only itself, SharedKernel and other modules' `.Contracts` | Compiled type dependencies (ArchUnitNET) |
+| Module projects reference only SharedKernel and `*.Contracts` | The `.csproj` files (also catches unused references) |
+| Implementation types are `internal`, except `<Module>Module` | Type visibility |
+| `.Contracts` don't depend on implementations, EF Core or ASP.NET Core | Type dependencies + `.csproj` package references |
+| SharedKernel doesn't depend on any module or the Host | Type dependencies |
+
+A failing test names the offending type or reference, e.g.
+`LiftArena.Tenancy.BoundaryBreaker → LiftArena.Probe.ProbeSecret`.

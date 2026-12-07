@@ -11,6 +11,7 @@
     <Project Path="src/Modules/Tenancy/LiftArena.Tenancy/LiftArena.Tenancy.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/LiftArena.ArchitectureTests/LiftArena.ArchitectureTests.csproj" />
     <Project Path="tests/LiftArena.SharedKernel.UnitTests/LiftArena.SharedKernel.UnitTests.csproj" />
   </Folder>
 </Solution>
