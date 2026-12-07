@@ -52,6 +52,26 @@ public static class TenantMigrations
             """);
     }
 
+    /// <summary>The current user from the connection (app.current_user_id); '' or unset means nobody.</summary>
+    public const string CurrentUser = "nullif(current_setting('app.current_user_id', true), '')::uuid";
+
+    /// <summary>
+    /// A second, read-only policy next to tenant isolation: rows matching <paramref name="ownRowCondition"/> (e.g.
+    /// "user_id = " + <see cref="CurrentUser"/>) are readable without a gym selected. Postgres combines permissive
+    /// policies with OR, so writes stay gym-scoped and nobody reads anyone else's rows.
+    /// </summary>
+    public static void AllowReadingOwnRows(this MigrationBuilder migrationBuilder, string schema, string table, string ownRowCondition)
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        migrationBuilder.Sql($"CREATE POLICY own_rows ON {schema}.{table} FOR SELECT USING ({ownRowCondition});");
+    }
+
+    public static void DisallowReadingOwnRows(this MigrationBuilder migrationBuilder, string schema, string table)
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        migrationBuilder.Sql($"DROP POLICY IF EXISTS own_rows ON {schema}.{table};");
+    }
+
     public static void DisableTenantIsolation(this MigrationBuilder migrationBuilder, string schema, string table)
     {
         ArgumentNullException.ThrowIfNull(migrationBuilder);

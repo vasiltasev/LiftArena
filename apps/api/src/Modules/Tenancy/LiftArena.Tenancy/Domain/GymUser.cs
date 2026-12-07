@@ -58,6 +58,13 @@ internal sealed class GymUser : Entity, ITenantScoped
 
     /// <summary>Leaving keeps the row (payment and attendance history stay consistent) but ends access.</summary>
     public void Leave() => Status = GymUserStatus.Left;
+
+    /// <summary>The person deleted their account: they leave, and staff notes about them (personal data) are removed.</summary>
+    public void LeaveBecauseAccountDeleted()
+    {
+        Status = GymUserStatus.Left;
+        Notes = null;
+    }
 }
 
 internal enum GymUserStatus

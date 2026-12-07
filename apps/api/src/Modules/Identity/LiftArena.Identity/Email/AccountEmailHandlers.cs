@@ -29,7 +29,8 @@ internal sealed class SendConfirmationEmail(UserManager<User> users, IEmailServi
         await emails.SendAsync(
             new EmailRequest(
                 user.Email, user.FirstName, user.PreferredLanguage, GymId: null, new ConfirmEmailContent(link),
-                DedupeKey: $"identity.confirm:{user.Id}:{domainEvent.OccurredAt.UtcTicks}"),
+                DedupeKey: $"identity.confirm:{user.Id}:{domainEvent.OccurredAt.UtcTicks}",
+                RecipientUserId: user.Id),
             cancellationToken);
     }
 
@@ -56,7 +57,8 @@ internal sealed class SendPasswordResetEmail(UserManager<User> users, IEmailServ
             new EmailRequest(
                 user.Email, user.FirstName, user.PreferredLanguage, GymId: null,
                 new ResetPasswordContent(link, settings.PasswordResetLinkLifetime),
-                DedupeKey: $"identity.reset:{user.Id}:{domainEvent.OccurredAt.UtcTicks}"),
+                DedupeKey: $"identity.reset:{user.Id}:{domainEvent.OccurredAt.UtcTicks}",
+                RecipientUserId: user.Id),
             cancellationToken);
     }
 }

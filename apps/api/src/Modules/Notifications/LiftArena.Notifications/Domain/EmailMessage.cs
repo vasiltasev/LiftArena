@@ -18,8 +18,9 @@ internal enum EmailStatus
 /// </summary>
 internal sealed class EmailMessage : Entity, INotTenantScoped
 {
-    private EmailMessage(string dedupeKey, string toAddress, string template, string language, Guid? tenantGymId)
+    private EmailMessage(string dedupeKey, string toAddress, string template, string language, Guid? tenantGymId, Guid? recipientUserId)
     {
+        RecipientUserId = recipientUserId;
         DedupeKey = dedupeKey;
         ToAddress = toAddress;
         Template = template;
@@ -30,6 +31,9 @@ internal sealed class EmailMessage : Entity, INotTenantScoped
     public string DedupeKey { get; private set; }
 
     public string ToAddress { get; private set; }
+
+    /// <summary>Whose address this is, when known; used to forget it after an account deletion.</summary>
+    public Guid? RecipientUserId { get; private set; }
 
     /// <summary>"ConfirmEmail", "Receipt", ...</summary>
     public string Template { get; private set; }
@@ -54,8 +58,11 @@ internal sealed class EmailMessage : Entity, INotTenantScoped
 
     public DateTimeOffset? SentAt { get; private set; }
 
-    public static EmailMessage Start(string dedupeKey, string toAddress, string template, string language, Guid? gymId) =>
-        new(dedupeKey, toAddress, template, language, gymId);
+    public static EmailMessage Start(string dedupeKey, string toAddress, string template, string language, Guid? gymId, Guid? recipientUserId) =>
+        new(dedupeKey, toAddress, template, language, gymId, recipientUserId);
+
+    /// <summary>The person deleted their account: keep the delivery record, drop the address.</summary>
+    public void ForgetRecipient() => ToAddress = "deleted@deleted.invalid";
 
     public void MarkSent(string subject, string provider, string? providerReference, DateTimeOffset now)
     {

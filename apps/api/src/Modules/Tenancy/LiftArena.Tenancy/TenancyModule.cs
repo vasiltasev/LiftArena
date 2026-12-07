@@ -1,8 +1,11 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
+using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Web;
 using LiftArena.Tenancy.Contracts;
+using LiftArena.Tenancy.Features;
 using LiftArena.Tenancy.Features.GetMyGymAccess;
 using LiftArena.Tenancy.Features.GetPublicGym;
 using LiftArena.Tenancy.Features.TenantResolution;
@@ -23,6 +26,7 @@ public static class TenancyModule
         services.AddScoped<IDevelopmentSeeder, TenancyDevelopmentSeeder>();
         services.AddScoped<ITenancyApi, TenancyApi>();
         services.AddScoped<GetPublicGymHandler>();
+        services.AddDomainEventHandler<UserDeleted, LeaveGymsOfDeletedUser>();
         services.AddMemoryCache();
         services.AddValidatorsFromAssembly(typeof(TenancyModule).Assembly, includeInternalTypes: true);
         return services;
@@ -38,6 +42,7 @@ public static class TenancyModule
 
         GetPublicGymEndpoint.Map(groups.Public);
         GetMyGymAccessEndpoint.Map(groups.Gym);
+        GetMyGymsEndpoint.Map(groups.Me);
         return groups;
     }
 }

@@ -3,7 +3,9 @@ using LiftArena.Notifications.Development;
 using LiftArena.Notifications.Email;
 using LiftArena.Notifications.Email.Sending;
 using LiftArena.Notifications.Persistence;
+using LiftArena.Identity.Contracts;
 using LiftArena.SharedKernel.Hosting;
+using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +26,7 @@ public static class NotificationsModule
         services.AddHttpContextAccessor();
         services.AddSingleton<EmailRenderer>();
         services.AddScoped<IEmailService, EmailService>();
+        services.AddDomainEventHandler<UserDeleted, ForgetDeletedUser>();
 
         // Options pattern with validation at startup: [Required] / [EmailAddress] plus EmailOptions.Validate.
         var email = services.AddOptions<EmailOptions>()

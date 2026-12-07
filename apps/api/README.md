@@ -128,6 +128,17 @@ table before creating it.
 - Rate limits per IP (`RateLimits:{policy}:PermitLimit|Window`): login 5/min, register 3/h, account emails 5/min.
 - In integration tests the `X-Test-User` header still signs a user in directly; without it the real JWT is checked.
 
+## Profile and account (#20)
+
+- `GET /api/v1/me`, `PATCH /me` (only the fields sent change), `POST /me/change-password` (logs out other devices),
+  `GET /me/gyms` (my gyms and roles, read through the "own rows" RLS policy), `DELETE /me` (password required;
+  refused for a gym's only Owner; anonymizes, and `UserDeleted` lets every module clean up its own data).
+- **Photo:** `POST /me/photo/upload-url` → `PUT` the file to the returned link with header `x-ms-blob-type: BlockBlob` →
+  `POST /me/photo { fileName }` (the API checks size ≤ 2 MB and that it really is JPEG / PNG / WebP) → `DELETE /me/photo`.
+- **Files locally:** Azurite (`docker compose up -d azurite`, Blob on http://localhost:10000). `Storage:ConnectionString`
+  (Development: `UseDevelopmentStorage=true`), `Storage:PublicEndpoint` when clients reach storage at another address.
+  Browser uploads also need CORS on the storage account (set up with the web screens, #21).
+
 ## Email (Notifications module, #18)
 
 - **Send** from an outbox handler only: `IEmailService.SendAsync(new EmailRequest(to, name, "mk", gymId, new ReceiptContent(...), dedupeKey))`.

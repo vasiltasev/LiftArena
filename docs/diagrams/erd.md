@@ -198,7 +198,8 @@ erDiagram
         text EmergencyContactName
         text EmergencyContactPhone
         text PreferredLanguage "mk|en"
-        text ProfilePhotoUrl
+        text ProfilePhotoBlob "file in the private profile-photos container"
+        timestamptz DeletedAt "account deleted: data anonymized"
         bool IsPlatformAdmin
         text NormalizedEmail UK "Identity: case-insensitive lookup"
         text SecurityStamp "Identity: changes invalidate links"

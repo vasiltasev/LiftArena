@@ -29,6 +29,16 @@ internal static class IdentityErrors
     public static readonly Error SessionNotFound =
         Error.NotFound("identity.session_not_found", "No such session.");
 
+    public static readonly Error WrongPassword =
+        Error.Validation("identity.wrong_password", "The current password is wrong.");
+
+    public static readonly Error SoleOwner =
+        Error.Conflict("identity.sole_owner", "You are the only owner of a gym; add another owner first.");
+
+    /// <summary>Upload missing, too large, not a JPEG / PNG / WebP, or not in the caller's own folder.</summary>
+    public static readonly Error PhotoInvalid =
+        Error.Validation("identity.photo_invalid", "Upload a JPEG, PNG or WebP image up to 2 MB.");
+
     public const string PasswordTooShort = "identity.password_too_short";
     public const string DateOfBirthInvalid = "identity.date_of_birth_invalid";
     public const string LanguageInvalid = "identity.language_invalid";

@@ -85,7 +85,8 @@ internal sealed partial class EmailService(
         }
 
         var log = EmailMessage.Start(
-            request.DedupeKey, request.To, EmailRenderer.TemplateName(request.Content), request.Language, request.GymId);
+            request.DedupeKey, request.To, EmailRenderer.TemplateName(request.Content), request.Language, request.GymId,
+            request.RecipientUserId);
         db.EmailMessages.Add(log);
 
         try

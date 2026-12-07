@@ -73,7 +73,7 @@ flowchart LR
 
 **Key points**
 - **One backend codebase, one Docker image, three modes.** `api` serves requests and runs background jobs while it's awake. `worker` wakes every 5 minutes, runs anything due (reminders, outbox, expiries), and exits, so time-based work happens even while the API is scaled to zero. `migrate` applies every module's migrations and exits; it runs once before each release with a database role that may change the schema (the API's role can't).
-- **Uploads skip the API.** The API hands out a link valid for a few minutes; the client uploads straight to Blob Storage.
+- **Uploads skip the API.** The API hands out a link valid for a few minutes; the client uploads straight to Blob Storage. The API then checks the file (size, real type by its first bytes, owner folder), because a signed link can't limit size or type. Containers are private; files are read through short-lived links. Modules use `IFileStorage` (SharedKernel); the Azure Blob adapter lives in the host (Azurite locally, managed identity with user delegation SAS in Azure).
 - **Secrets never live in environment variables or the repo.** Containers prove their identity to Azure (managed identity) and read Key Vault.
 
 ## 2. The backend
@@ -211,6 +211,7 @@ See [ADR 0007](adr/0007-token-storage-web-vs-mobile.md).
 | `migrate` | Applies all module migrations, then exits |
 | `api` | The backend in API mode |
 | `mailpit` | Fake inbox for every email the app sends |
+| `azurite` | Azure Blob Storage emulator for uploaded files (port 10000) |
 | `stripe-cli` | Forwards Stripe test webhooks to the local API (Compose profile `stripe`: needs a Stripe test key) |
 
 Web and mobile run with their own dev servers (`pnpm dev`, `npx expo start`). SMS is printed to the log; push uses Expo's test setup.

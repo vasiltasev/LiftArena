@@ -69,6 +69,10 @@ namespace LiftArena.Notifications.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("provider_reference");
 
+                    b.Property<Guid?>("RecipientUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_user_id");
+
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at");
@@ -110,6 +114,9 @@ namespace LiftArena.Notifications.Persistence.Migrations
                     b.HasIndex("DedupeKey")
                         .IsUnique()
                         .HasDatabaseName("ix_email_messages_dedupe_key");
+
+                    b.HasIndex("RecipientUserId")
+                        .HasDatabaseName("ix_email_messages_recipient_user_id");
 
                     b.ToTable("email_messages", "notifications");
                 });
