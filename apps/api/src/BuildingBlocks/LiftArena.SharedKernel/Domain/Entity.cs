@@ -10,6 +10,15 @@ public abstract class Entity
 
     public Guid Id { get; protected init; } = Guid.CreateVersion7();
 
+    // Audit columns on every table (docs/diagrams/erd.md → Conventions). Filled by AuditInterceptor on save, never by
+    // handlers, so they can't be forgotten or faked.
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>User who created the row; null for system work (jobs, seeding) and until login exists (#19).</summary>
+    public Guid? CreatedBy { get; private set; }
+
     /// <summary>Events raised by this entity; saved to the outbox in the same transaction (see ADR 0004).</summary>
     public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 

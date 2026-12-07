@@ -29,7 +29,7 @@ public static class ApiPlatform
             return Task.CompletedTask;
         }));
 
-        // Readiness checks (database, ...) are added with the tag "ready" when those parts exist (#8).
+        // Checks tagged "ready" (database, ...) are registered next to the part they check (see AddDatabase).
         services.AddHealthChecks();
 
         return services;

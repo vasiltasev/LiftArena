@@ -5,6 +5,7 @@ namespace LiftArena.ArchitectureTests;
 /// <summary>
 /// Everything inside a module is <c>internal</c>, so the compiler already stops other modules from using it.
 /// The one exception is <c>&lt;Module&gt;Module</c>, the static class the Host calls to register services and endpoints.
+/// EF Core generates migrations as public classes; they are skipped (nothing calls them except EF).
 /// </summary>
 public class VisibilityTests
 {
@@ -14,6 +15,7 @@ public class VisibilityTests
     {
         var publicTypes = ModuleCatalog.TypesOf(AssemblyKind.ModuleImplementation, module)
             .Where(t => !t.IsNested && t.Visibility == Visibility.Public && t.Name != $"{module}Module")
+            .Where(t => !t.Namespace.FullName.EndsWith(".Persistence.Migrations", StringComparison.Ordinal))
             .Select(t => t.FullName)
             .ToList();
 

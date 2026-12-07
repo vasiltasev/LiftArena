@@ -1,10 +1,11 @@
 using LiftArena.SharedKernel.Domain;
+using LiftArena.SharedKernel.Persistence;
 using LiftArena.Tenancy.Contracts;
 
 namespace LiftArena.Tenancy.Domain;
 
 /// <summary>A gym is a tenant. Business rules about its lifecycle live here, not in handlers.</summary>
-internal sealed class Gym : Entity
+internal sealed class Gym : Entity, IVersioned
 {
     public const int TrialDays = 14;
 
@@ -24,6 +25,9 @@ internal sealed class Gym : Entity
     public GymStatus Status { get; private set; }
 
     public DateTimeOffset? TrialEndsAt { get; private set; }
+
+    /// <summary>Postgres xmin: the gym's settings will be edited through forms with ETags.</summary>
+    public uint Version { get; private set; }
 
     /// <summary>Self-serve onboarding: a new gym starts a 14-day trial, no card needed.</summary>
     public static Gym StartTrial(string slug, string name, string? tagline, DateTimeOffset now) =>
