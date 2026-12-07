@@ -1,0 +1,50 @@
+using System.Text.Json;
+using FluentValidation;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LiftArena.SharedKernel.Web;
+
+/// <summary>
+/// Endpoint filter: runs before the handler, finds the <typeparamref name="TRequest"/> argument, validates it with
+/// its FluentValidation validator and short-circuits with a 400 ValidationProblem. The <c>errors</c> dictionary holds
+/// error codes (not English text) so the apps can translate them.
+/// </summary>
+public sealed class ValidationFilter<TRequest> : IEndpointFilter
+{
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(next);
+
+        var validator = context.HttpContext.RequestServices.GetService<IValidator<TRequest>>();
+        var request = context.Arguments.OfType<TRequest>().FirstOrDefault();
+        if (validator is null || request is null)
+        {
+            return await next(context);
+        }
+
+        var result = await validator.ValidateAsync(request, context.HttpContext.RequestAborted);
+        if (result.IsValid)
+        {
+            return await next(context);
+        }
+
+        var errors = result.Errors
+            .GroupBy(e => JsonNamingPolicy.CamelCase.ConvertName(e.PropertyName))
+            .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorCode).Distinct().ToArray());
+
+        return TypedResults.ValidationProblem(
+            errors,
+            title: "One or more fields are invalid.",
+            extensions: new Dictionary<string, object?> { ["code"] = "common.validation_failed" });
+    }
+}
+
+public static class ValidationFilterExtensions
+{
+    /// <summary>Adds <see cref="ValidationFilter{TRequest}"/> and documents the 400 response in OpenAPI.</summary>
+    public static RouteHandlerBuilder WithValidation<TRequest>(this RouteHandlerBuilder builder) =>
+        builder.AddEndpointFilter<ValidationFilter<TRequest>>().ProducesValidationProblem();
+}
