@@ -66,6 +66,24 @@
     "title": "Page not found",
     "back": "Go to the start page"
   },
+  "mobile": {
+    "tabs": {
+      "home": "Home",
+      "schedule": "Schedule",
+      "checkIn": "Check-in",
+      "workouts": "Workouts",
+      "profile": "Profile"
+    },
+    "chooseGym": {
+      "title": "Choose your gym",
+      "hint": "Enter your gym's address, the part after /g/ on its page.",
+      "slugLabel": "Gym address",
+      "open": "Open gym",
+      "demo": "Demo gyms"
+    },
+    "placeholder": "This screen is being built.",
+    "switchGym": "Switch gym"
+  },
   "errors": {
     "common": {
       "bad_request": "The request couldn't be processed.",

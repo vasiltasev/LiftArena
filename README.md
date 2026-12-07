@@ -107,4 +107,12 @@ Web app (with the API running as above; `/api` is proxied to port 5080):
 pnpm --filter @liftarena/web dev                     # http://localhost:5173
 ```
 
-More in [`apps/web/README.md`](apps/web/README.md). How to run the mobile app is added when it is built.
+More in [`apps/web/README.md`](apps/web/README.md).
+
+Mobile app in Expo Go on your phone (same Wi-Fi; start the API with `--launch-profile lan` so the phone can reach it):
+
+```bash
+pnpm --filter @liftarena/mobile start                # scan the QR code with Expo Go
+```
+
+More in [`apps/mobile/README.md`](apps/mobile/README.md).
