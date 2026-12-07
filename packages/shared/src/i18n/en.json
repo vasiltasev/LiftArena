@@ -6,12 +6,65 @@
     "save": "Save",
     "cancel": "Cancel",
     "back": "Back",
-    "offline": "You're offline. Showing the last saved data."
+    "offline": "You're offline. Showing the last saved data.",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "close": "Close",
+    "openMenu": "Open menu"
   },
   "language": {
     "label": "Language",
     "mk": "Македонски",
     "en": "English"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "nav": {
+    "home": "Home",
+    "frontDesk": "Front desk",
+    "members": "Members",
+    "schedule": "Schedule",
+    "catalog": "Catalog",
+    "staff": "Staff",
+    "sales": "Sales",
+    "communication": "Communication",
+    "analytics": "Analytics",
+    "auditLog": "Audit log",
+    "settings": "Settings",
+    "account": "Account",
+    "mainNavigation": "Main navigation"
+  },
+  "landing": {
+    "title": "Run your gym in one place",
+    "subtitle": "Memberships, bookings, QR check-in and payments, in Macedonian and English.",
+    "startTrial": "Start a 14-day free trial",
+    "openDashboard": "Open the dashboard"
+  },
+  "gymPage": {
+    "join": "Join this gym",
+    "poweredBy": "Powered by LiftArena"
+  },
+  "auth": {
+    "signInTitle": "Sign in to LiftArena",
+    "email": "Email",
+    "password": "Password",
+    "notAvailable": "Signing in isn't available yet."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "placeholder": "Pages appear here as features are built."
+  },
+  "kiosk": {
+    "scan": "Scan your QR code",
+    "hint": "Open the app and hold the code up to the camera."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Go to the start page"
   },
   "errors": {
     "common": {

@@ -1,0 +1,30 @@
+import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+/** Placeholder home. The badges double as a quick visual check of the status colours in both modes. */
+export default function DashboardHome() {
+  const { t } = useTranslation();
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">{t('dashboard.title')}</h1>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('common.appName')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-muted-foreground">{t('dashboard.placeholder')}</p>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="success">success</Badge>
+            <Badge variant="warning">warning</Badge>
+            <Badge variant="danger">danger</Badge>
+            <Badge variant="info">info</Badge>
+            <Badge variant="neutral">neutral</Badge>
+            <Badge variant="brand">brand</Badge>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -51,3 +51,50 @@ describe('apiFetch', () => {
     expect(onUnauthorized).toHaveBeenCalledOnce();
   });
 });
+
+describe('apiFetch token refresh', () => {
+  it('refreshes once on 401 and retries with the new token', async () => {
+    let token = 'expired';
+    const fetchMock = vi
+      .fn()
+      .mockImplementation((_url: string, init: RequestInit) =>
+        Promise.resolve(
+          new Headers(init.headers).get('Authorization') === 'Bearer fresh'
+            ? new Response(JSON.stringify({ ok: true }), { status: 200 })
+            : new Response(JSON.stringify({ code: 'common.unauthorized' }), { status: 401 }),
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const refreshAccessToken = vi.fn(async () => {
+      token = 'fresh';
+      return true;
+    });
+    const onUnauthorized = vi.fn();
+    configureApi({ baseUrl: 'http://api.test', getAccessToken: () => token, refreshAccessToken, onUnauthorized });
+
+    // Three requests fail at once: one refresh, then all three succeed.
+    await expect(Promise.all([apiFetch('/a'), apiFetch('/b'), apiFetch('/c')])).resolves.toEqual([
+      { ok: true },
+      { ok: true },
+      { ok: true },
+    ]);
+    expect(refreshAccessToken).toHaveBeenCalledOnce();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('gives up when the refresh fails, and never refreshes for anonymous requests', async () => {
+    vi.stubGlobal('fetch', respond(401, { code: 'common.unauthorized' }));
+    const refreshAccessToken = vi.fn().mockResolvedValue(false);
+    const onUnauthorized = vi.fn();
+
+    configureApi({ baseUrl: 'http://api.test', getAccessToken: () => 'old', refreshAccessToken, onUnauthorized });
+    await expect(apiFetch('/x')).rejects.toMatchObject({ status: 401 });
+    expect(refreshAccessToken).toHaveBeenCalledOnce();
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+
+    refreshAccessToken.mockClear();
+    configureApi({ baseUrl: 'http://api.test', getAccessToken: () => null, refreshAccessToken });
+    await expect(apiFetch('/x')).rejects.toMatchObject({ status: 401 });
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+});

@@ -44,7 +44,12 @@ export interface ApiConfig {
   getAccessToken?: () => string | null | Promise<string | null>;
   /** Current UI language, sent as Accept-Language so server messages match. */
   getLanguage?: () => string;
-  /** Called on 401, e.g. to refresh the token (#19) or go to the login screen. */
+  /**
+   * Called once when a request that carried a token gets 401 (the access token expired). Resolves true when a new
+   * access token is ready; the request is then retried once. Concurrent 401s share one refresh (see below).
+   */
+  refreshAccessToken?: () => Promise<boolean>;
+  /** Called on a 401 that a refresh couldn't fix, e.g. to clear the session and go to the sign-in screen. */
   onUnauthorized?: (error: ApiError) => void;
 }
 
@@ -55,6 +60,45 @@ export function configureApi(next: ApiConfig): void {
 }
 
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
+  let response = await send(url, init);
+
+  if (response.status === 401 && response.sentToken && config.refreshAccessToken && (await refreshOnce())) {
+    response = await send(url, init); // retried once with the new token; a second 401 is final
+  }
+
+  if (!response.ok) {
+    const error = new ApiError(response.status, await readProblem(response));
+    if (response.status === 401) {
+      config.onUnauthorized?.(error);
+    }
+    throw error;
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/**
+ * Five requests failing with 401 at the same moment must cause one refresh, not five: with rotation every refresh
+ * invalidates the previous refresh token, so parallel refreshes would trip the server's reuse detection and sign the
+ * device out. All callers wait for the same promise.
+ */
+let refreshing: Promise<boolean> | null = null;
+
+function refreshOnce(): Promise<boolean> {
+  refreshing ??= config.refreshAccessToken!()
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function send(url: string, init: RequestInit): Promise<Response & { sentToken: boolean }> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
 
@@ -75,20 +119,7 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
     throw new ApiError(0, undefined); // offline, DNS, CORS: no response at all
   }
 
-  if (!response.ok) {
-    const error = new ApiError(response.status, await readProblem(response));
-    if (response.status === 401) {
-      config.onUnauthorized?.(error);
-    }
-    throw error;
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  return Object.assign(response, { sentToken: Boolean(token) });
 }
 
 async function readProblem(response: Response): Promise<ProblemDetails | undefined> {
