@@ -15,5 +15,11 @@ internal static class TenancyErrors
     public static readonly Error GymNotAvailable =
         Error.NotFound("tenancy.gym_not_found", "Gym not found, or you are not part of it.");
 
+    public static readonly Error LocationNotFound =
+        Error.NotFound("tenancy.location_not_found", "No such location at this gym.");
+
     public const string SlugInvalid = "tenancy.slug_invalid";
+    public const string TimeZoneInvalid = "tenancy.time_zone_invalid";
+    public const string CapacityInvalid = "tenancy.capacity_invalid";
+    public const string HoursInvalid = "tenancy.hours_invalid";
 }

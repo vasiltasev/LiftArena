@@ -99,6 +99,19 @@ Locally, `--mode migrate` creates the `liftarena_app` role and (Development only
 `ConnectionStrings:Database` (`.env` in Docker Compose, `appsettings.Development.json` with `dotnet run`). On a brand-new database EF logs one harmless error while it checks for its history
 table before creating it.
 
+## Permissions (#25)
+
+- Endpoints under `/gyms/{gymId}` say **what** they need, never which role: `.RequirePermission(Permissions.LocationsManage)`.
+  `SharedKernel/Authorization/Permissions.cs` maps every permission to roles in one table (from the roles column of
+  `docs/api-design.md`); several roles add up. A unit test checks the table against the role rules, and an integration
+  test fails if any gym endpoint (other than `GET /me`) declares no permission.
+- It's an endpoint filter, not an ASP.NET policy: roles are per gym and only known after the tenant filter (a group
+  filter, which always runs first). Missing permission → 403 `common.forbidden`; not in the gym at all → 404.
+- **Location scope:** after the permission, handlers check `tenant.CanActAt(locationId)` (Owner = everywhere, others
+  only their `StaffLocation`s), e.g. a Manager edits opening hours only at their own locations.
+- `GET /gyms/{gymId}/me` returns the caller's `permissions`, so the apps hide what isn't allowed without copying the
+  table. `/admin/*` needs the `PlatformAdmin` policy (`platform_admin` claim in the JWT).
+
 ## Events, outbox and background jobs (ADR 0004)
 
 - **Raise** an event in an entity: `Raise(new GymCreated(...))`. The event type needs `[EventName("module.something_happened")]`

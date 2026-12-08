@@ -50,6 +50,15 @@ internal static class TestData
         return new Member(gymId, userId, gymUserId);
     }
 
+    /// <summary>Assigns a staff member to a location (StaffLocation).</summary>
+    public static Task AssignLocationAsync(string adminConnectionString, Guid gymId, Guid gymUserId, Guid locationId) =>
+        ExecuteAsync(
+            adminConnectionString,
+            "INSERT INTO tenancy.staff_locations (gym_user_id, gym_id, location_id, created_at, updated_at) VALUES ($1, $2, $3, now(), now())",
+            gymUserId,
+            gymId,
+            locationId);
+
     /// <summary>Puts an existing user (e.g. one registered through the API) into a gym.</summary>
     public static async Task<Guid> AddUserToGymAsync(
         string adminConnectionString, Guid gymId, Guid userId, string status, string? notes, params string[] roles)

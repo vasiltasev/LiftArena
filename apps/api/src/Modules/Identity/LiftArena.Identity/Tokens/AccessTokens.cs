@@ -15,7 +15,7 @@ namespace LiftArena.Identity.Tokens;
 internal sealed class AccessTokens(IOptions<AuthOptions> options, TimeProvider clock)
 {
     public const string SessionClaim = "sid";
-    public const string PlatformAdminClaim = "platform_admin";
+    public const string PlatformAdminClaim = LiftArena.SharedKernel.Authorization.AuthorizationPolicies.PlatformAdminClaim;
 
     public (string Token, DateTimeOffset ExpiresAt) Create(User user, Guid sessionId)
     {

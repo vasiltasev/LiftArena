@@ -39,7 +39,7 @@ public sealed class JobsDashboardAccess : IAuthorizationRequirement;
 public sealed class JobsDashboardAccessHandler(IHostEnvironment environment) : AuthorizationHandler<JobsDashboardAccess>
 {
     /// <summary>Claim set by login (#19) for users with User.IsPlatformAdmin.</summary>
-    public const string PlatformAdminClaim = "platform_admin";
+    public const string PlatformAdminClaim = LiftArena.SharedKernel.Authorization.AuthorizationPolicies.PlatformAdminClaim;
 
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, JobsDashboardAccess requirement)
     {

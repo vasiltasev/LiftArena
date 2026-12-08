@@ -124,6 +124,9 @@ Paths in the module sections below are **relative to `/api/v1/gyms/{gymId}`** un
 
 **Roles:** 👑 Owner · 🧑‍💼 Manager · 🛎️ FrontDesk · 🏋️ Trainer · 💆 Specialist · 🙋 Member · "staff" = any staff role.
 Managers, front desk, trainers and specialists act only at their assigned locations.
+In code each role column is a named permission (`Locations.Manage`, `Payments.Refund`, ...) mapped to roles in one
+place (`SharedKernel/Authorization/Permissions.cs`); endpoints declare `.RequirePermission(...)` and a test fails if a gym
+endpoint declares none. Members of the gym without the permission get **403** `common.forbidden`; outsiders still get 404.
 
 ### Identity and "me" (not tied to a gym)
 
@@ -170,7 +173,7 @@ GET /public/platform-plans                  LiftArena pricing
 ```
 POST   /api/v1/gyms                          create a gym (onboarding)              any user
 GET    /                                     gym details                            staff
-GET    /me                                   my roles + locations at this gym       any role here
+GET    /me                                   my roles, locations + permissions here any role here
 PATCH  /                                     name, time zone, language              👑
 GET    /onboarding                           setup checklist                        👑
 GET    /branding                                                                    staff
@@ -182,8 +185,8 @@ GET    /locations                                                               
 POST   /locations                                                                   👑
 GET    /locations/{id}                                                              staff
 PATCH  /locations/{id}                                                              👑
-DELETE /locations/{id}                                                              👑
-PUT    /locations/{id}/hours                                                        👑🧑‍💼
+DELETE /locations/{id}                       deactivate (kept for history)          👑
+PUT    /locations/{id}/hours                 whole week; unlisted days closed       👑🧑‍💼 (own locations)
 POST   /join                                 join this gym as a member              any user
 GET    /members?search=&status=&page=        member list                            👑🧑‍💼🛎️
 GET    /members/{gymUserId}                  profile, plans, check-ins, waiver      👑🧑‍💼🛎️

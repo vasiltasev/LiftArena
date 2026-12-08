@@ -39,5 +39,6 @@ internal sealed class StaffLocationConfiguration : IEntityTypeConfiguration<Staf
     {
         builder.ToTable("staff_locations");
         builder.HasKey(l => new { l.GymUserId, l.LocationId });
+        builder.HasOne<Location>().WithMany().HasForeignKey(l => l.LocationId).OnDelete(DeleteBehavior.Restrict);
     }
 }

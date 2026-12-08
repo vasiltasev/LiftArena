@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Authorization;
 using System.Text.Json.Serialization;
 using LiftArena.SharedKernel.Web;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -104,7 +105,7 @@ public static class ApiPlatform
             Me: api.MapGroup("/me").WithTags("Me"),
             Gym: api.MapGroup("/gyms/{gymId:guid}").WithTags("Gym").RequireAuthorization(),
             Kiosk: api.MapGroup("/kiosk").WithTags("Kiosk"),
-            Admin: api.MapGroup("/admin").WithTags("Admin"));
+            Admin: api.MapGroup("/admin").WithTags("Admin").RequireAuthorization(AuthorizationPolicies.PlatformAdmin));
     }
 
     private static string DefaultCode(int? status) => status switch

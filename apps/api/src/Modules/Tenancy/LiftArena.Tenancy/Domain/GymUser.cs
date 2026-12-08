@@ -105,6 +105,5 @@ internal sealed class StaffLocation : Audited, ITenantScoped
 
     public Guid GymId { get; private set; }
 
-    /// <summary>Location table arrives with #24; the foreign key is added then.</summary>
     public Guid LocationId { get; private set; }
 }
