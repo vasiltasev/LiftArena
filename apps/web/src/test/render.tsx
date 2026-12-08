@@ -18,6 +18,7 @@ export async function renderRoute(path: string, { language = 'en' }: { language?
 
   return {
     router,
+    queryClient,
     ...render(
       <Providers queryClient={queryClient}>
         <RouterProvider router={router} />

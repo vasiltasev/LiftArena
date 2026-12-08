@@ -52,7 +52,13 @@ export function DetailsCard({ me }: { me: MeResponse }) {
     setError,
     reset,
     formState: { errors, isDirty },
-  } = useForm<PersonalDetails>({ resolver: zodResolver(schema), values: toForm(me) });
+  } = useForm<PersonalDetails>({
+    resolver: zodResolver(schema),
+    // Follows the profile when it changes (saved here, or edited on the phone and refetched), but never overwrites
+    // what the person is typing: fields they've changed keep their value.
+    values: toForm(me),
+    resetOptions: { keepDirtyValues: true },
+  });
 
   const save = useMutation({
     mutationFn: (values: PersonalDetails) => updateMe(toApiProfileUpdate(values)),
