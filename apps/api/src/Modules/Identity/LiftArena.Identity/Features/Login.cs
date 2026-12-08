@@ -30,30 +30,29 @@ internal sealed class LoginValidator : AbstractValidator<LoginRequest>
     }
 }
 
-internal sealed class LoginHandler(UserManager<User> users, IPasswordHasher<User> hasher, RefreshTokens tokens)
+internal sealed class LoginHandler(UserManager<User> users, IPasswordHasher<User> hasher, RefreshTokens tokens, LoginThrottle throttle)
 {
     // Checked when the email is unknown, so "no such account" takes as long as "wrong password" (no timing hint).
     private static readonly Lazy<string> DummyHash = new(() => new PasswordHasher<User>().HashPassword(null!, "not-a-real-password"));
 
-    public async Task<Result<TokenPair>> HandleAsync(LoginRequest request, string deviceName, CancellationToken cancellationToken)
+    public async Task<Result<TokenPair>> HandleAsync(LoginRequest request, string deviceName, string? clientIp, CancellationToken cancellationToken)
     {
-        var user = await users.FindByEmailAsync(request.Email);
+        var email = request.Email.Trim();
+        var user = await users.FindByEmailAsync(email);
         if (user is null)
         {
             hasher.VerifyHashedPassword(null!, DummyHash.Value, request.Password);
+            throttle.RecordFailure(email, clientIp); // counted like a real account, so the answers look the same
             return IdentityErrors.InvalidCredentials;
-        }
-
-        if (await users.IsLockedOutAsync(user))
-        {
-            return IdentityErrors.LockedOut;
         }
 
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            await users.AccessFailedAsync(user); // 5 failures → locked for 15 minutes
+            throttle.RecordFailure(email, clientIp);
             return IdentityErrors.InvalidCredentials;
         }
+
+        throttle.RecordSuccess(email, clientIp);
 
         // Only after the password is right, so this doesn't reveal which emails have accounts.
         if (!user.EmailConfirmed)
@@ -61,7 +60,6 @@ internal sealed class LoginHandler(UserManager<User> users, IPasswordHasher<User
             return IdentityErrors.EmailNotConfirmed;
         }
 
-        await users.ResetAccessFailedCountAsync(user);
         return await tokens.StartSessionAsync(user, deviceName, cancellationToken);
     }
 }
@@ -75,12 +73,20 @@ internal static class LoginEndpoint
             .WithValidation<LoginRequest>()
             .RequireRateLimiting(RateLimitPolicies.Login)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
     private static async Task<Results<Ok<TokenResponse>, ProblemHttpResult>> HandleAsync(
-        LoginRequest request, LoginHandler handler, HttpContext http, CancellationToken cancellationToken)
+        LoginRequest request, LoginHandler handler, LoginThrottle throttle, HttpContext http, CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(request, DeviceName(request.DeviceName, http), cancellationToken);
+        var clientIp = http.Connection.RemoteIpAddress?.ToString();
+        if (throttle.RetryAfter(request.Email, clientIp) is { } wait)
+        {
+            http.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return IdentityErrors.TooManyAttempts.ToProblem();
+        }
+
+        var result = await handler.HandleAsync(request, DeviceName(request.DeviceName, http), clientIp, cancellationToken);
         return result.IsFailure ? result.Error.ToProblem() : TypedResults.Ok(TokenResponse.From(result.Value));
     }
 

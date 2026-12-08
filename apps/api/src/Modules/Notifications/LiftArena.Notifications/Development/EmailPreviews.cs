@@ -49,6 +49,7 @@ internal static class EmailPreviews
     {
         "confirm-email" => new ConfirmEmailContent(new Uri("https://liftarena.app/confirm?token=sample")),
         "reset-password" => new ResetPasswordContent(new Uri("https://liftarena.app/reset?token=sample"), TimeSpan.FromHours(1)),
+        "account-exists" => new AccountExistsContent(new Uri("https://liftarena.app/sign-in"), new Uri("https://liftarena.app/forgot-password")),
         "staff-invitation" => new StaffInvitationContent("Marko Petrovski", GymRole.Trainer, new Uri("https://liftarena.app/invite?token=sample"), Sample.AddDays(7)),
         "receipt" => new ReceiptContent(
             "IP-2026-000123",
@@ -71,6 +72,7 @@ internal static class EmailPreviews
         <ul>
         <li><a href="/dev/emails/confirm-email">confirm-email</a></li>
         <li><a href="/dev/emails/reset-password">reset-password</a></li>
+        <li><a href="/dev/emails/account-exists">account-exists</a></li>
         <li><a href="/dev/emails/staff-invitation?brand=%23B91C1C">staff-invitation</a></li>
         <li><a href="/dev/emails/receipt?brand=%230F766E">receipt</a></li>
         <li><a href="/dev/emails/signed-waiver">signed-waiver</a></li>

@@ -17,8 +17,15 @@ internal sealed class AuthOptions : IValidatableObject
     /// <summary>HMAC-SHA256 key, at least 32 bytes. Development has one in appsettings; Azure reads it from Key Vault.</summary>
     public string SigningKey { get; set; } = string.Empty;
 
-    /// <summary>Short, because an access token can't be revoked: logging out ends the session, and the access token dies within this time.</summary>
+    /// <summary>Every request also checks the token's session (see SessionCheck), so logging out takes effect at once.</summary>
     public TimeSpan AccessTokenLifetime { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// A refresh token that was replaced less than this long ago may be used once more: the client probably sent the
+    /// refresh but never got the answer (bad signal, app killed), so it still holds the old token. Without this, a
+    /// lost response would look like token theft and end the session. Short, so a stolen token is still caught.
+    /// </summary>
+    public TimeSpan RefreshReuseGracePeriod { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Sliding session lifetime: a device unused for this long has to log in again.</summary>
     public TimeSpan RefreshTokenLifetime { get; set; } = TimeSpan.FromDays(30);

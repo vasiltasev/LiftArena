@@ -56,6 +56,7 @@ internal sealed class EmailRenderer(IServiceScopeFactory scopes, ILoggerFactory 
         {
             ConfirmEmailContent => (typeof(ConfirmEmailTemplate), text["ConfirmEmail_Subject"]),
             ResetPasswordContent => (typeof(ResetPasswordTemplate), text["ResetPassword_Subject"]),
+            AccountExistsContent => (typeof(AccountExistsTemplate), text["AccountExists_Subject", branding.Name]),
             StaffInvitationContent invitation => (typeof(StaffInvitationTemplate), text["StaffInvitation_Subject", invitation.InvitedByName, branding.Name]),
             ReceiptContent receipt => (typeof(ReceiptTemplate), text["Receipt_Subject", receipt.ReceiptNumber, branding.Name]),
             SignedWaiverContent => (typeof(SignedWaiverTemplate), text["SignedWaiver_Subject", branding.Name]),

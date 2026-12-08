@@ -45,12 +45,59 @@ export interface ApiConfig {
   /** Current UI language, sent as Accept-Language so server messages match. */
   getLanguage?: () => string;
   /**
-   * Called once when a request that carried a token gets 401 (the access token expired). Resolves true when a new
-   * access token is ready; the request is then retried once. Concurrent 401s share one refresh (see below).
+   * Called once when a request that carried a token gets 401 (the access token expired). Concurrent 401s share one
+   * refresh (see below). "refreshed": the request is retried once with the new token. "signedOut": the server refused
+   * the refresh token, the session is over. "unavailable": offline, server error or rate limit; nothing is known about
+   * the session, so the tokens are kept and the request fails like any network error.
    */
-  refreshAccessToken?: () => Promise<boolean>;
-  /** Called on a 401 that a refresh couldn't fix, e.g. to clear the session and go to the sign-in screen. */
+  refreshAccessToken?: () => Promise<RefreshOutcome>;
+  /**
+   * Called when a signed-in request gets a 401 that a refresh couldn't fix (the session is over), e.g. to clear the
+   * session and go to the sign-in screen. Never for requests without a token (a wrong password at login is a 401 too).
+   */
   onUnauthorized?: (error: ApiError) => void;
+}
+
+export type RefreshOutcome = 'refreshed' | 'signedOut' | 'unavailable';
+
+export interface RefreshedTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export type RefreshResult = { outcome: 'refreshed'; tokens: RefreshedTokens } | { outcome: 'signedOut' | 'unavailable' };
+
+/**
+ * POST /auth/refresh with plain fetch (not apiFetch: a 401 here must not trigger another refresh). Only an answer
+ * from the server that refuses the token (401, or 400 for a malformed one) means the session is over. No answer,
+ * 5xx or 429 says nothing about the session: signing the person out then would log out a member with weak signal at
+ * the gym, so the caller keeps the tokens and tries again with the next request.
+ */
+export async function exchangeRefreshToken(baseUrl: string, refreshToken: string): Promise<RefreshResult> {
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+  } catch {
+    return { outcome: 'unavailable' };
+  }
+
+  if (response.status === 401 || response.status === 400) {
+    return { outcome: 'signedOut' };
+  }
+
+  if (!response.ok) {
+    return { outcome: 'unavailable' };
+  }
+
+  try {
+    return { outcome: 'refreshed', tokens: (await response.json()) as RefreshedTokens };
+  } catch {
+    return { outcome: 'unavailable' }; // cut-off answer: the server will accept this token again (grace period)
+  }
 }
 
 let config: ApiConfig = { baseUrl: '' };
@@ -62,13 +109,18 @@ export function configureApi(next: ApiConfig): void {
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
   let response = await send(url, init);
 
-  if (response.status === 401 && response.sentToken && config.refreshAccessToken && (await refreshOnce())) {
-    response = await send(url, init); // retried once with the new token; a second 401 is final
+  if (response.status === 401 && response.sentToken && config.refreshAccessToken) {
+    const outcome = await refreshOnce();
+    if (outcome === 'refreshed') {
+      response = await send(url, init); // retried once with the new token; a second 401 is final
+    } else if (outcome === 'unavailable') {
+      throw new ApiError(0, undefined); // couldn't refresh right now: a network error, the session is untouched
+    }
   }
 
   if (!response.ok) {
     const error = new ApiError(response.status, await readProblem(response));
-    if (response.status === 401) {
+    if (response.status === 401 && response.sentToken) {
       config.onUnauthorized?.(error);
     }
     throw error;
@@ -87,11 +139,11 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
  * invalidates the previous refresh token, so parallel refreshes would trip the server's reuse detection and sign the
  * device out. All callers wait for the same promise.
  */
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<RefreshOutcome> | null = null;
 
-function refreshOnce(): Promise<boolean> {
+function refreshOnce(): Promise<RefreshOutcome> {
   refreshing ??= config.refreshAccessToken!()
-    .catch(() => false)
+    .catch((): RefreshOutcome => 'unavailable')
     .finally(() => {
       refreshing = null;
     });

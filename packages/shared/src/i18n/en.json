@@ -89,7 +89,7 @@
       "emergency": "Emergency contact"
     },
     "checkInboxTitle": "Check your inbox",
-    "checkInboxBody": "We sent a confirmation link to {{email}}. Open it to activate your account, then sign in.",
+    "checkInboxBody": "We sent an email to {{email}}. If the address is new, it has a link to activate your account; if it already has an account, the email explains how to sign in.",
     "checkInboxSpam": "Nothing there? Check the spam folder or send it again.",
     "resend": "Send the link again",
     "resent": "If the address has an unconfirmed account, a new link is on its way.",
@@ -288,8 +288,6 @@
     "identity": {
       "invalid_credentials": "Email or password is wrong.",
       "email_not_confirmed": "Confirm your email address first. Check your inbox.",
-      "locked_out": "Too many failed attempts. Try again in 15 minutes.",
-      "email_taken": "An account with this email already exists. Log in or reset your password.",
       "refresh_token_invalid": "Your session has ended. Please log in again.",
       "link_invalid": "This link is invalid or has expired. Ask for a new one.",
       "session_not_found": "That device is no longer logged in.",

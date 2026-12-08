@@ -95,15 +95,20 @@ describe('register in three steps', () => {
     });
   });
 
-  it('jumps back to the account step when the email is taken', async () => {
-    fakeApi(on('POST', '/api/v1/auth/register', { status: 409, body: { code: 'identity.email_taken' } }));
+  it('jumps back to the account step when the server refuses the email', async () => {
+    fakeApi(
+      on('POST', '/api/v1/auth/register', {
+        status: 400,
+        body: { code: 'common.validation_failed', errors: { email: ['common.email_invalid'] } },
+      }),
+    );
     await renderScreen(<Register />);
 
     await fillAccountStep();
     await fillDetailsStep();
     await fireEvent.press(await screen.findByText('Create account'));
 
-    expect(await screen.findByText('An account with this email already exists. Log in or reset your password.')).toBeOnTheScreen();
+    expect(await screen.findByText('Enter a valid email address.')).toBeOnTheScreen();
     expect(screen.getByText('Step 1 of 3')).toBeOnTheScreen();
   });
 });

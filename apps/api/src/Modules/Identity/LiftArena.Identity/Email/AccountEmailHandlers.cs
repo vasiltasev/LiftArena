@@ -38,6 +38,33 @@ internal sealed class SendConfirmationEmail(UserManager<User> users, IEmailServi
         new(webBaseUrl, $"/{page}?userId={userId}&token={EmailLinkEndpoints.Encode(token)}");
 }
 
+/// <summary>
+/// "You already have an account": registration doesn't say so (it would reveal who is registered), the address's
+/// owner reads it here. At most one per hour per account, so repeated attempts can't flood the inbox.
+/// </summary>
+internal sealed class SendAccountExistsEmail(UserManager<User> users, IEmailService emails, IOptions<AuthOptions> options)
+    : IDomainEventHandler<RegistrationAttempted>
+{
+    public async Task HandleAsync(RegistrationAttempted domainEvent, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByIdAsync(domainEvent.UserId.ToString());
+        if (user is null || user.DeletedAt is not null)
+        {
+            return;
+        }
+
+        var web = options.Value.WebBaseUrl;
+        var hour = domainEvent.OccurredAt.UtcDateTime.ToString("yyyyMMddHH", System.Globalization.CultureInfo.InvariantCulture);
+        await emails.SendAsync(
+            new EmailRequest(
+                user.Email, user.FirstName, user.PreferredLanguage, GymId: null,
+                new AccountExistsContent(new Uri(web, "/sign-in"), new Uri(web, "/forgot-password")),
+                DedupeKey: $"identity.account_exists:{user.Id}:{hour}",
+                RecipientUserId: user.Id),
+            cancellationToken);
+    }
+}
+
 internal sealed class SendPasswordResetEmail(UserManager<User> users, IEmailService emails, IOptions<AuthOptions> options)
     : IDomainEventHandler<PasswordResetRequested>
 {

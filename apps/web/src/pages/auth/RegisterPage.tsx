@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import type { z } from 'zod';
-import { ApiError, register as registerAccount } from '@liftarena/shared/api';
+import { register as registerAccount } from '@liftarena/shared/api';
 import type { Language } from '@liftarena/shared/i18n';
 import { genders, registerSchema, toApiPersonalDetails } from '@liftarena/shared/validation';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -67,9 +67,9 @@ export default function RegisterPage() {
       await registerAccount({ email: values.email, password: values.password, ...toApiPersonalDetails(values) });
       void navigate(`/check-inbox?email=${encodeURIComponent(values.email)}`);
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'identity.email_taken') {
-        setError('email', { type: 'server', message: error.code });
-      } else if (!applyFieldErrors(error, setError, fields)) {
+      // A taken email isn't an error here: the server answers the same either way (so nobody can find out who is
+      // registered) and emails the address's owner instead.
+      if (!applyFieldErrors(error, setError, fields)) {
         setFailure(error);
       }
     }

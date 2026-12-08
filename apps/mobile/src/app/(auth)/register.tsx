@@ -62,7 +62,8 @@ export default function Register() {
       await registerAccount({ email: values.email, password: values.password, ...toApiPersonalDetails(values) });
       router.replace({ pathname: '/check-inbox', params: { email: values.email } });
     } catch (error) {
-      const fieldErrors = error instanceof ApiError ? (error.code === 'identity.email_taken' ? { email: error.code } : fieldErrorCodes(error.fieldErrors)) : {};
+      // A taken email isn't an error: the server answers the same either way and emails the address's owner.
+      const fieldErrors = error instanceof ApiError ? fieldErrorCodes(error.fieldErrors) : {};
       const entries = Object.entries(fieldErrors);
       if (entries.length === 0) {
         setFailure(error);

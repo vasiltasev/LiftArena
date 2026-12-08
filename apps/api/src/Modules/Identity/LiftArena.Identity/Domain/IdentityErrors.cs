@@ -12,11 +12,9 @@ internal static class IdentityErrors
     public static readonly Error EmailNotConfirmed =
         Error.Forbidden("identity.email_not_confirmed", "Confirm your email address before logging in.");
 
-    public static readonly Error LockedOut =
-        Error.Forbidden("identity.locked_out", "Too many failed attempts; try again later.");
-
-    public static readonly Error EmailTaken =
-        Error.Conflict("identity.email_taken", "An account with this email already exists.");
+    /// <summary>Too many wrong passwords for this email from this client (LoginThrottle); Retry-After says how long.</summary>
+    public static readonly Error TooManyAttempts =
+        Error.TooManyRequests("common.too_many_requests", "Too many failed attempts; try again later.");
 
     /// <summary>Unknown, expired, revoked or reused refresh token: the client must log in again.</summary>
     public static readonly Error RefreshTokenInvalid =

@@ -20,6 +20,7 @@ public static class ErrorResults
             ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
             ErrorType.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
             ErrorType.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+            ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status500InternalServerError,
         };
 

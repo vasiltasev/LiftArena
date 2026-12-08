@@ -15,6 +15,9 @@ public enum ErrorType
 
     /// <summary>428: an edit of versioned data came without If-Match.</summary>
     PreconditionRequired,
+
+    /// <summary>429: too many attempts; the endpoint adds a Retry-After header.</summary>
+    TooManyRequests,
 }
 
 /// <summary>
@@ -34,4 +37,6 @@ public sealed record Error(string Code, string Message, ErrorType Type)
     public static Error Unauthorized(string code, string message) => new(code, message, ErrorType.Unauthorized);
 
     public static Error Failure(string code, string message) => new(code, message, ErrorType.Failure);
+
+    public static Error TooManyRequests(string code, string message) => new(code, message, ErrorType.TooManyRequests);
 }

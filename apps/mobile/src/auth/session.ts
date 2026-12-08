@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
+import { exchangeRefreshToken, type RefreshOutcome } from '@liftarena/shared/api';
 import { apiBaseUrl } from '@/lib/env';
 
 /**
@@ -17,7 +18,6 @@ import { apiBaseUrl } from '@/lib/env';
 
 const accessKey = 'liftarena.accessToken';
 const refreshKey = 'liftarena.refreshToken';
-const refreshPath = '/api/v1/auth/refresh';
 
 export type SessionStatus = 'loading' | 'signedIn' | 'signedOut';
 
@@ -91,30 +91,22 @@ export async function endSession(): Promise<void> {
   setStatus('signedOut');
 }
 
-/** Exchanges the refresh token for a new pair (the old one stops working). Called by the shared fetcher on a 401. */
-export async function refreshSession(): Promise<boolean> {
+/**
+ * Exchanges the refresh token for a new pair (the old one stops working). Called by the shared fetcher on a 401.
+ * Only a refusal from the server signs the person out: weak signal in the gym's basement or a server error keeps the
+ * tokens, and the next request tries again.
+ */
+export async function refreshSession(): Promise<RefreshOutcome> {
   const refreshToken = await SecureStore.getItemAsync(refreshKey);
   if (!refreshToken) {
-    return false;
+    return 'signedOut';
   }
 
-  let response: Response;
-  try {
-    // Plain fetch, not apiFetch: a 401 here must not trigger another refresh.
-    response = await fetch(`${apiBaseUrl}${refreshPath}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-  } catch {
-    return false; // offline: keep the tokens, try again later
-  }
-
-  if (!response.ok) {
+  const result = await exchangeRefreshToken(apiBaseUrl, refreshToken);
+  if (result.outcome === 'refreshed') {
+    await startSession(result.tokens);
+  } else if (result.outcome === 'signedOut') {
     await endSession(); // expired, revoked or reused
-    return false;
   }
-
-  await startSession((await response.json()) as SessionTokens);
-  return true;
+  return result.outcome;
 }

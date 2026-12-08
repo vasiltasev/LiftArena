@@ -113,7 +113,7 @@ public sealed class EmailTests(DatabaseFixture fixture) : IAsyncLifetime
     {
         using var client = fixture.Api.ClientFor(null);
 
-        foreach (var template in new[] { "confirm-email", "reset-password", "staff-invitation", "receipt", "signed-waiver" })
+        foreach (var template in new[] { "confirm-email", "reset-password", "account-exists", "staff-invitation", "receipt", "signed-waiver" })
         {
             var response = await client.GetAsync($"/dev/emails/{template}?lang=en", Ct);
             response.StatusCode.ShouldBe(HttpStatusCode.OK, template);

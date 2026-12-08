@@ -19,6 +19,11 @@
   <data name="ResetPassword_Button" xml:space="preserve"><value>Избери нова лозинка</value></data>
   <data name="ResetPassword_Expiry" xml:space="preserve"><value>Врската важи {0} минути.</value></data>
   <data name="ResetPassword_Ignore" xml:space="preserve"><value>Ако не сте го побарале ова, занемарете ја пораката; лозинката останува иста.</value></data>
+  <data name="AccountExists_Subject" xml:space="preserve"><value>Веќе имате сметка во {0}</value></data>
+  <data name="AccountExists_Intro" xml:space="preserve"><value>Некој (најверојатно вие) се обиде да отвори сметка во {0} со оваа е-пошта, но за неа веќе постои сметка.</value></data>
+  <data name="AccountExists_Button" xml:space="preserve"><value>Најави се</value></data>
+  <data name="AccountExists_Forgot" xml:space="preserve"><value>Ја заборавивте лозинката? Изберете нова тука:</value></data>
+  <data name="AccountExists_Ignore" xml:space="preserve"><value>Ако не сте биле вие, занемарете ја пораката; ништо не е променето.</value></data>
   <data name="StaffInvitation_Subject" xml:space="preserve"><value>{0} ве покани во {1}</value></data>
   <data name="StaffInvitation_Intro" xml:space="preserve"><value>{0} ве покани да се приклучите на {1} како {2}.</value></data>
   <data name="StaffInvitation_Button" xml:space="preserve"><value>Прифати ја поканата</value></data>

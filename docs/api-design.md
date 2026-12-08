@@ -106,8 +106,9 @@ attached once per group, not per endpoint.
 
 - `POST /auth/login` returns a short-lived access token (JWT) and a refresh token.
 - Send `Authorization: Bearer <access token>`.
-- `POST /auth/refresh` rotates the refresh token (old one becomes invalid; reuse revokes the device's tokens).
-- Login needs a confirmed email (`identity.email_not_confirmed`). `forgot-password` and `resend-confirmation` always answer 202, so they don't reveal which emails have accounts. Details: ADR 0007, implementation section.
+- `POST /auth/refresh` rotates the refresh token (old one becomes invalid; reuse revokes the device's tokens, except within a 30-second grace period for lost answers).
+- Every authenticated request checks the token's session, so logout and revocation take effect at once.
+- Login needs a confirmed email (`identity.email_not_confirmed`); repeated wrong passwords give 429 `common.too_many_requests` with `Retry-After` (no account lockout). `register`, `forgot-password` and `resend-confirmation` always answer 202, so they don't reveal which emails have accounts. Details: ADR 0007, implementation section.
 - Mobile stores tokens in SecureStore; the web keeps the access token in memory (see [ADR 0007](adr/0007-token-storage-web-vs-mobile.md)).
 
 ### OpenAPI
