@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { confirmEmail, type ConfirmEmailRequest } from '@liftarena/shared/api';
@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button';
 import { AuthCard } from './AuthCard';
 
 /**
- * Opened from the confirmation email: /confirm-email?userId=...&token=... Confirms on load. Confirming twice is
- * harmless (the API answers 204 for an already confirmed address), which also covers React's development double-run
- * of effects.
+ * Opened from the confirmation email: /confirm-email?userId=...&token=... Confirms on load, exactly once per link:
+ * React's development mode runs effects twice, and two simultaneous confirmations of the same user could collide on
+ * the same database row (a repeat afterwards is fine: the API answers 204 for an already confirmed address).
  */
 export default function ConfirmEmailPage() {
   const { t } = useTranslation();
@@ -21,9 +21,11 @@ export default function ConfirmEmailPage() {
   const token = params.get('token');
   const confirm = useMutation({ mutationFn: (request: ConfirmEmailRequest) => confirmEmail(request), meta: { handlesErrors: true } });
   const { mutate } = confirm;
+  const sentFor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (userId && token) {
+    if (userId && token && sentFor.current !== token) {
+      sentFor.current = token;
       mutate({ userId, token });
     }
   }, [userId, token, mutate]);

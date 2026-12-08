@@ -138,10 +138,12 @@ describe('register', () => {
 });
 
 describe('email links', () => {
-  it('confirms the email from the link', async () => {
+  it('confirms the email from the link, sending it once', async () => {
     let body: unknown;
+    let calls = 0;
     server.use(
       http.post(api('/api/v1/auth/confirm-email'), async ({ request }) => {
+        calls += 1;
         body = await request.json();
         return new HttpResponse(null, { status: 204 });
       }),
@@ -150,6 +152,7 @@ describe('email links', () => {
 
     expect(await screen.findByRole('heading', { name: 'Email confirmed' })).toBeInTheDocument();
     expect(body).toEqual({ userId: 'u-1', token: 'abc' });
+    expect(calls).toBe(1);
   });
 
   it('explains an expired confirmation link', async () => {
