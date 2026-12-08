@@ -48,6 +48,14 @@ public abstract class ModuleDbContext(DbContextOptions options, ITenantContext t
             {
                 modelBuilder.Entity(entityType.ClrType).HasQueryFilter(TenantFilter(entityType.ClrType));
             }
+
+            // Optimistic concurrency: Version maps to Postgres's built-in xmin column, which changes on every update.
+            // Saving a row that someone else changed in the meantime throws DbUpdateConcurrencyException (→ 412).
+            // For every entity type, not only Entity subclasses: 1:1 config rows (branding, settings) derive from Audited.
+            if (typeof(IVersioned).IsAssignableFrom(entityType.ClrType))
+            {
+                modelBuilder.Entity(entityType.ClrType).Property(nameof(IVersioned.Version)).IsRowVersion();
+            }
         }
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(t => typeof(Entity).IsAssignableFrom(t.ClrType)).ToList())
@@ -67,13 +75,6 @@ public abstract class ModuleDbContext(DbContextOptions options, ITenantContext t
                     money.Property(nameof(Money.Amount));
                     money.Property(nameof(Money.Currency)).HasMaxLength(3).IsFixedLength();
                 });
-            }
-
-            // Optimistic concurrency: Version maps to Postgres's built-in xmin column, which changes on every update.
-            // Saving a row that someone else changed in the meantime throws DbUpdateConcurrencyException (→ 409/412).
-            if (typeof(IVersioned).IsAssignableFrom(entityType.ClrType))
-            {
-                entity.Property(nameof(IVersioned.Version)).IsRowVersion();
             }
         }
     }

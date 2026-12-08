@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { loadGymTheme, type GymTheme, type ThemeSource } from './gymTheme';
+import { setupApi } from '@/lib/api';
+import { apiThemeSource, loadGymTheme, type GymTheme, type ThemeSource } from './gymTheme';
 
 const ironPeak = (version: number): GymTheme => ({
   gymId: 'gym-1',
@@ -55,5 +56,33 @@ describe('gym theme cache (GymBranding.Version)', () => {
 
     expect(cached).toEqual(ironPeak(1));
     await expect(fresh).resolves.toBeNull();
+  });
+});
+
+describe('theme from the API', () => {
+  it('reads branding and version from the public gym page', async () => {
+    setupApi();
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: 'g-1',
+          slug: 'iron-peak',
+          name: 'Iron Peak',
+          tagline: null,
+          status: 'Active',
+          branding: { primaryColor: '#B91C1C', secondaryColor: '#1F2937', accentColor: '#F59E0B', fontFamily: 'Montserrat', version: 42 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const theme = await apiThemeSource.getTheme('g-1', 'iron-peak');
+
+    expect(theme).toEqual({
+      gymId: 'g-1',
+      version: 42,
+      branding: { primaryColor: '#B91C1C', secondaryColor: '#1F2937', accentColor: '#F59E0B', fontFamily: 'Montserrat' },
+    });
+    jest.restoreAllMocks();
   });
 });

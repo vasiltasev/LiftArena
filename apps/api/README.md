@@ -112,6 +112,15 @@ table before creating it.
 - `GET /gyms/{gymId}/me` returns the caller's `permissions`, so the apps hide what isn't allowed without copying the
   table. `/admin/*` needs the `PlatformAdmin` policy (`platform_admin` claim in the JWT).
 
+## ETags and branding (#23)
+
+- Editable config uses `IVersioned` (Postgres `xmin`, mapped for every entity type, including `Audited` 1:1 rows).
+  `ETags` in SharedKernel: GET sets `ETag: "<xmin>"`; PUT must send `If-Match` (missing → 428
+  `common.precondition_required`, stale → 412 `common.precondition_failed`), and EF also checks `xmin` in the UPDATE.
+- `GET/PUT /gyms/{id}/branding`: three `#RRGGBB` colors + one of the DESIGN.md heading fonts; a gym that never saved
+  gets LiftArena's neutral brand at version 0. The public gym endpoint includes the branding and its version (the phone's
+  theme cache key). Logo / hero uploads are not built yet.
+
 ## Events, outbox and background jobs (ADR 0004)
 
 - **Raise** an event in an entity: `Raise(new GymCreated(...))`. The event type needs `[EventName("module.something_happened")]`

@@ -63,8 +63,9 @@ src/
   `text-primary-foreground`, `bg-danger-subtle`, ...) to those variables. Places that need a real colour (tab bar,
   icons, status bar) read `palette` from `useTheme()`.
 - **Gym theme cache.** The selected gym's theme is cached in AsyncStorage with its branding `version`: shown instantly at
-  start (also offline), then refreshed only when the version changed. Until #23 adds branding to the API, a stub
-  supplies the demo brands (`stubThemeSource` in `src/theme/gymTheme.ts`).
+  start (also offline), then refreshed only when the version changed. The theme and its version come from the public gym endpoint
+  (`apiThemeSource`; the version is the branding row's Postgres xmin, which changes on every save). Heading fonts other
+  than Inter aren't bundled yet, so mobile headings use Inter.
 - **Tokens (ADR 0007).** Both tokens in SecureStore (Keychain / Keystore), the access token cached in memory. The shared
   fetcher refreshes once on a 401 (parallel requests share it) and retries. The session is a small store
   (`useSessionStatus`: loading → signedIn / signedOut). The root layout is the guard: signed-out people only see the

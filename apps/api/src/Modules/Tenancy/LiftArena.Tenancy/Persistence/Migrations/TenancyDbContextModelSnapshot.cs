@@ -234,6 +234,60 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                     b.ToTable("gyms", "tenancy");
                 });
 
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymBranding", b =>
+                {
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<string>("AccentColor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("accent_color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("FontFamily")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("font_family");
+
+                    b.Property<string>("PrimaryColor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("primary_color");
+
+                    b.Property<string>("SecondaryColor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("secondary_color");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("GymId")
+                        .HasName("pk_gym_brandings");
+
+                    b.ToTable("gym_brandings", "tenancy");
+                });
+
             modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -470,6 +524,16 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_outbox_consumers_outbox_messages_message_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymBranding", b =>
+                {
+                    b.HasOne("LiftArena.Tenancy.Domain.Gym", null)
+                        .WithOne()
+                        .HasForeignKey("LiftArena.Tenancy.Domain.GymBranding", "GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gym_brandings_gyms_gym_id");
                 });
 
             modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUser", b =>

@@ -49,11 +49,20 @@ export const sessions: SessionResponse[] = [
   { id: 's-2', deviceName: 'iPhone', createdAt: '2026-11-20T10:00:00Z', lastUsedAt: '2026-12-07T18:30:00Z', current: false },
 ];
 
+export function brandingOf(overrides: Partial<{ primaryColor: string; secondaryColor: string; accentColor: string; fontFamily: string; version: number }> = {}) {
+  return { primaryColor: '#B91C1C', secondaryColor: '#1F2937', accentColor: '#F59E0B', fontFamily: 'Montserrat', version: 7, ...overrides };
+}
+
 /** The read endpoints every signed-in page may call. */
 export function accountApi({ gyms = [ironPeak], profile = me }: { gyms?: MyGymResponse[]; profile?: MeResponse } = {}) {
   return [
     http.get(api('/api/v1/me'), () => HttpResponse.json(profile)),
     http.get(api('/api/v1/me/gyms'), () => HttpResponse.json(gyms)),
     http.get(api('/api/v1/me/sessions'), () => HttpResponse.json(sessions)),
+    // The dashboard asks for the current gym's access and branding on every page.
+    http.get(api('/api/v1/gyms/:gymId/me'), ({ params }) =>
+      HttpResponse.json({ gymId: params.gymId, gymUserId: 'gu-1', roles: ['Owner'], locationIds: [], permissions: [] }),
+    ),
+    http.get(api('/api/v1/gyms/:gymId/branding'), () => HttpResponse.json(brandingOf())),
   ];
 }

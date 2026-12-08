@@ -57,6 +57,11 @@ src/
   `/reset-password`, which are the paths in the account emails. `/dashboard/*` is wrapped in `RequireAuth` (signed-out
   visitors go to `/sign-in?next=...`; only same-site paths are followed). After sign-in: owners, managers and front
   desk land on the dashboard, everyone else on their account page (members' web portal is Phase 5).
+- **Gym, permissions and brand.** `useGymAccess()` gives the current gym and the caller's permissions from
+  `GET /gyms/{id}/me` (buttons are hidden by permission; the API still checks). The dashboard applies the gym's branding
+  (`useGymBranding`) and loads its heading font from Google Fonts on demand (`theme/headingFont.ts`).
+- **Settings.** `/dashboard/settings/branding` (colors, heading font, light/dark preview, contrast warning; saves with
+  `If-Match`, reloads on 412) and `/dashboard/settings/locations` (locations and weekly hours).
 - **Photo upload.** The browser shrinks the photo to 512 px through a canvas (drops EXIF, incl. GPS), gets a signed
   link from the API, PUTs to Blob Storage directly, then reports the file name. Locally the API sets CORS on Azurite
   for `http://localhost:5173` (`Storage:CorsAllowedOrigins`).

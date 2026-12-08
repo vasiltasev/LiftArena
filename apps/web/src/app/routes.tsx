@@ -40,9 +40,15 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, lazy: page(() => import('@/pages/dashboard/DashboardHome')) },
               { path: 'account', lazy: page(() => import('@/pages/dashboard/account/AccountPage')) },
-              // Settings has one page so far; the others (gym details, branding, rules, ...) join it with their issues.
-              { path: 'settings', element: <Navigate to="locations" replace /> },
-              { path: 'settings/locations', lazy: page(() => import('@/pages/dashboard/settings/LocationsPage')) },
+              {
+                path: 'settings',
+                lazy: page(() => import('@/pages/dashboard/settings/SettingsLayout')),
+                children: [
+                  { index: true, element: <Navigate to="branding" replace /> },
+                  { path: 'branding', lazy: page(() => import('@/pages/dashboard/settings/BrandingPage')) },
+                  { path: 'locations', lazy: page(() => import('@/pages/dashboard/settings/LocationsPage')) },
+                ],
+              },
               { path: ':section', lazy: page(() => import('@/pages/dashboard/DashboardPlaceholder')) },
             ],
           },

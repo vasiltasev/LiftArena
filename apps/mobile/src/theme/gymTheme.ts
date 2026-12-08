@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getPublicGym } from '@liftarena/shared/api';
 import type { GymBrandingInput } from '@liftarena/shared/theme';
 
 /**
@@ -30,7 +31,7 @@ export async function writeCachedTheme(theme: GymTheme): Promise<void> {
   await AsyncStorage.setItem(cacheKey(theme.gymId), JSON.stringify(theme)).catch(() => undefined);
 }
 
-/** Where themes come from. Replaced by the real API in #23 (branding + version on the public gym endpoint). */
+/** Where themes come from (the API in the app, fakes in tests). */
 export interface ThemeSource {
   /** Cheap check: the current branding version. */
   getVersion(gymId: string, slug: string): Promise<number>;
@@ -67,20 +68,23 @@ export async function loadGymTheme(
 }
 
 /**
- * Stand-in until #23 adds branding to the API: the two demo gyms from DESIGN.md (Iron Peak red on purpose, to test
- * that the brand never looks like the danger colour; Zen Flow teal). Other gyms get LiftArena's neutral theme.
+ * The real source (#23): the public gym endpoint carries the branding and its version (Postgres xmin, which changes on
+ * every save). One small request answers both "has it changed?" and "what is it?". Heading fonts other than Inter
+ * aren't loaded on mobile yet, so headings fall back to Inter.
  */
-const demoBranding: Record<string, GymBrandingInput> = {
-  'iron-peak': { primaryColor: '#B91C1C', secondaryColor: '#1F2937', accentColor: '#F59E0B', fontFamily: 'Montserrat' },
-  'zen-flow': { primaryColor: '#0F766E', secondaryColor: '#334155', accentColor: '#F472B6', fontFamily: 'Manrope' },
-};
-
-export const stubThemeSource: ThemeSource = {
-  getVersion: () => Promise.resolve(1),
-  getTheme: (gymId, slug) =>
-    Promise.resolve({
+export const apiThemeSource: ThemeSource = {
+  getVersion: async (_gymId, slug) => (await getPublicGym(slug)).branding.version,
+  getTheme: async (gymId, slug) => {
+    const { branding } = await getPublicGym(slug);
+    return {
       gymId,
-      version: 1,
-      branding: demoBranding[slug] ?? { primaryColor: '#4F46E5', secondaryColor: '#1E1B4B', accentColor: '#F59E0B' },
-    }),
+      version: branding.version,
+      branding: {
+        primaryColor: branding.primaryColor,
+        secondaryColor: branding.secondaryColor,
+        accentColor: branding.accentColor,
+        fontFamily: branding.fontFamily,
+      },
+    };
+  },
 };

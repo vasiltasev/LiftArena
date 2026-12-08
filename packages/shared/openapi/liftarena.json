@@ -738,6 +738,128 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/branding": {
+      "get": {
+        "tags": [
+          "Branding"
+        ],
+        "summary": "The gym's colors and heading font (ETag)",
+        "operationId": "GetBranding",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Branding"
+        ],
+        "summary": "Change colors and heading font (If-Match required)",
+        "operationId": "UpdateBranding",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBrandingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/locations": {
       "get": {
         "tags": [
@@ -1127,6 +1249,34 @@
         "properties": {
           "email": {
             "type": "string"
+          }
+        }
+      },
+      "BrandingResponse": {
+        "required": [
+          "primaryColor",
+          "secondaryColor",
+          "accentColor",
+          "fontFamily",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "primaryColor": {
+            "type": "string"
+          },
+          "secondaryColor": {
+            "type": "string"
+          },
+          "accentColor": {
+            "type": "string"
+          },
+          "fontFamily": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
           }
         }
       },
@@ -1595,7 +1745,8 @@
           "slug",
           "name",
           "tagline",
-          "status"
+          "status",
+          "branding"
         ],
         "type": "object",
         "properties": {
@@ -1617,6 +1768,9 @@
           },
           "status": {
             "$ref": "#/components/schemas/GymStatus"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/BrandingResponse"
           }
         }
       },
@@ -1797,6 +1951,29 @@
           }
         }
       },
+      "UpdateBrandingRequest": {
+        "required": [
+          "primaryColor",
+          "secondaryColor",
+          "accentColor",
+          "fontFamily"
+        ],
+        "type": "object",
+        "properties": {
+          "primaryColor": {
+            "type": "string"
+          },
+          "secondaryColor": {
+            "type": "string"
+          },
+          "accentColor": {
+            "type": "string"
+          },
+          "fontFamily": {
+            "type": "string"
+          }
+        }
+      },
       "UpdateLocationRequest": {
         "required": [
           "name",
@@ -1936,6 +2113,9 @@
     },
     {
       "name": "Gym"
+    },
+    {
+      "name": "Branding"
     },
     {
       "name": "Locations"

@@ -9,6 +9,12 @@ public enum ErrorType
     Forbidden,
     Unauthorized,
     Failure,
+
+    /// <summary>412: the If-Match ETag is stale (someone saved in between).</summary>
+    PreconditionFailed,
+
+    /// <summary>428: an edit of versioned data came without If-Match.</summary>
+    PreconditionRequired,
 }
 
 /// <summary>

@@ -21,17 +21,18 @@ const centar: LocationResponse = {
 const aerodrom: LocationResponse = { ...centar, id: 'loc-aerodrom', name: 'Aerodrom', hours: [] };
 
 function gymApi(roles: string[], permissions: string[], locationIds: string[] = []) {
+  // Specific handlers first: MSW answers with the first one that matches.
   return [
-    ...accountApi(),
     http.get(api(`/api/v1/gyms/${gymId}/me`), () => HttpResponse.json({ gymId, gymUserId: 'gu-1', roles, locationIds, permissions })),
     http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([centar, aerodrom])),
+    ...accountApi(),
   ];
 }
 
 async function open(...handlers: ReturnType<typeof gymApi>) {
   signedIn();
   server.use(...handlers);
-  const result = await renderRoute('/dashboard/settings');
+  const result = await renderRoute('/dashboard/settings/locations');
   await screen.findByRole('heading', { name: /^Centar/ });
   return result;
 }
@@ -92,6 +93,25 @@ describe('locations and hours', () => {
         ],
       }),
     );
+  });
+
+  it('clears an address and the capacity when the owner empties them', async () => {
+    let body: unknown;
+    const user = userEvent.setup();
+    await open(
+      ...gymApi(['Owner'], ['Locations.Read', 'Locations.Manage', 'LocationHours.Edit']),
+      http.patch(api(`/api/v1/gyms/${gymId}/locations/${centar.id}`), async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(centar);
+      }),
+    );
+
+    await user.click(within(card('Centar')).getByRole('button', { name: 'Edit: Centar' }));
+    await user.clear(screen.getByLabelText(/^Address/));
+    await user.clear(screen.getByLabelText(/^Maximum people inside/));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(body).toMatchObject({ address: '', city: 'Skopje', maxCapacity: 0 }));
   });
 
   it('shows front desk the locations without any edit buttons', async () => {

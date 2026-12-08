@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { liftArenaBranding, type ColorMode, type GymBrandingInput } from '@liftarena/shared/theme';
+import { ensureHeadingFont } from './headingFont';
 import { applyTheme, readThemePreference, saveThemePreference, systemMode, type ThemePreference } from './theme';
 
 interface ThemeContextValue {
@@ -22,6 +23,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     applyTheme(mode, branding ?? liftArenaBranding);
+    ensureHeadingFont(branding?.fontFamily);
   }, [mode, branding]);
 
   useEffect(() => {

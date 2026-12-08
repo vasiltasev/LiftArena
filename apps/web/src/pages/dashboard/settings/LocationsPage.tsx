@@ -117,7 +117,16 @@ function LocationCard({ gymId, location, canManage, canEditHours }: { gymId: str
   };
 
   const update = useMutation({
-    mutationFn: (values: LocationFormValues) => updateLocation(gymId, location.id, { ...toRequest(values), maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : 0, isActive: null }),
+    // PATCH: null would mean "unchanged", so cleared fields go as "" (address, city) or 0 (capacity) to remove them.
+    mutationFn: (values: LocationFormValues) =>
+      updateLocation(gymId, location.id, {
+        name: values.name,
+        address: values.address,
+        city: values.city,
+        timeZone: values.timeZone,
+        maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : 0,
+        isActive: null,
+      }),
     onSuccess: () => done(t('settings.saved')),
   });
   const hours = useMutation({

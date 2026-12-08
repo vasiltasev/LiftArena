@@ -17,5 +17,7 @@ internal sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> option
 
     public DbSet<Location> Locations => Set<Location>();
 
+    public DbSet<GymBranding> Brandings => Set<GymBranding>();
+
     protected override string Schema => SchemaName;
 }
