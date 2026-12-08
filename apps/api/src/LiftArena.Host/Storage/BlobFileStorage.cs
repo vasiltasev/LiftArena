@@ -3,6 +3,7 @@ using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Azure.Storage.Sas;
+using LiftArena.Host.Platform;
 using LiftArena.SharedKernel.Storage;
 using Microsoft.Extensions.Options;
 
@@ -24,6 +25,14 @@ public sealed class StorageOptions
     /// "azurite:10000", the browser to "localhost:10000"). Links are rewritten to it.
     /// </summary>
     public Uri? PublicEndpoint { get; set; }
+
+    /// <summary>
+    /// Web app origins allowed to upload straight to storage (e.g. http://localhost:5173). Set locally only; in Azure
+    /// Terraform owns the storage account's CORS rules. See <see cref="StorageCorsSetup"/>.
+    /// </summary>
+#pragma warning disable CA1819 // options class bound from configuration: an array is the natural shape
+    public string[] CorsAllowedOrigins { get; set; } = [];
+#pragma warning restore CA1819
 }
 
 /// <summary>
@@ -123,10 +132,15 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
 
 public static class StorageRegistration
 {
-    public static IServiceCollection AddFileStorage(this IServiceCollection services)
+    public static IServiceCollection AddFileStorage(this IServiceCollection services, HostMode mode)
     {
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.Section);
         services.AddSingleton<IFileStorage, BlobFileStorage>();
+        if (mode == HostMode.Api && !HostModes.IsGeneratingOpenApiDocument)
+        {
+            services.AddHostedService<StorageCorsSetup>();
+        }
+
         return services;
     }
 }

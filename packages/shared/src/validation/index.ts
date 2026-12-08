@@ -20,3 +20,109 @@ export const phoneSchema = z.string().regex(/^\+[1-9]\d{7,14}$/, 'common.phone_i
 
 export const requiredText = (max: number) =>
   z.string().trim().min(1, 'common.required').max(max, 'common.too_long');
+
+/** Same rule as the API (current NIST guidance): length over complexity, 10–128 characters of anything. */
+export const passwordSchema = z.string().min(10, 'identity.password_too_short').max(128, 'common.too_long');
+
+/** The API's `Gender` enum names (sent as strings). */
+export const genders = ['Male', 'Female', 'Other', 'PreferNotToSay'] as const;
+export type Gender = (typeof genders)[number];
+
+export const genderSchema = z.enum(genders, { error: 'identity.gender_invalid' });
+export const languageSchema = z.enum(['mk', 'en'], { error: 'identity.language_invalid' });
+
+/**
+ * Date of birth as the API takes it: `YYYY-MM-DD`, a real calendar date, in the past, from 1900 on.
+ * `today` is a parameter so tests don't depend on the clock.
+ */
+export const dateOfBirthSchema = (today: Date = new Date()) =>
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'identity.date_of_birth_invalid')
+    .refine((value) => isPastCalendarDate(value, today), 'identity.date_of_birth_invalid');
+
+function isPastCalendarDate(value: string, today: Date): boolean {
+  const [year, month, day] = value.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const isRealDate = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return isRealDate && year >= 1900 && date.getTime() < todayUtc;
+}
+
+/** Optional phone: empty means "not given" (emergency contact is optional for staff). */
+export const optionalPhoneSchema = z.union([z.literal(''), phoneSchema]);
+const optionalText = (max: number) => z.string().trim().max(max, 'common.too_long');
+
+/**
+ * Personal details, shared by registration and the profile screen. Emergency contact: name and phone go together
+ * (one without the other is useless at the desk); required for members is enforced when joining a gym, not here,
+ * because staff accounts don't need it (CLAUDE.md, Module 1).
+ */
+export const personalDetailsSchema = (today?: Date) =>
+  z
+    .object({
+      firstName: requiredText(100),
+      lastName: requiredText(100),
+      phoneNumber: phoneSchema,
+      dateOfBirth: dateOfBirthSchema(today),
+      gender: genderSchema,
+      preferredLanguage: languageSchema,
+      emergencyContactName: optionalText(200),
+      emergencyContactPhone: optionalPhoneSchema,
+    })
+    .superRefine((value, context) => {
+      if (value.emergencyContactName && !value.emergencyContactPhone) {
+        context.addIssue({ code: 'custom', path: ['emergencyContactPhone'], message: 'common.required' });
+      }
+      if (value.emergencyContactPhone && !value.emergencyContactName) {
+        context.addIssue({ code: 'custom', path: ['emergencyContactName'], message: 'common.required' });
+      }
+    });
+
+export type PersonalDetails = z.infer<ReturnType<typeof personalDetailsSchema>>;
+
+export const accountSchema = z.object({ email: emailSchema, password: passwordSchema });
+
+/** Everything POST /auth/register takes. Mobile validates it step by step with the parts above. */
+export const registerSchema = (today?: Date) => z.intersection(accountSchema, personalDetailsSchema(today));
+
+export const signInSchema = z.object({ email: emailSchema, password: requiredText(128) });
+
+export const changePasswordSchema = z.object({ currentPassword: requiredText(128), newPassword: passwordSchema });
+
+export const resetPasswordSchema = z.object({ newPassword: passwordSchema });
+
+/** For POST /auth/register: empty optional fields become null ("not given"). */
+export function toApiPersonalDetails(details: PersonalDetails) {
+  return {
+    ...details,
+    firstName: details.firstName.trim(),
+    lastName: details.lastName.trim(),
+    emergencyContactName: details.emergencyContactName.trim() || null,
+    emergencyContactPhone: details.emergencyContactPhone || null,
+  };
+}
+
+/**
+ * For PATCH /me: every field is sent. In a PATCH, null means "leave as it is", so a cleared emergency contact is sent
+ * as an empty string, which the API stores as "none".
+ */
+export function toApiProfileUpdate(details: PersonalDetails) {
+  return {
+    ...toApiPersonalDetails(details),
+    emergencyContactName: details.emergencyContactName.trim(),
+    emergencyContactPhone: details.emergencyContactPhone,
+  };
+}
+
+/**
+ * A validation error from the API (400 with `errors: { field: [codes] }`) as one code per form field, ready for React
+ * Hook Form's `setError`. Field names are camelCase on both sides.
+ */
+export function fieldErrorCodes(fieldErrors: Record<string, string[]>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(fieldErrors)
+      .filter(([, codes]) => codes.length > 0)
+      .map(([field, codes]) => [field, codes[0]!]),
+  );
+}

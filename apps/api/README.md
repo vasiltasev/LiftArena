@@ -137,7 +137,9 @@ table before creating it.
   `POST /me/photo { fileName }` (the API checks size ≤ 2 MB and that it really is JPEG / PNG / WebP) → `DELETE /me/photo`.
 - **Files locally:** Azurite (`docker compose up -d azurite`, Blob on http://localhost:10000). `Storage:ConnectionString`
   (Development: `UseDevelopmentStorage=true`), `Storage:PublicEndpoint` when clients reach storage at another address.
-  Browser uploads also need CORS on the storage account (set up with the web screens, #21).
+  Browser uploads need CORS on storage: locally the API sets it on Azurite at startup from
+  `Storage:CorsAllowedOrigins` (Development and Compose: `http://localhost:5173`); in Azure it is left empty and
+  Terraform (#12) sets the rule, so the API's identity never needs the right to change storage settings.
 
 ## Email (Notifications module, #18)
 

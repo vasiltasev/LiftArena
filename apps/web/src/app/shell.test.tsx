@@ -2,7 +2,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { liftArenaBranding } from '@liftarena/shared/theme';
+import { accountApi, signedIn } from '@/test/fixtures';
 import { renderRoute } from '@/test/render';
+import { server } from '@/test/server';
 
 describe('app shell', () => {
   it('switches language: text, <html lang> and the saved choice', async () => {
@@ -42,6 +44,8 @@ describe('app shell', () => {
   });
 
   it('marks the current dashboard section', async () => {
+    signedIn();
+    server.use(...accountApi());
     await renderRoute('/dashboard/members');
     expect(await screen.findByRole('heading', { name: 'Members' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');

@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { api, server } from '@/test/server';
 import { endSession, getAccessToken, isSignedIn, startSession } from './session';
+import * as session from './session';
 
 const refreshUrl = api('/api/v1/auth/refresh');
 const meUrl = api('/api/v1/me');
@@ -58,5 +59,24 @@ describe('session (ADR 0007)', () => {
 
     expect(isSignedIn()).toBe(false);
     expect(localStorage.getItem('liftarena.refreshToken')).toBeNull();
+  });
+
+  it('after a reload, restores the access token from the stored refresh token before the first request', async () => {
+    const sentRefreshTokens: string[] = [];
+    server.use(
+      protectedEndpoint('access-after-reload'),
+      http.post(refreshUrl, async ({ request }) => {
+        sentRefreshTokens.push(((await request.json()) as { refreshToken: string }).refreshToken);
+        return HttpResponse.json({ accessToken: 'access-after-reload', refreshToken: 'refresh-2' });
+      }),
+    );
+    // What a reload leaves behind: a stored refresh token, no access token in memory.
+    localStorage.setItem('liftarena.refreshToken', 'refresh-1');
+    expect(session.getAccessToken()).toBeNull();
+
+    await expect(Promise.all([apiFetch('/api/v1/me'), apiFetch('/api/v1/me')])).resolves.toHaveLength(2);
+
+    expect(sentRefreshTokens).toEqual(['refresh-1']);
+    expect(isSignedIn()).toBe(true);
   });
 });

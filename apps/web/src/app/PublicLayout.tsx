@@ -4,10 +4,12 @@ import { Link, Outlet } from 'react-router';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
+import { useIsSignedIn } from '@/auth/useAuth';
 
 /** Header for pages anyone can open: landing, public gym pages, sign-in. */
 export function PublicLayout() {
   const { t } = useTranslation();
+  const signedIn = useIsSignedIn();
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -21,7 +23,7 @@ export function PublicLayout() {
           <ThemeToggle />
           {/* A button, not brand-coloured link text: in dark mode the brand colour is only guaranteed 3:1 (icons). */}
           <Button variant="outline" size="sm" asChild>
-            <Link to="/sign-in">{t('common.signIn')}</Link>
+            {signedIn ? <Link to="/dashboard">{t('landing.openDashboard')}</Link> : <Link to="/sign-in">{t('common.signIn')}</Link>}
           </Button>
         </div>
       </header>

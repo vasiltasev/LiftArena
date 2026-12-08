@@ -23,7 +23,7 @@ try
     builder.Services.AddWorker();
     builder.Services.AddDatabase(mode);
     builder.Services.AddBackgroundWork(mode, builder.Configuration);
-    builder.Services.AddFileStorage();
+    builder.Services.AddFileStorage(mode);
     builder.Services.AddJobsDashboardPolicy();
 
     // Modules: each registers its own services.
