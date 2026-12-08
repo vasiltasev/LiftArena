@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace LiftArena.Tenancy.Features;
 
@@ -91,9 +92,13 @@ internal static class BrandingEndpoints
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException) // concurrency (someone saved in between) or a parallel first save of the same gym
+        catch (DbUpdateConcurrencyException) // someone saved in between (xmin changed)
         {
             return ETags.Stale.ToProblem();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return ETags.Stale.ToProblem(); // two first saves of the same gym at once: the other one won
         }
 
         http.HttpContext.Response.Headers.ETag = ETags.Format(branding.Version);

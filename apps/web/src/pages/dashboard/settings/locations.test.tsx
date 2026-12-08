@@ -95,6 +95,25 @@ describe('locations and hours', () => {
     );
   });
 
+  it('clears an address and the capacity when the owner empties them', async () => {
+    let body: unknown;
+    const user = userEvent.setup();
+    await open(
+      ...gymApi(['Owner'], ['Locations.Read', 'Locations.Manage', 'LocationHours.Edit']),
+      http.patch(api(`/api/v1/gyms/${gymId}/locations/${centar.id}`), async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(centar);
+      }),
+    );
+
+    await user.click(within(card('Centar')).getByRole('button', { name: 'Edit: Centar' }));
+    await user.clear(screen.getByLabelText(/^Address/));
+    await user.clear(screen.getByLabelText(/^Maximum people inside/));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(body).toMatchObject({ address: '', city: 'Skopje', maxCapacity: 0 }));
+  });
+
   it('shows front desk the locations without any edit buttons', async () => {
     await open(...gymApi(['FrontDesk'], ['Locations.Read', 'CheckIns.Scan'], [centar.id]));
 
