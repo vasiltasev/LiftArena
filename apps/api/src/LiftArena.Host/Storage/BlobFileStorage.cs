@@ -48,13 +48,58 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
     public async Task<SignedLink> CreateUploadLinkAsync(string container, string fileName, TimeSpan validFor, CancellationToken cancellationToken)
     {
         var blob = await BlobAsync(container, fileName, cancellationToken);
-        return await SignAsync(blob, BlobSasPermissions.Create | BlobSasPermissions.Write, validFor, cancellationToken);
+
+        // Create only, no Write: the link can make this blob but not replace it once it exists.
+        return await SignAsync(blob, BlobSasPermissions.Create, validFor, readHeaders: false, cancellationToken);
     }
 
     public async Task<SignedLink> CreateReadLinkAsync(string container, string fileName, TimeSpan validFor, CancellationToken cancellationToken)
     {
         var blob = await BlobAsync(container, fileName, cancellationToken);
-        return await SignAsync(blob, BlobSasPermissions.Read, validFor, cancellationToken);
+        return await SignAsync(blob, BlobSasPermissions.Read, validFor, readHeaders: true, cancellationToken);
+    }
+
+    public async Task<byte[]?> ReadAsync(string container, string fileName, CancellationToken cancellationToken)
+    {
+        var blob = await BlobAsync(container, fileName, cancellationToken);
+        try
+        {
+            var result = await blob.DownloadContentAsync(cancellationToken);
+            return result.Value.Content.ToArray();
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return null;
+        }
+    }
+
+    public async Task WriteAsync(string container, string fileName, byte[] content, string contentType, CancellationToken cancellationToken)
+    {
+        var blob = await BlobAsync(container, fileName, cancellationToken);
+        await blob.UploadAsync(
+            BinaryData.FromBytes(content),
+            new BlobUploadOptions
+            {
+                HttpHeaders = new BlobHttpHeaders { ContentType = contentType, ContentDisposition = "inline" },
+                Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All }, // never overwrite
+            },
+            cancellationToken);
+    }
+
+    public async Task<int> DeleteOlderThanAsync(string container, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        var containerClient = await ContainerAsync(container, cancellationToken);
+        var deleted = 0;
+        await foreach (var item in containerClient.GetBlobsAsync(cancellationToken: cancellationToken))
+        {
+            if (item.Properties.LastModified is { } modified && modified < before)
+            {
+                await containerClient.DeleteBlobIfExistsAsync(item.Name, cancellationToken: cancellationToken);
+                deleted++;
+            }
+        }
+
+        return deleted;
     }
 
     public async Task<StoredFile?> GetAsync(string container, string fileName, CancellationToken cancellationToken)
@@ -71,28 +116,24 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
         }
     }
 
-    public async Task<byte[]> ReadStartAsync(string container, string fileName, int length, CancellationToken cancellationToken)
-    {
-        var blob = await BlobAsync(container, fileName, cancellationToken);
-        var result = await blob.DownloadContentAsync(
-            new BlobDownloadOptions { Range = new HttpRange(0, length) }, cancellationToken);
-        return result.Value.Content.ToArray();
-    }
-
     public async Task DeleteAsync(string container, string fileName, CancellationToken cancellationToken)
     {
         var blob = await BlobAsync(container, fileName, cancellationToken);
         await blob.DeleteIfExistsAsync(cancellationToken: cancellationToken);
     }
 
-    private async Task<BlobClient> BlobAsync(string container, string fileName, CancellationToken cancellationToken)
+    private async Task<BlobClient> BlobAsync(string container, string fileName, CancellationToken cancellationToken) =>
+        (await ContainerAsync(container, cancellationToken)).GetBlobClient(fileName);
+
+    private async Task<BlobContainerClient> ContainerAsync(string container, CancellationToken cancellationToken)
     {
         var containerClient = _service.Value.GetBlobContainerClient(container);
         await _ensured.GetOrAdd(container, _ => containerClient.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: cancellationToken));
-        return containerClient.GetBlobClient(fileName);
+        return containerClient;
     }
 
-    private async Task<SignedLink> SignAsync(BlobClient blob, BlobSasPermissions permissions, TimeSpan validFor, CancellationToken cancellationToken)
+    private async Task<SignedLink> SignAsync(
+        BlobClient blob, BlobSasPermissions permissions, TimeSpan validFor, bool readHeaders, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var expires = now + validFor;
@@ -103,6 +144,14 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
             Resource = "b",
             StartsOn = now.AddMinutes(-2), // tolerate small clock differences between machines
         };
+        if (readHeaders)
+        {
+            // Signed into the link, so storage answers with these headers whatever was stored: a file is shown with
+            // the type its (server-chosen) name implies, and anything unknown is downloaded, never rendered.
+            var contentType = FileSignatures.ContentTypeOf(blob.Name);
+            sas.ContentType = contentType ?? "application/octet-stream";
+            sas.ContentDisposition = contentType is null ? "attachment" : "inline";
+        }
 
         Uri url;
         if (blob.CanGenerateSasUri)

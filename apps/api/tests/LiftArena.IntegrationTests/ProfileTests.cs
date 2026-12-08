@@ -83,24 +83,100 @@ public sealed class ProfileTests(DatabaseFixture fixture) : IAsyncLifetime
     {
         var me = await NewAccountAsync();
 
-        var first = await UploadAsync(me, Jpeg);
+        var files = _api.Services.GetRequiredService<IFileStorage>();
+        var (first, _) = await UploadAsync(me, Jpeg);
         var set = await SendAsync(me, HttpMethod.Post, "/api/v1/me/photo", new { fileName = first });
         set.StatusCode.ShouldBe(HttpStatusCode.OK);
         var photoUrl = (await set.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("photoUrl").GetString()!;
         using (var plain = new HttpClient())
         {
-            (await plain.GetByteArrayAsync(photoUrl, Ct)).ShouldBe(Jpeg); // the short-lived read link works
+            using var photo = await plain.GetAsync(photoUrl, Ct);
+            (await photo.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(Jpeg); // the short-lived read link works
+            photo.Content.Headers.ContentType!.MediaType.ShouldBe("image/jpeg", "the type the server detected");
+            photo.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("inline");
         }
 
-        var second = await UploadAsync(me, Png);
-        (await SendAsync(me, HttpMethod.Post, "/api/v1/me/photo", new { fileName = second })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await files.GetAsync(FileContainers.Uploads, first, Ct)).ShouldBeNull("the upload is copied away and deleted");
+        var firstPhoto = await StoredPhotoAsync(me);
+        firstPhoto.ShouldNotBe(first, "stored under a name no client had a link for");
+        firstPhoto.ShouldEndWith(".jpg");
 
-        var files = _api.Services.GetRequiredService<IFileStorage>();
-        (await files.GetAsync("profile-photos", first, Ct)).ShouldBeNull("the replaced photo is deleted");
-        (await files.GetAsync("profile-photos", second, Ct)).ShouldNotBeNull();
+        var (second, _) = await UploadAsync(me, Png);
+        (await SendAsync(me, HttpMethod.Post, "/api/v1/me/photo", new { fileName = second })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var secondPhoto = await StoredPhotoAsync(me);
+
+        (await files.GetAsync(PhotoContainer, firstPhoto, Ct)).ShouldBeNull("the replaced photo is deleted");
+        (await files.GetAsync(PhotoContainer, secondPhoto, Ct)).ShouldNotBeNull();
 
         (await SendAsync(me, HttpMethod.Delete, "/api/v1/me/photo")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await files.GetAsync("profile-photos", second, Ct)).ShouldBeNull();
+        (await files.GetAsync(PhotoContainer, secondPhoto, Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Rewriting_the_upload_after_it_was_accepted_changes_nothing()
+    {
+        var me = await NewAccountAsync();
+        var (fileName, uploadUrl) = await UploadAsync(me, Jpeg);
+        var set = await SendAsync(me, HttpMethod.Post, "/api/v1/me/photo", new { fileName });
+        var photoUrl = (await set.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("photoUrl").GetString()!;
+
+        // The upload link is still valid for a few minutes: write a web page to it, claiming to be HTML.
+        using var plain = new HttpClient();
+        using (var put = new HttpRequestMessage(HttpMethod.Put, uploadUrl) { Content = new StringContent("<script>alert(1)</script>", System.Text.Encoding.UTF8, "text/html") })
+        {
+            put.Headers.Add("x-ms-blob-type", "BlockBlob");
+            await plain.SendAsync(put, Ct);
+        }
+
+        using var photo = await plain.GetAsync(photoUrl, Ct);
+        (await photo.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(Jpeg, "the shown photo is the copy that was checked");
+        photo.Content.Headers.ContentType!.MediaType.ShouldBe("image/jpeg");
+    }
+
+    [Fact]
+    public async Task Unconfirmed_uploads_are_cleaned_up_after_an_hour()
+    {
+        var me = await NewAccountAsync();
+        var (fileName, _) = await UploadAsync(me, Jpeg);
+        var files = _api.Services.GetRequiredService<IFileStorage>();
+
+        // Not old enough yet.
+        (await files.DeleteOlderThanAsync(FileContainers.Uploads, DateTimeOffset.UtcNow - FileContainers.UploadsKeptFor, Ct)).ShouldBe(0);
+        (await files.GetAsync(FileContainers.Uploads, fileName, Ct)).ShouldNotBeNull();
+
+        // As the job sees it an hour later (other tests' uploads in the shared container may go too).
+        await files.DeleteOlderThanAsync(FileContainers.Uploads, DateTimeOffset.UtcNow.AddMinutes(1), Ct);
+        (await files.GetAsync(FileContainers.Uploads, fileName, Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Upload_links_are_rate_limited_per_user()
+    {
+        await using var limited = _api.WithWebHostBuilder(b => b.UseSetting("RateLimits:uploads:PermitLimit", "2"));
+        using var client = limited.CreateClient();
+        var me = await NewAccountAsync();
+        var someoneElse = await NewAccountAsync();
+
+        HttpRequestMessage Link(Account account) => new(HttpMethod.Post, "/api/v1/me/photo/upload-url")
+        {
+            Headers = { Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", account.AccessToken) },
+        };
+
+        for (var i = 0; i < 2; i++)
+        {
+            using var request = Link(me);
+            (await client.SendAsync(request, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using (var third = Link(me))
+        {
+            (await client.SendAsync(third, Ct)).ShouldBeProblem(HttpStatusCode.TooManyRequests, "common.too_many_requests");
+        }
+
+        using (var other = Link(someoneElse))
+        {
+            (await client.SendAsync(other, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK, "another person (same IP) has their own limit");
+        }
     }
 
     [Fact]
@@ -109,18 +185,18 @@ public sealed class ProfileTests(DatabaseFixture fixture) : IAsyncLifetime
         var me = await NewAccountAsync();
         var files = _api.Services.GetRequiredService<IFileStorage>();
 
-        var text = await UploadAsync(me, "not an image at all"u8.ToArray());
+        var (text, _) = await UploadAsync(me, "not an image at all"u8.ToArray());
         (await SendAsync(me, HttpMethod.Post, "/api/v1/me/photo", new { fileName = text })).ShouldBeProblem(HttpStatusCode.BadRequest, "identity.photo_invalid");
-        (await files.GetAsync("profile-photos", text, Ct)).ShouldBeNull("rejected uploads are deleted");
+        (await files.GetAsync(FileContainers.Uploads, text, Ct)).ShouldBeNull("rejected uploads are deleted");
 
-        var huge = await UploadAsync(me, [.. Jpeg, .. new byte[2 * 1024 * 1024]]);
+        var (huge, _) = await UploadAsync(me, [.. Jpeg, .. new byte[2 * 1024 * 1024]]);
         (await SendAsync(me, HttpMethod.Post, "/api/v1/me/photo", new { fileName = huge })).ShouldBeProblem(HttpStatusCode.BadRequest, "identity.photo_invalid");
 
         (await SendAsync(me, HttpMethod.Post, "/api/v1/me/photo", new { fileName = $"{Guid.CreateVersion7()}/stolen" }))
             .ShouldBeProblem(HttpStatusCode.BadRequest, "identity.photo_invalid");
 
         var other = await NewAccountAsync();
-        var theirs = await UploadAsync(other, Jpeg);
+        var (theirs, _) = await UploadAsync(other, Jpeg);
         (await SendAsync(me, HttpMethod.Post, "/api/v1/me/photo", new { fileName = theirs })).ShouldBeProblem(HttpStatusCode.BadRequest, "identity.photo_invalid");
     }
 
@@ -247,15 +323,27 @@ public sealed class ProfileTests(DatabaseFixture fixture) : IAsyncLifetime
         return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
     }
 
+    private const string PhotoContainer = "profile-photos";
+
     /// <summary>Asks for an upload link and PUTs the bytes straight to storage, like the apps will.</summary>
-    private async Task<string> UploadAsync(Account account, byte[] content)
+    private async Task<(string FileName, string UploadUrl)> UploadAsync(Account account, byte[] content)
     {
         var link = await (await SendAsync(account, HttpMethod.Post, "/api/v1/me/photo/upload-url")).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var uploadUrl = link.GetProperty("uploadUrl").GetString()!;
         using var plain = new HttpClient();
-        using var put = new HttpRequestMessage(HttpMethod.Put, link.GetProperty("uploadUrl").GetString()) { Content = new ByteArrayContent(content) };
+        using var put = new HttpRequestMessage(HttpMethod.Put, uploadUrl) { Content = new ByteArrayContent(content) };
         put.Headers.Add("x-ms-blob-type", "BlockBlob");
         (await plain.SendAsync(put, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
-        return link.GetProperty("fileName").GetString()!;
+        return (link.GetProperty("fileName").GetString()!, uploadUrl);
+    }
+
+    /// <summary>The stored photo's file name (what the database points at).</summary>
+    private async Task<string> StoredPhotoAsync(Account account)
+    {
+        await using var dataSource = NpgsqlDataSource.Create(fixture.AdminConnectionString);
+        await using var command = dataSource.CreateCommand("SELECT profile_photo_blob FROM identity.users WHERE id = $1");
+        command.Parameters.Add(new NpgsqlParameter { Value = account.UserId });
+        return (string)(await command.ExecuteScalarAsync(Ct))!;
     }
 
     private async Task<(long GymUsers, long Roles)> CountOwnRowsAsync(Guid? userId)

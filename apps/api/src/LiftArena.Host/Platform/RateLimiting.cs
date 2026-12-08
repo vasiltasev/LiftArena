@@ -17,6 +17,7 @@ public static class RateLimiting
         (RateLimitPolicies.Login, 5, TimeSpan.FromMinutes(1)),
         (RateLimitPolicies.Register, 3, TimeSpan.FromHours(1)),
         (RateLimitPolicies.AccountEmail, 5, TimeSpan.FromMinutes(1)),
+        (RateLimitPolicies.Uploads, 10, TimeSpan.FromMinutes(1)),
     ];
 
     public static IServiceCollection AddRateLimitingPlatform(this IServiceCollection services, IConfiguration configuration)
@@ -28,9 +29,12 @@ public static class RateLimiting
                 var permitLimit = configuration.GetValue($"RateLimits:{policy}:PermitLimit", permits);
                 var windowLength = configuration.GetValue($"RateLimits:{policy}:Window", window);
 
-                // One counter per policy and client IP.
+                // One counter per policy and client IP; per signed-in user for uploads (several people can share an IP,
+                // e.g. a gym's Wi-Fi, and the limit is about one account requesting endless links).
                 options.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
-                    http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    policy == RateLimitPolicies.Uploads && http.User.FindFirst("sub")?.Value is { } userId
+                        ? $"user:{userId}"
+                        : http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = windowLength, QueueLimit = 0 }));
             }
 
