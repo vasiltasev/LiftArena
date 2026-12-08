@@ -153,6 +153,72 @@ public sealed class MessagingTests(DatabaseFixture fixture) : IAsyncLifetime, ID
     }
 
     [Fact]
+    public async Task A_payload_that_cant_be_read_fails_on_its_own_and_the_rest_is_delivered()
+    {
+        await using (var db = NewContext())
+        {
+            db.Set<OutboxMessage>().Add(new OutboxMessage
+            {
+                Type = "probe.order_placed",
+                Payload = """{"orderId": "not-a-guid"}""",
+                OccurredAt = _clock.GetUtcNow().AddMinutes(-1), // first in line
+                NextAttemptAt = _clock.GetUtcNow(),
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var good = Guid.CreateVersion7();
+        await SaveOrderAsync(good);
+
+        await Processor().ProcessBatchAsync(Ct);
+
+        var messages = await Outbox();
+        var bad = messages.Single(m => m.Payload.Contains("not-a-guid", StringComparison.Ordinal));
+        bad.ProcessedAt.ShouldBeNull();
+        bad.Attempts.ShouldBe(1, "counted like any failure, so it is parked eventually");
+        bad.NextAttemptAt.ShouldBe(_clock.GetUtcNow() + TimeSpan.FromSeconds(30));
+        bad.LastError!.ShouldContain("can't be read");
+        messages.Single(m => m != bad).ProcessedAt.ShouldNotBeNull();
+        _log.Calls.ShouldContain(c => c.Handler == nameof(RecordingHandler));
+    }
+
+    [Fact]
+    public async Task A_processor_that_dies_mid_batch_leaves_its_messages_leased_until_the_lease_runs_out()
+    {
+        await SaveOrderAsync(Guid.CreateVersion7());
+        using var shutdown = new CancellationTokenSource();
+        _log.ShutDownDuringRecording = shutdown;
+
+        // The first handler succeeds, then the host shuts down before the message is finished.
+        await Should.ThrowAsync<OperationCanceledException>(() => Processor().ProcessBatchAsync(shutdown.Token));
+
+        var leased = (await Outbox()).ShouldHaveSingleItem();
+        leased.ProcessedAt.ShouldBeNull();
+        leased.Attempts.ShouldBe(1);
+        (await Processor().ProcessBatchAsync(Ct)).ShouldBe(0, "still leased to the processor that died");
+
+        _clock.Advance(new MessagingOptions().LeaseDuration);
+        (await Processor().ProcessBatchAsync(Ct)).ShouldBe(1);
+
+        (await Outbox()).ShouldHaveSingleItem().ProcessedAt.ShouldNotBeNull();
+        _log.Calls.Count(c => c.Handler == nameof(RecordingHandler)).ShouldBe(1, "its success was saved before the shutdown");
+    }
+
+    [Fact]
+    public async Task A_broken_module_does_not_stop_the_other_modules()
+    {
+        await SaveOrderAsync(Guid.CreateVersion7());
+        IModuleDatabase[] modules = [new BrokenModuleDatabase(), .. _services.GetServices<IModuleDatabase>()];
+        var processor = ActivatorUtilities.CreateInstance<OutboxProcessor>(_services, modules.AsEnumerable());
+        var inbox = ActivatorUtilities.CreateInstance<InboxProcessor>(_services, modules.AsEnumerable());
+
+        (await processor.ProcessBatchAsync(Ct)).ShouldBe(1);
+        (await inbox.ProcessBatchAsync(Ct)).ShouldBe(0);
+
+        (await Outbox()).ShouldHaveSingleItem().ProcessedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task Parallel_processors_deliver_every_message_exactly_once()
     {
         for (var i = 0; i < 40; i++)
@@ -266,6 +332,19 @@ public sealed class HandlerLog
     public ConcurrentQueue<string> InboxEvents { get; } = new();
 
     public int FlakyFailuresLeft { get; set; }
+
+    /// <summary>Set to make RecordingHandler simulate the host shutting down right after it has done its work.</summary>
+    public CancellationTokenSource? ShutDownDuringRecording { get; set; }
+}
+
+/// <summary>A module whose schema doesn't exist: every query against it fails.</summary>
+public sealed class BrokenModuleDatabase : IModuleDatabase
+{
+    public string Schema => "missing_schema";
+
+    public Type ContextType => typeof(MessagingProbeDbContext);
+
+    public Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 public sealed class RecordingHandler(HandlerLog log, ITenantContext tenant) : IDomainEventHandler<OrderPlaced>
@@ -273,6 +352,12 @@ public sealed class RecordingHandler(HandlerLog log, ITenantContext tenant) : ID
     public Task HandleAsync(OrderPlaced domainEvent, CancellationToken cancellationToken)
     {
         log.Calls.Enqueue(new HandlerCall(nameof(RecordingHandler), domainEvent.OrderId, tenant.GymId, Activity.Current?.TraceId));
+        if (log.ShutDownDuringRecording is { } shutdown)
+        {
+            log.ShutDownDuringRecording = null;
+            shutdown.Cancel(); // the processor's next database call sees the cancelled token
+        }
+
         return Task.CompletedTask;
     }
 }
