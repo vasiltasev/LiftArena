@@ -7,8 +7,6 @@ import { apiBaseUrl } from '@/lib/env';
  * - The refresh token is kept in localStorage so a reload doesn't sign the user out. It is protected by the server:
  *   every refresh rotates it (the old one stops working) and using an old one again revokes the device's tokens.
  *   When LiftArena gets its own domain, the refresh token moves to an httpOnly cookie and this file shrinks.
- *
- * Login itself arrives in #19; until then nothing calls `startSession`, so every visitor is signed out.
  */
 
 const refreshTokenKey = 'liftarena.refreshToken';
@@ -24,6 +22,28 @@ export interface SessionTokens {
 
 export function getAccessToken(): string | null {
   return accessToken;
+}
+
+/**
+ * The token for an API request. After a page reload the access token (memory only) is gone while the refresh token
+ * is still stored: without this, the first request would go out without a token, get 401 and sign the user out.
+ * So a missing access token is restored from the refresh token first; parallel requests share that one refresh.
+ */
+let restoring: Promise<boolean> | null = null;
+
+export async function ensureAccessToken(): Promise<string | null> {
+  if (accessToken === null && readRefreshToken() !== null) {
+    restoring ??= refreshSession().finally(() => {
+      restoring = null;
+    });
+    await restoring;
+  }
+  return accessToken;
+}
+
+/** The stored refresh token, for POST /auth/logout (which ends this device's session on the server). */
+export function getRefreshToken(): string | null {
+  return readRefreshToken();
 }
 
 export function isSignedIn(): boolean {

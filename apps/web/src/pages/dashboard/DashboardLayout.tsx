@@ -1,14 +1,22 @@
-import { Dumbbell } from 'lucide-react';
+import { Dumbbell, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { useSignOut } from '@/auth/useAuth';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { Button } from '@/components/ui/button';
+import { GymSwitcher } from '@/gym/GymSwitcher';
 import { cn } from 'cn';
 import { navItems } from './navigation';
 
-/** Dashboard shell for owners, managers and front desk: sidebar + top bar + page. Mobile menu comes with real pages. */
+/**
+ * Dashboard shell for owners, managers and front desk: sidebar + top bar (gym switcher, language, theme, sign out) +
+ * page. Only reachable signed in (RequireAuth in routes.tsx). Mobile menu comes with real pages.
+ */
 export default function DashboardLayout() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const signOut = useSignOut();
 
   return (
     <div className="flex min-h-dvh">
@@ -43,9 +51,24 @@ export default function DashboardLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-end gap-2 border-b bg-surface px-4 py-3 sm:px-6">
-          <LanguageSwitcher />
-          <ThemeToggle />
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-surface px-4 py-3 sm:px-6">
+          <div className="min-w-0">
+            <GymSwitcher />
+          </div>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <ThemeToggle />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                void signOut().then(() => navigate('/', { replace: true }));
+              }}
+            >
+              <LogOut aria-hidden />
+              {t('common.signOut')}
+            </Button>
+          </div>
         </header>
         <main className="flex-1 p-4 sm:p-6">
           <Outlet />

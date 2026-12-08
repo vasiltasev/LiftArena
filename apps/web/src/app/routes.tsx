@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router';
 import { PublicLayout } from '@/app/PublicLayout';
 import { RouteError } from '@/app/RouteError';
+import { RequireAuth } from '@/auth/RequireAuth';
 
 /**
  * Every page of the web app. React Router's "data mode" (route objects + createBrowserRouter), not its framework mode:
@@ -21,15 +22,27 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, lazy: page(() => import('@/pages/LandingPage')) },
           { path: 'g/:slug', lazy: page(() => import('@/pages/PublicGymPage')) },
-          { path: 'sign-in', lazy: page(() => import('@/pages/SignInPage')) },
+          { path: 'sign-in', lazy: page(() => import('@/pages/auth/SignInPage')) },
+          { path: 'register', lazy: page(() => import('@/pages/auth/RegisterPage')) },
+          { path: 'check-inbox', lazy: page(() => import('@/pages/auth/CheckInboxPage')) },
+          // The paths of the links in the account emails (Identity module, AccountEmailHandlers.cs).
+          { path: 'confirm-email', lazy: page(() => import('@/pages/auth/ConfirmEmailPage')) },
+          { path: 'forgot-password', lazy: page(() => import('@/pages/auth/ForgotPasswordPage')) },
+          { path: 'reset-password', lazy: page(() => import('@/pages/auth/ResetPasswordPage')) },
         ],
       },
       {
-        path: 'dashboard',
-        lazy: page(() => import('@/pages/dashboard/DashboardLayout')),
+        element: <RequireAuth />,
         children: [
-          { index: true, lazy: page(() => import('@/pages/dashboard/DashboardHome')) },
-          { path: ':section', lazy: page(() => import('@/pages/dashboard/DashboardPlaceholder')) },
+          {
+            path: 'dashboard',
+            lazy: page(() => import('@/pages/dashboard/DashboardLayout')),
+            children: [
+              { index: true, lazy: page(() => import('@/pages/dashboard/DashboardHome')) },
+              { path: 'account', lazy: page(() => import('@/pages/dashboard/account/AccountPage')) },
+              { path: ':section', lazy: page(() => import('@/pages/dashboard/DashboardPlaceholder')) },
+            ],
+          },
         ],
       },
       { path: 'kiosk', lazy: page(() => import('@/pages/KioskPage')) },

@@ -27,6 +27,8 @@ x-api-image: &api-image
     # The account key is Azurite's well-known public development key, not a secret.
     Storage__ConnectionString: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
     Storage__PublicEndpoint: http://localhost:10000
+    # The web dev server may upload photos straight to Azurite from the browser (set by the API at startup).
+    Storage__CorsAllowedOrigins__0: http://localhost:5173
 
 services:
   # PostgreSQL 17, the same major version as Azure. Data lives in the "db-data" volume and survives "down".

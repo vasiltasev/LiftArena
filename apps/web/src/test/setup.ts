@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+import { endSession } from '@/auth/session';
+import { clearCurrentGym } from '@/gym/currentGym';
 import { setupApi } from '@/lib/api';
 import { i18n } from '@/lib/i18n';
 import { server } from './server';
@@ -17,6 +19,8 @@ beforeAll(() => {
 afterEach(async () => {
   cleanup();
   server.resetHandlers();
+  endSession(); // the access token lives in module memory, which survives between tests
+  clearCurrentGym();
   localStorage.clear();
   await i18n.changeLanguage('en');
 });

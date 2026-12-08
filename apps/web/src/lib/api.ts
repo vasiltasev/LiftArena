@@ -1,5 +1,5 @@
 import { configureApi } from '@liftarena/shared/api';
-import { endSession, getAccessToken, refreshSession } from '@/auth/session';
+import { endSession, ensureAccessToken, refreshSession } from '@/auth/session';
 import { apiBaseUrl } from '@/lib/env';
 import { i18n } from '@/lib/i18n';
 
@@ -10,7 +10,7 @@ import { i18n } from '@/lib/i18n';
 export function setupApi(): void {
   configureApi({
     baseUrl: apiBaseUrl,
-    getAccessToken,
+    getAccessToken: ensureAccessToken,
     getLanguage: () => i18n.language,
     refreshAccessToken: refreshSession,
     onUnauthorized: endSession,
