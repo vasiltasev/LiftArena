@@ -46,13 +46,16 @@ public sealed class ProfileTests(DatabaseFixture fixture) : IAsyncLifetime
         profile.GetProperty("firstName").GetString().ShouldBe("Ana");
         profile.GetProperty("emergencyContactName").GetString().ShouldBe("Marko");
 
-        var patched = await SendAsync(me, HttpMethod.Patch, "/api/v1/me", new { firstName = "Marija", preferredLanguage = "en", emergencyContactName = "" });
+        // Emergency contact name and phone are cleared together (#76: one without the other is refused).
+        var patched = await SendAsync(
+            me, HttpMethod.Patch, "/api/v1/me", new { firstName = "Marija", preferredLanguage = "en", emergencyContactName = "", emergencyContactPhone = "" });
         patched.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await patched.Content.ReadFromJsonAsync<JsonElement>(Ct);
         body.GetProperty("firstName").GetString().ShouldBe("Marija");
         body.GetProperty("lastName").GetString().ShouldBe("Petrovska", "fields not sent stay as they were");
         body.GetProperty("preferredLanguage").GetString().ShouldBe("en");
         body.GetProperty("emergencyContactName").ValueKind.ShouldBe(JsonValueKind.Null, "an empty string clears it");
+        body.GetProperty("emergencyContactPhone").ValueKind.ShouldBe(JsonValueKind.Null);
 
         (await SendAsync(me, HttpMethod.Patch, "/api/v1/me", new { phoneNumber = "070123456" }))
             .ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
