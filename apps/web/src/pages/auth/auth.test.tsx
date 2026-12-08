@@ -116,13 +116,17 @@ describe('register', () => {
     });
   });
 
-  it('shows a taken email on the email field', async () => {
-    server.use(http.post(api('/api/v1/auth/register'), () => HttpResponse.json({ code: 'identity.email_taken' }, { status: 409 })));
+  it('shows field errors from the server on their fields', async () => {
+    server.use(
+      http.post(api('/api/v1/auth/register'), () =>
+        HttpResponse.json({ code: 'common.validation_failed', errors: { email: ['common.email_invalid'] } }, { status: 400 }),
+      ),
+    );
     await renderRoute('/register');
 
     await fillRegistration();
 
-    expect(await screen.findByText('An account with this email already exists. Log in or reset your password.')).toBeInTheDocument();
+    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
   });
 

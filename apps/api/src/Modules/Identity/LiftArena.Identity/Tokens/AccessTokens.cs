@@ -9,6 +9,7 @@ namespace LiftArena.Identity.Tokens;
 /// <summary>
 /// Short-lived JWT access tokens. They carry only who the user is (sub), which session (sid) and whether they are a
 /// platform admin; never gym roles, which are looked up per request so a revoked role takes effect at once (CLAUDE.md).
+/// Every request also checks that the session is still active and re-reads platform admin (<see cref="SessionCheck"/>).
 /// HMAC-SHA256: one API both signs and checks, so a shared secret is enough (asymmetric keys would matter if other
 /// services had to verify tokens without being able to create them).
 /// </summary>

@@ -50,6 +50,12 @@ public abstract record EmailContent;
 /// <summary>Confirm the email address after registering (#19).</summary>
 public sealed record ConfirmEmailContent(Uri ConfirmUrl) : EmailContent;
 
+/// <summary>
+/// Someone tried to register with an address that already has an account (#76). Registration answers the same either
+/// way, so only the owner of the address learns that it is registered.
+/// </summary>
+public sealed record AccountExistsContent(Uri SignInUrl, Uri ForgotPasswordUrl) : EmailContent;
+
 /// <summary>Reset a forgotten password (#19).</summary>
 public sealed record ResetPasswordContent(Uri ResetUrl, TimeSpan ValidFor) : EmailContent;
 

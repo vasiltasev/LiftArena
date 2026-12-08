@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
+using LiftArena.Identity.Persistence;
 
 namespace LiftArena.Identity.Features;
 
@@ -22,8 +23,6 @@ internal sealed record RegisterRequest(
     string PreferredLanguage,
     string? EmergencyContactName,
     string? EmergencyContactPhone);
-
-internal sealed record RegisterResponse(Guid UserId);
 
 internal sealed class RegisterValidator : AbstractValidator<RegisterRequest>
 {
@@ -43,6 +42,13 @@ internal sealed class RegisterValidator : AbstractValidator<RegisterRequest>
             .When(r => !string.IsNullOrEmpty(r.EmergencyContactPhone));
         RuleFor(r => r.EmergencyContactName).MaximumLength(200).WithErrorCode("common.too_long");
 
+        // Name and phone go together (same rule as the shared schema): a phone without a name is no use in an
+        // emergency, and a name without a phone even less.
+        RuleFor(r => r.EmergencyContactName).NotEmpty().WithErrorCode("common.required")
+            .When(r => !string.IsNullOrWhiteSpace(r.EmergencyContactPhone));
+        RuleFor(r => r.EmergencyContactPhone).NotEmpty().WithErrorCode("common.required")
+            .When(r => !string.IsNullOrWhiteSpace(r.EmergencyContactName));
+
         RuleFor(r => r.DateOfBirth)
             .Must(d => d < DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime) && d.Year >= 1900)
             .WithErrorCode(IdentityErrors.DateOfBirthInvalid);
@@ -51,30 +57,56 @@ internal sealed class RegisterValidator : AbstractValidator<RegisterRequest>
     }
 }
 
-internal sealed class RegisterHandler(UserManager<User> users, TimeProvider clock)
+/// <summary>
+/// Registration answers the same whether or not the email already has an account (202 "check your inbox"), so it
+/// can't be used to find out who is registered. The owner of an existing address gets an email instead: the
+/// confirmation again if the account was never confirmed, otherwise "you already have an account".
+/// </summary>
+internal sealed class RegisterHandler(
+    UserManager<User> users, IPasswordHasher<User> hasher, IdentityModuleDbContext db, TimeProvider clock)
 {
-    public async Task<Result<RegisterResponse>> HandleAsync(RegisterRequest request, CancellationToken cancellationToken)
+    public async Task<Result> HandleAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
-        if (await users.FindByEmailAsync(request.Email) is not null)
+        var email = request.Email.Trim();
+        var existing = await users.FindByEmailAsync(email);
+        if (existing is not null)
         {
-            return IdentityErrors.EmailTaken;
+            // A new account costs a password hash (PBKDF2, deliberately slow); do the same work here so the answer
+            // takes as long either way and timing doesn't give the existing account away.
+            hasher.HashPassword(existing, request.Password);
+            await NotifyExistingAccountAsync(existing, cancellationToken);
+            return Result.Success();
         }
 
         var user = User.Register(
-            request.Email.Trim(), request.FirstName.Trim(), request.LastName.Trim(), request.PhoneNumber,
+            email, request.FirstName.Trim(), request.LastName.Trim(), request.PhoneNumber,
             request.DateOfBirth, Enum.Parse<Gender>(request.Gender), request.PreferredLanguage,
             request.EmergencyContactName?.Trim(), request.EmergencyContactPhone, clock.GetUtcNow());
 
         // Hashes the password (PBKDF2) and saves the user; the confirmation email is queued in the same transaction.
         var result = await users.CreateAsync(user, request.Password);
-        if (!result.Succeeded)
+        if (result.Succeeded || result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateEmail)))
         {
-            return result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateEmail))
-                ? IdentityErrors.EmailTaken
-                : Error.Validation(IdentityErrors.PasswordTooShort, string.Join(" ", result.Errors.Select(e => e.Description)));
+            // Duplicate here = a parallel request registered the same address a moment ago; it sends the email.
+            return Result.Success();
         }
 
-        return new RegisterResponse(user.Id);
+        return Error.Validation(IdentityErrors.PasswordTooShort, string.Join(" ", result.Errors.Select(e => e.Description)));
+    }
+
+    private async Task NotifyExistingAccountAsync(User user, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        if (user.EmailConfirmed)
+        {
+            user.ReportRegistrationAttempt(now);
+        }
+        else
+        {
+            user.RequestConfirmationEmail(now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken); // the event goes to the outbox; the email is sent from there
     }
 }
 
@@ -83,15 +115,14 @@ internal static class RegisterEndpoint
     public static void Map(RouteGroupBuilder auth) =>
         auth.MapPost("/register", HandleAsync)
             .WithName("Register")
-            .WithSummary("Create an account; a confirmation email is sent")
+            .WithSummary("Create an account; always answers 202 and an email explains the next step")
             .WithValidation<RegisterRequest>()
-            .RequireRateLimiting(RateLimitPolicies.Register)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .RequireRateLimiting(RateLimitPolicies.Register);
 
-    private static async Task<Results<Created<RegisterResponse>, ProblemHttpResult>> HandleAsync(
+    private static async Task<Results<Accepted, ProblemHttpResult>> HandleAsync(
         RegisterRequest request, RegisterHandler handler, CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(request, cancellationToken);
-        return result.IsFailure ? result.Error.ToProblem() : TypedResults.Created("/api/v1/me", result.Value);
+        return result.IsFailure ? result.Error.ToProblem() : TypedResults.Accepted((string?)null);
     }
 }

@@ -48,6 +48,22 @@ describe('session (ADR 0007, SecureStore)', () => {
     expect(await getAccessToken()).toBeNull();
     expect(await SecureStore.getItemAsync('liftarena.refreshToken')).toBeNull();
   });
+
+  it.each([
+    ['no signal', () => Promise.reject(new TypeError('Network request failed'))],
+    ['a server error', () => json(502, { code: 'common.unexpected_error' })],
+    ['a rate limit', () => json(429, { code: 'common.too_many_requests' })],
+  ])('stays signed in when the refresh fails because of %s', async (_, refresh) => {
+    await startSession({ accessToken: 'expired', refreshToken: 'refresh-1' });
+    jest.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      String(input).endsWith('/api/v1/auth/refresh') ? refresh() : json(401, { code: 'common.unauthorized' }),
+    );
+
+    await expect(apiFetch('/api/v1/me')).rejects.toMatchObject({ status: 0, code: 'common.network_error' });
+
+    expect(getSessionStatus()).toBe('signedIn');
+    expect(await SecureStore.getItemAsync('liftarena.refreshToken')).toBe('refresh-1');
+  });
 });
 
 describe('session status', () => {

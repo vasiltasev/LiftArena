@@ -14,8 +14,8 @@ namespace LiftArena.IntegrationTests;
 
 /// <summary>
 /// Every account flow of #19 over HTTP, with real JWTs, the real outbox and a capturing email provider: register →
-/// email → confirm → login → refresh → logout, token reuse, parallel refresh, lockout, password reset, sessions,
-/// enumeration safety, rate limits.
+/// email → confirm → login → refresh → logout, token reuse and its grace period, parallel refresh, login backoff,
+/// password reset, sessions and immediate revocation of access tokens (#76), enumeration safety, rate limits.
 /// </summary>
 [Collection(OutboxCollection.Name)]
 public sealed partial class AuthTests(DatabaseFixture fixture) : IAsyncLifetime
@@ -44,7 +44,7 @@ public sealed partial class AuthTests(DatabaseFixture fixture) : IAsyncLifetime
         using var client = _api.CreateClient();
 
         var register = await client.PostAsJsonAsync("/api/v1/auth/register", Registration(email), Ct);
-        register.StatusCode.ShouldBe(HttpStatusCode.Created);
+        register.StatusCode.ShouldBe(HttpStatusCode.Accepted);
 
         (await LoginAsync(client, email)).ShouldBeProblem(HttpStatusCode.Forbidden, "identity.email_not_confirmed");
 
@@ -78,7 +78,8 @@ public sealed partial class AuthTests(DatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Refresh_rotates_and_reusing_an_old_refresh_token_ends_the_session()
     {
-        using var client = _api.CreateClient();
+        await using var api = WithoutGracePeriod();
+        using var client = api.CreateClient();
         var first = await ConfirmedLoginAsync(client);
 
         var second = await TokensAsync(await RefreshAsync(client, first.RefreshToken));
@@ -92,13 +93,110 @@ public sealed partial class AuthTests(DatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Two_refreshes_with_the_same_token_at_once_cannot_both_succeed()
     {
-        using var client = _api.CreateClient();
+        await using var api = WithoutGracePeriod();
+        using var client = api.CreateClient();
         var tokens = await ConfirmedLoginAsync(client);
 
         var results = await Task.WhenAll(RefreshAsync(client, tokens.RefreshToken), RefreshAsync(client, tokens.RefreshToken));
 
         results.Count(r => r.StatusCode == HttpStatusCode.OK).ShouldBe(1);
         results.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).ShouldBe(1);
+
+        // The loser presented a replaced token, so the session ended: the winner's new tokens are dead too.
+        var winner = await TokensAsync(results.Single(r => r.StatusCode == HttpStatusCode.OK));
+        (await RefreshAsync(client, winner.RefreshToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await GetMeAsync(client, winner.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_refresh_whose_answer_was_lost_can_be_repeated_within_the_grace_period()
+    {
+        using var client = _api.CreateClient();
+        var first = await ConfirmedLoginAsync(client);
+
+        // The phone sent the refresh, the server rotated, the answer never arrived: the phone still has "first".
+        (await RefreshAsync(client, first.RefreshToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var retried = await TokensAsync(await RefreshAsync(client, first.RefreshToken));
+        (await GetMeAsync(client, retried.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await RefreshAsync(client, retried.RefreshToken)).StatusCode.ShouldBe(HttpStatusCode.OK, "the session survived");
+    }
+
+    [Fact]
+    public async Task An_old_token_whose_replacement_was_already_used_is_reuse_even_within_the_grace_period()
+    {
+        using var client = _api.CreateClient();
+        var first = await ConfirmedLoginAsync(client);
+        var second = await TokensAsync(await RefreshAsync(client, first.RefreshToken));
+        var third = await TokensAsync(await RefreshAsync(client, second.RefreshToken)); // "second" was clearly received
+
+        (await RefreshAsync(client, first.RefreshToken)).ShouldBeProblem(HttpStatusCode.Unauthorized, "identity.refresh_token_invalid");
+        (await RefreshAsync(client, third.RefreshToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized, "session ended");
+    }
+
+    [Fact]
+    public async Task Access_tokens_stop_working_as_soon_as_their_session_ends()
+    {
+        var email = NewEmail();
+        using var client = _api.CreateClient();
+        await RegisterAndConfirmAsync(client, email);
+        var phone = await TokensAsync(await LoginAsync(client, email, "Phone"));
+        var laptop = await TokensAsync(await LoginAsync(client, email, "Laptop"));
+        var tablet = await TokensAsync(await LoginAsync(client, email, "Tablet"));
+
+        // Logout (this device), revoked from another device, password changed elsewhere: all immediate.
+        (await client.PostAsJsonAsync("/api/v1/auth/logout", new { phone.RefreshToken }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await GetMeAsync(client, phone.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        var tabletSession = (await SessionsAsync(client, laptop.AccessToken)).Single(s => s.DeviceName == "Tablet").Id;
+        using (var revoke = Authorized(HttpMethod.Delete, $"/api/v1/me/sessions/{tabletSession}", laptop.AccessToken))
+        {
+            (await client.SendAsync(revoke, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        (await GetMeAsync(client, tablet.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await GetMeAsync(client, laptop.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Deleting_the_account_ends_every_session_and_access_token_at_once()
+    {
+        var email = NewEmail();
+        using var client = _api.CreateClient();
+        await RegisterAndConfirmAsync(client, email);
+        var phone = await TokensAsync(await LoginAsync(client, email, "Phone"));
+        var laptop = await TokensAsync(await LoginAsync(client, email, "Laptop"));
+
+        using (var delete = Authorized(HttpMethod.Delete, "/api/v1/me", laptop.AccessToken))
+        {
+            delete.Content = JsonContent.Create(new { Password });
+            (await client.SendAsync(delete, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        (await GetMeAsync(client, phone.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await GetMeAsync(client, laptop.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await RefreshAsync(client, phone.RefreshToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Platform_admin_is_read_from_the_database_on_every_request()
+    {
+        var email = NewEmail();
+        using var client = _api.CreateClient();
+        await RegisterAndConfirmAsync(client, email);
+        await SetPlatformAdminAsync(email, true);
+        var tokens = await TokensAsync(await LoginAsync(client, email));
+
+        using (var page = Authorized(HttpMethod.Get, "/admin/jobs", tokens.AccessToken))
+        {
+            (await client.SendAsync(page, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        await SetPlatformAdminAsync(email, false); // the token still says platform_admin, the database doesn't
+        using (var page = Authorized(HttpMethod.Get, "/admin/jobs", tokens.AccessToken))
+        {
+            (await client.SendAsync(page, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
     }
 
     [Fact]
@@ -150,22 +248,58 @@ public sealed partial class AuthTests(DatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Wrong_passwords_lock_the_account_and_unknown_emails_look_the_same()
+    public async Task Wrong_passwords_make_this_client_wait_and_unknown_emails_look_the_same()
+    {
+        var email = NewEmail();
+        var nobody = NewEmail();
+        using var client = _api.CreateClient();
+        await RegisterAndConfirmAsync(client, email);
+
+        foreach (var address in new[] { email, nobody })
+        {
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                (await client.PostAsJsonAsync("/api/v1/auth/login", new { Email = address, Password = "wrong password!" }, Ct))
+                    .ShouldBeProblem(HttpStatusCode.Unauthorized, "identity.invalid_credentials");
+            }
+
+            // Real account or not, the same answer: wait, with Retry-After. No "locked out" that reveals the account.
+            var blocked = await client.PostAsJsonAsync("/api/v1/auth/login", new { Email = address, Password }, Ct);
+            blocked.ShouldBeProblem(HttpStatusCode.TooManyRequests, "common.too_many_requests");
+            int.Parse(blocked.Headers.GetValues("Retry-After").Single(), System.Globalization.CultureInfo.InvariantCulture).ShouldBeInRange(1, 30);
+        }
+    }
+
+    [Fact]
+    public async Task The_right_password_resets_the_count_so_occasional_typos_never_block()
     {
         var email = NewEmail();
         using var client = _api.CreateClient();
         await RegisterAndConfirmAsync(client, email);
 
-        (await client.PostAsJsonAsync("/api/v1/auth/login", new { Email = NewEmail(), Password }, Ct))
-            .ShouldBeProblem(HttpStatusCode.Unauthorized, "identity.invalid_credentials");
-
-        for (var attempt = 0; attempt < 5; attempt++)
+        for (var round = 0; round < 3; round++)
         {
-            (await client.PostAsJsonAsync("/api/v1/auth/login", new { Email = email, Password = "wrong password!" }, Ct))
-                .ShouldBeProblem(HttpStatusCode.Unauthorized, "identity.invalid_credentials");
-        }
+            for (var attempt = 0; attempt < 4; attempt++)
+            {
+                (await client.PostAsJsonAsync("/api/v1/auth/login", new { Email = email, Password = "wrong password!" }, Ct))
+                    .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            }
 
-        (await LoginAsync(client, email)).ShouldBeProblem(HttpStatusCode.Forbidden, "identity.locked_out");
+            (await LoginAsync(client, email)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+    }
+
+    [Fact]
+    public async Task Login_ignores_spaces_around_the_email()
+    {
+        var email = NewEmail();
+        using var client = _api.CreateClient();
+        (await client.PostAsJsonAsync("/api/v1/auth/register", Registration($"  {email} "), Ct)).EnsureSuccessStatusCode();
+        var link = await EmailLinkAsync(email, "confirm-email"); // stored trimmed
+        (await client.PostAsJsonAsync("/api/v1/auth/confirm-email", new { link.UserId, link.Token }, Ct)).EnsureSuccessStatusCode();
+
+        (await LoginAsync(client, $" {email}  ")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await LoginAsync(client, email.ToUpperInvariant())).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -206,15 +340,97 @@ public sealed partial class AuthTests(DatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Registration_checks_its_fields_and_refuses_a_taken_email()
+    public async Task Registering_a_taken_email_looks_the_same_and_emails_the_owner_instead()
+    {
+        var email = NewEmail();
+        using var client = _api.CreateClient();
+        await RegisterAndConfirmAsync(client, email);
+
+        var again = await client.PostAsJsonAsync("/api/v1/auth/register", Registration(email.ToUpperInvariant()) with { FirstName = "Mallory" }, Ct);
+        again.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await again.Content.ReadAsStringAsync(Ct)).ShouldBeEmpty();
+
+        await DrainOutboxAsync();
+        var notice = _emails.Sent.Last(e => e.To == email);
+        notice.Subject.ShouldBe("Веќе имате сметка во LiftArena");
+        notice.Text.ShouldContain("/forgot-password");
+
+        // The original account is untouched: the old password still works.
+        (await LoginAsync(client, email)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // A second attempt within the hour doesn't send a second email.
+        await client.PostAsJsonAsync("/api/v1/auth/register", Registration(email), Ct);
+        await DrainOutboxAsync();
+        _emails.Sent.Count(e => e.To == email && e.Subject == notice.Subject).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Registering_again_before_confirming_sends_the_confirmation_again()
     {
         var email = NewEmail();
         using var client = _api.CreateClient();
         await client.PostAsJsonAsync("/api/v1/auth/register", Registration(email), Ct);
+        await DrainOutboxAsync();
 
-        (await client.PostAsJsonAsync("/api/v1/auth/register", Registration(email.ToUpperInvariant()), Ct))
-            .ShouldBeProblem(HttpStatusCode.Conflict, "identity.email_taken");
+        (await client.PostAsJsonAsync("/api/v1/auth/register", Registration(email), Ct)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        await DrainOutboxAsync();
+        _emails.Sent.Count(e => e.To == email && e.Text.Contains("/confirm-email?", StringComparison.Ordinal)).ShouldBe(2);
+    }
 
+    [Fact]
+    public async Task Simultaneous_registrations_with_the_same_email_create_one_account()
+    {
+        var email = NewEmail();
+        using var client = _api.CreateClient();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ =>
+            client.PostAsJsonAsync("/api/v1/auth/register", Registration(email), Ct)));
+
+        results.ShouldAllBe(r => r.StatusCode == HttpStatusCode.Accepted);
+        await using var connection = new Npgsql.NpgsqlConnection(fixture.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var count = new Npgsql.NpgsqlCommand("SELECT count(*) FROM identity.users WHERE normalized_email = @e", connection);
+        count.Parameters.AddWithValue("e", email.ToUpperInvariant());
+        ((long)(await count.ExecuteScalarAsync(Ct))!).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Emergency_contact_name_and_phone_go_together()
+    {
+        using var client = _api.CreateClient();
+        var halfContact = await client.PostAsJsonAsync(
+            "/api/v1/auth/register", Registration(NewEmail()) with { EmergencyContactName = null }, Ct);
+        halfContact.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await halfContact.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors")
+            .GetProperty("emergencyContactName")[0].GetString().ShouldBe("common.required");
+
+        var tokens = await ConfirmedLoginAsync(client);
+        using (var clearName = Authorized(HttpMethod.Patch, "/api/v1/me", tokens.AccessToken))
+        {
+            clearName.Content = JsonContent.Create(new { EmergencyContactName = "" });
+            var response = await client.SendAsync(clearName, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors")
+                .GetProperty("emergencyContactName")[0].GetString().ShouldBe("common.required");
+        }
+
+        using (var clearBoth = Authorized(HttpMethod.Patch, "/api/v1/me", tokens.AccessToken))
+        {
+            clearBoth.Content = JsonContent.Create(new { EmergencyContactName = "", EmergencyContactPhone = "" });
+            (await client.SendAsync(clearBoth, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using (var phoneOnly = Authorized(HttpMethod.Patch, "/api/v1/me", tokens.AccessToken))
+        {
+            phoneOnly.Content = JsonContent.Create(new { EmergencyContactPhone = "+38970111222" });
+            (await client.SendAsync(phoneOnly, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+    }
+
+    [Fact]
+    public async Task Registration_checks_its_fields()
+    {
+        using var client = _api.CreateClient();
         var invalid = await client.PostAsJsonAsync(
             "/api/v1/auth/register",
             Registration(NewEmail()) with { Password = "short", PhoneNumber = "070123456", PreferredLanguage = "de", Gender = "Robot" },
@@ -255,6 +471,27 @@ public sealed partial class AuthTests(DatabaseFixture fixture) : IAsyncLifetime
     }
 
     public async ValueTask DisposeAsync() => await _api.DisposeAsync();
+
+    /// <summary>The same API with the lost-response grace period switched off, to test reuse detection on its own.</summary>
+    private WebApplicationFactory<Program> WithoutGracePeriod() =>
+        _api.WithWebHostBuilder(b => b.UseSetting("Auth:RefreshReuseGracePeriod", "00:00:00"));
+
+    private async Task<HttpResponseMessage> GetMeAsync(HttpClient client, string accessToken)
+    {
+        using var request = Authorized(HttpMethod.Get, "/api/v1/me", accessToken);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private async Task SetPlatformAdminAsync(string email, bool isAdmin)
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(fixture.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var update = new Npgsql.NpgsqlCommand(
+            "UPDATE identity.users SET is_platform_admin = @admin WHERE normalized_email = @e", connection);
+        update.Parameters.AddWithValue("admin", isAdmin);
+        update.Parameters.AddWithValue("e", email.ToUpperInvariant());
+        (await update.ExecuteNonQueryAsync(Ct)).ShouldBe(1);
+    }
 
     private static string NewEmail() => $"user-{Guid.NewGuid():N}@example.com";
 

@@ -202,8 +202,6 @@ erDiagram
         bool IsPlatformAdmin
         text NormalizedEmail UK "Identity: case-insensitive lookup"
         text SecurityStamp "Identity: changes invalidate links"
-        int AccessFailedCount "Identity: lockout"
-        timestamptz LockoutEndsAt
     }
     UserSession {
         uuid Id PK
@@ -221,6 +219,7 @@ erDiagram
         text TokenHash UK "SHA-256"
         timestamptz ExpiresAt
         uuid ReplacedByTokenId FK
+        timestamptz ReplacedAt "grace period for lost answers"
     }
     GymUser {
         uuid Id PK

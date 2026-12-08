@@ -6,7 +6,7 @@ namespace LiftArena.SharedKernel.Web;
 /// </summary>
 public static class RateLimitPolicies
 {
-    /// <summary>Login: 5 per minute per IP (slows password guessing; lockout protects each account on top).</summary>
+    /// <summary>Login: 5 per minute per IP (slows password guessing; LoginThrottle adds a backoff per email on top).</summary>
     public const string Login = "auth-login";
 
     /// <summary>Register: 3 per hour per IP.</summary>

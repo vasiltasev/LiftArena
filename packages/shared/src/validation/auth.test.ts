@@ -73,7 +73,7 @@ describe('API shapes', () => {
   });
 
   it('maps API field errors to one code per field', () => {
-    expect(fieldErrorCodes({ email: ['identity.email_taken', 'x'], phoneNumber: [] })).toEqual({ email: 'identity.email_taken' });
+    expect(fieldErrorCodes({ email: ['common.email_invalid', 'x'], phoneNumber: [] })).toEqual({ email: 'common.email_invalid' });
   });
 });
 

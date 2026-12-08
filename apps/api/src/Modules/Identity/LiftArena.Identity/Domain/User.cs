@@ -15,7 +15,7 @@ internal enum Gender
 
 /// <summary>
 /// A person, global across gyms (one login; their presence at a gym is Tenancy's GymUser). The ERD's fields plus the
-/// few ASP.NET Core Identity needs (normalized email, security stamp, lockout). An Entity like any other, so it gets
+/// few ASP.NET Core Identity needs (normalized email, security stamp). An Entity like any other, so it gets
 /// UUID v7, audit columns, xmin concurrency and outbox events, which the stock IdentityUser tables would bypass.
 /// </summary>
 internal sealed class User : Entity, IVersioned, INotTenantScoped
@@ -74,10 +74,6 @@ internal sealed class User : Entity, IVersioned, INotTenantScoped
     public DateTimeOffset? DeletedAt { get; private set; }
 
     public bool IsPlatformAdmin { get; private set; }
-
-    public int AccessFailedCount { get; private set; }
-
-    public DateTimeOffset? LockoutEndsAt { get; private set; }
 
     public uint Version { get; private set; }
 
@@ -158,6 +154,9 @@ internal sealed class User : Entity, IVersioned, INotTenantScoped
 
     public void RequestPasswordReset(DateTimeOffset now) => Raise(new PasswordResetRequested(Id, now));
 
+    /// <summary>Someone tried to register with this (confirmed) address: its owner is told by email.</summary>
+    public void ReportRegistrationAttempt(DateTimeOffset now) => Raise(new RegistrationAttempted(Id, now));
+
     // Used by UserStore (ASP.NET Core Identity's persistence interface); not business methods.
     internal void SetEmail(string email) => Email = email;
 
@@ -168,10 +167,6 @@ internal sealed class User : Entity, IVersioned, INotTenantScoped
     internal void SetPasswordHash(string? hash) => PasswordHash = hash;
 
     internal void SetSecurityStamp(string stamp) => SecurityStamp = stamp;
-
-    internal void SetAccessFailedCount(int count) => AccessFailedCount = count;
-
-    internal void SetLockoutEnd(DateTimeOffset? end) => LockoutEndsAt = end;
 }
 
 /// <summary>Internal events: Identity's own handlers turn them into emails (tokens are created then, never stored).</summary>
@@ -180,3 +175,6 @@ internal sealed record ConfirmationRequested(Guid UserId, DateTimeOffset Occurre
 
 [EventName("identity.password_reset_requested")]
 internal sealed record PasswordResetRequested(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;
+
+[EventName("identity.registration_attempted")]
+internal sealed record RegistrationAttempted(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;

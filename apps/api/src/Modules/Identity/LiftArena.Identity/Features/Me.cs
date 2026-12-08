@@ -128,7 +128,7 @@ internal static class MeEndpoints
         ICurrentUser currentUser, IdentityModuleDbContext db, IFileStorage files, CancellationToken cancellationToken) =>
         TypedResults.Ok(await ToResponseAsync(await CurrentAsync(db, currentUser, cancellationToken), files, cancellationToken));
 
-    private static async Task<Ok<MeResponse>> UpdateAsync(
+    private static async Task<Results<Ok<MeResponse>, ValidationProblem>> UpdateAsync(
         UpdateMeRequest request, ICurrentUser currentUser, IdentityModuleDbContext db, IFileStorage files, CancellationToken cancellationToken)
     {
         var user = await CurrentAsync(db, currentUser, cancellationToken);
@@ -136,6 +136,18 @@ internal static class MeEndpoints
             request.FirstName, request.LastName, request.PhoneNumber, request.DateOfBirth,
             request.Gender is null ? null : Enum.Parse<Gender>(request.Gender), request.PreferredLanguage,
             request.EmergencyContactName, request.EmergencyContactPhone);
+
+        // Emergency contact name and phone go together. Checked on the result, not the request: a PATCH may send only
+        // one of them, which is fine when the other is already stored.
+        if ((user.EmergencyContactName is null) != (user.EmergencyContactPhone is null))
+        {
+            var missing = user.EmergencyContactName is null ? "emergencyContactName" : "emergencyContactPhone";
+            return TypedResults.ValidationProblem(
+                new Dictionary<string, string[]> { [missing] = ["common.required"] },
+                title: "One or more fields are invalid.",
+                extensions: new Dictionary<string, object?> { ["code"] = "common.validation_failed" });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(await ToResponseAsync(user, files, cancellationToken));
     }
@@ -165,7 +177,7 @@ internal static class MeEndpoints
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
         [FromBody] DeleteMeRequest request, ICurrentUser currentUser, UserManager<User> users, IdentityModuleDbContext db,
-        ITenancyApi tenancy, IFileStorage files, RefreshTokens tokens, TimeProvider clock, CancellationToken cancellationToken)
+        ITenancyApi tenancy, IFileStorage files, TimeProvider clock, CancellationToken cancellationToken)
     {
         var user = await CurrentAsync(db, currentUser, cancellationToken);
 
@@ -181,9 +193,16 @@ internal static class MeEndpoints
         }
 
         var photo = user.ProfilePhotoBlob;
-        user.Anonymize(clock.GetUtcNow());
-        await db.SaveChangesAsync(cancellationToken); // UserDeleted goes to the outbox in the same transaction
-        await tokens.EndAllSessionsAsync(user.Id, SessionEndReason.LogoutAll, cancellationToken);
+        var now = clock.GetUtcNow();
+        user.Anonymize(now);
+        foreach (var session in await db.Sessions.Where(s => s.UserId == user.Id && s.EndedAt == null).ToListAsync(cancellationToken))
+        {
+            session.End(SessionEndReason.AccountDeleted, now);
+        }
+
+        // One SaveChanges = one transaction: the anonymized user, the ended sessions and the UserDeleted outbox event
+        // are stored together, so a failure can't leave a deleted account that can still refresh its tokens.
+        await db.SaveChangesAsync(cancellationToken);
 
         if (photo is not null)
         {

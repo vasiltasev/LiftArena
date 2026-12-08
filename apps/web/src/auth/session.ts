@@ -1,3 +1,4 @@
+import { exchangeRefreshToken, type RefreshOutcome } from '@liftarena/shared/api';
 import { apiBaseUrl } from '@/lib/env';
 
 /**
@@ -10,7 +11,6 @@ import { apiBaseUrl } from '@/lib/env';
  */
 
 const refreshTokenKey = 'liftarena.refreshToken';
-const refreshPath = '/api/v1/auth/refresh';
 
 let accessToken: string | null = null;
 const listeners = new Set<() => void>();
@@ -29,7 +29,7 @@ export function getAccessToken(): string | null {
  * is still stored: without this, the first request would go out without a token, get 401 and sign the user out.
  * So a missing access token is restored from the refresh token first; parallel requests share that one refresh.
  */
-let restoring: Promise<boolean> | null = null;
+let restoring: Promise<RefreshOutcome> | null = null;
 
 export async function ensureAccessToken(): Promise<string | null> {
   if (accessToken === null && readRefreshToken() !== null) {
@@ -75,37 +75,28 @@ export function subscribe(listener: () => void): () => void {
  * first had just rotated away, and the server's reuse detection would sign the device out. The Web Locks API makes
  * tabs take turns: inside the lock each tab reads the *current* refresh token, which may already be the one another
  * tab received. (The fetcher separately makes parallel requests in one tab share a single refresh.)
+ *
+ * Only a refusal from the server ends the session here; offline or a server error keeps the tokens (see
+ * exchangeRefreshToken in the shared package).
  */
-export async function refreshSession(): Promise<boolean> {
+export async function refreshSession(): Promise<RefreshOutcome> {
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   return locks ? locks.request('liftarena-token-refresh', rotate) : rotate();
 }
 
-async function rotate(): Promise<boolean> {
+async function rotate(): Promise<RefreshOutcome> {
   const refreshToken = readRefreshToken();
   if (!refreshToken) {
-    return false;
+    return 'signedOut';
   }
 
-  let response: Response;
-  try {
-    // Plain fetch, not apiFetch: a 401 here must not trigger another refresh.
-    response = await fetch(`${apiBaseUrl}${refreshPath}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-  } catch {
-    return false; // offline: keep the refresh token, the next request can try again
-  }
-
-  if (!response.ok) {
+  const result = await exchangeRefreshToken(apiBaseUrl, refreshToken);
+  if (result.outcome === 'refreshed') {
+    startSession(result.tokens);
+  } else if (result.outcome === 'signedOut') {
     endSession(); // expired, revoked or reused: the server won't accept this token again
-    return false;
   }
-
-  startSession((await response.json()) as SessionTokens);
-  return true;
+  return result.outcome; // "unavailable": keep the refresh token, the next request tries again
 }
 
 function readRefreshToken(): string | null {

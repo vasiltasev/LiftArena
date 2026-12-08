@@ -1,0 +1,12 @@
+<EmailLayout Frame="Frame">
+    <p style="margin:0 0 16px;">@L["AccountExists_Intro", Frame.Branding.Name]</p>
+    <EmailButton Branding="Frame.Branding" Url="Model.SignInUrl" Text="@L["AccountExists_Button"]" />
+    <p style="margin:0 0 16px;">@L["AccountExists_Forgot"] <a href="@Model.ForgotPasswordUrl" style="color:@EmailColors.Text;">@Model.ForgotPasswordUrl</a></p>
+    <p style="margin:0;color:@EmailColors.TextSecondary;">@L["AccountExists_Ignore"]</p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public EmailFrame Frame { get; set; } = null!;
+
+    [Parameter, EditorRequired] public AccountExistsContent Model { get; set; } = null!;
+}

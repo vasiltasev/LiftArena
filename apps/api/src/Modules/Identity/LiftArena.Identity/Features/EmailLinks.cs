@@ -93,7 +93,7 @@ internal static class EmailLinkEndpoints
     private static async Task<Accepted> ResendAsync(
         AccountEmailRequest request, UserManager<User> users, IdentityModuleDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var user = await users.FindByEmailAsync(request.Email);
+        var user = await users.FindByEmailAsync(request.Email.Trim());
         if (user is { EmailConfirmed: false })
         {
             user.RequestConfirmationEmail(clock.GetUtcNow());
@@ -106,8 +106,8 @@ internal static class EmailLinkEndpoints
     private static async Task<Accepted> ForgotAsync(
         AccountEmailRequest request, UserManager<User> users, IdentityModuleDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var user = await users.FindByEmailAsync(request.Email);
-        if (user is not null)
+        var user = await users.FindByEmailAsync(request.Email.Trim());
+        if (user is not null && user.DeletedAt is null)
         {
             user.RequestPasswordReset(clock.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken);

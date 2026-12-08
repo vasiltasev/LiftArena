@@ -79,4 +79,18 @@ describe('session (ADR 0007)', () => {
     expect(sentRefreshTokens).toEqual(['refresh-1']);
     expect(isSignedIn()).toBe(true);
   });
+
+  it.each([
+    ['offline', () => HttpResponse.error()],
+    ['a server error', () => HttpResponse.json({ code: 'common.unexpected_error' }, { status: 503 })],
+    ['a rate limit', () => HttpResponse.json({ code: 'common.too_many_requests' }, { status: 429 })],
+  ])('stays signed in when the refresh fails because of %s', async (_, refresh) => {
+    server.use(protectedEndpoint('never'), http.post(refreshUrl, refresh));
+    startSession({ accessToken: 'expired', refreshToken: 'refresh-1' });
+
+    await expect(apiFetch('/api/v1/me')).rejects.toMatchObject({ status: 0, code: 'common.network_error' });
+
+    expect(isSignedIn()).toBe(true);
+    expect(localStorage.getItem('liftarena.refreshToken')).toBe('refresh-1');
+  });
 });

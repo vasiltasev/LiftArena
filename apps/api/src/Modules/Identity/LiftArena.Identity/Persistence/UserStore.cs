@@ -1,25 +1,36 @@
 using LiftArena.Identity.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace LiftArena.Identity.Persistence;
 
 /// <summary>
 /// ASP.NET Core Identity's persistence port for our own <see cref="User"/>: UserManager calls these methods and keeps
 /// doing what Identity is good at (PBKDF2 password hashing, lockout, security stamps, signed tokens) on our table.
-/// Only the interfaces we use are implemented (password, email, security stamp, lockout). "UserName" is the email.
+/// Only the interfaces we use are implemented (password, email, security stamp). No lockout store: Identity's hard
+/// lockout let anyone lock anyone out; LoginThrottle slows guessing instead (#76). "UserName" is the email.
 /// </summary>
 internal sealed class UserStore(IdentityModuleDbContext db, IdentityErrorDescriber describer) :
     IUserPasswordStore<User>,
     IUserEmailStore<User>,
-    IUserSecurityStampStore<User>,
-    IUserLockoutStore<User>
+    IUserSecurityStampStore<User>
 {
     public async Task<IdentityResult> CreateAsync(User user, CancellationToken cancellationToken)
     {
         db.Users.Add(user);
-        await db.SaveChangesAsync(cancellationToken); // also writes the user's events to the outbox, same transaction
-        return IdentityResult.Success;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken); // also writes the user's events to the outbox, same transaction
+            return IdentityResult.Success;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // UserManager checks for a taken email first, but two registrations at the same moment both pass that
+            // check; the unique index on normalized_email decides, and the loser gets the same answer as a lookup.
+            db.Entry(user).State = EntityState.Detached;
+            return IdentityResult.Failed(describer.DuplicateEmail(user.Email));
+        }
     }
 
     public async Task<IdentityResult> UpdateAsync(User user, CancellationToken cancellationToken)
@@ -107,32 +118,6 @@ internal sealed class UserStore(IdentityModuleDbContext db, IdentityErrorDescrib
     }
 
     public Task<string?> GetSecurityStampAsync(User user, CancellationToken cancellationToken) => Task.FromResult(user.SecurityStamp);
-
-    public Task<DateTimeOffset?> GetLockoutEndDateAsync(User user, CancellationToken cancellationToken) => Task.FromResult(user.LockoutEndsAt);
-
-    public Task SetLockoutEndDateAsync(User user, DateTimeOffset? lockoutEnd, CancellationToken cancellationToken)
-    {
-        user.SetLockoutEnd(lockoutEnd);
-        return Task.CompletedTask;
-    }
-
-    public Task<int> IncrementAccessFailedCountAsync(User user, CancellationToken cancellationToken)
-    {
-        user.SetAccessFailedCount(user.AccessFailedCount + 1);
-        return Task.FromResult(user.AccessFailedCount);
-    }
-
-    public Task ResetAccessFailedCountAsync(User user, CancellationToken cancellationToken)
-    {
-        user.SetAccessFailedCount(0);
-        return Task.CompletedTask;
-    }
-
-    public Task<int> GetAccessFailedCountAsync(User user, CancellationToken cancellationToken) => Task.FromResult(user.AccessFailedCount);
-
-    public Task<bool> GetLockoutEnabledAsync(User user, CancellationToken cancellationToken) => Task.FromResult(true);
-
-    public Task SetLockoutEnabledAsync(User user, bool enabled, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public void Dispose()
     {

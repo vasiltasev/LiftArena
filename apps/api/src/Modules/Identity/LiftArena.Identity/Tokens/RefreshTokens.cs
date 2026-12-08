@@ -15,7 +15,9 @@ internal sealed record TokenPair(string AccessToken, DateTimeOffset AccessTokenE
 /// <summary>
 /// Sessions and refresh token rotation (ADR 0007). Every refresh replaces the token; presenting a replaced token again
 /// means two parties hold the same token (theft, or a replay), so the whole session is ended: the attacker and the
-/// victim both have to log in again, and the attacker can't.
+/// victim both have to log in again, and the attacker can't. One exception: within a short grace period after the
+/// replacement, and only while the replacement itself is unused, the old token gets a new pair, because the likeliest
+/// story is a response that never reached the phone (<see cref="AuthOptions.RefreshReuseGracePeriod"/>).
 /// </summary>
 internal sealed partial class RefreshTokens(
     IdentityModuleDbContext db,
@@ -48,8 +50,8 @@ internal sealed partial class RefreshTokens(
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // FOR UPDATE: a second refresh with the same token waits here, then sees it already replaced (reuse → ends the
-        // session) instead of also getting new tokens.
+        // FOR UPDATE: a second refresh with the same token waits here, then sees it already replaced (grace period or
+        // reuse) instead of both reading "not replaced yet" and both rotating.
         var token = await db.RefreshTokens
             .FromSql($"SELECT * FROM identity.refresh_tokens WHERE token_hash = {hash} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
@@ -59,32 +61,58 @@ internal sealed partial class RefreshTokens(
         }
 
         var session = await db.Sessions.SingleAsync(s => s.Id == token.SessionId, cancellationToken);
-        if (!session.IsActive(now) || token.ExpiresAt <= now)
-        {
-            return IdentityErrors.RefreshTokenInvalid;
-        }
-
-        if (token.ReplacedByTokenId is not null)
-        {
-            session.End(SessionEndReason.TokenReuse, now);
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            LogReuse(session.UserId, session.Id);
-            return IdentityErrors.RefreshTokenInvalid;
-        }
-
         var user = await db.Users.SingleAsync(u => u.Id == token.UserId, cancellationToken);
+        if (!session.IsActive(now) || token.ExpiresAt <= now || user.DeletedAt is not null)
+        {
+            return IdentityErrors.RefreshTokenInvalid;
+        }
+
+        if (token.ReplacedByTokenId is { } replacementId)
+        {
+            if (!await WithinGracePeriodAsync(token, replacementId, now, cancellationToken))
+            {
+                session.End(SessionEndReason.TokenReuse, now);
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                LogReuse(session.UserId, session.Id);
+                return IdentityErrors.RefreshTokenInvalid;
+            }
+
+            LogGraceReuse(session.UserId, session.Id);
+        }
+
         var lifetime = options.Value.RefreshTokenLifetime;
         session.Touch(now, lifetime);
         var (raw, next) = NewToken(session, user.Id, now + lifetime);
         db.RefreshTokens.Add(next);
-        token.ReplaceWith(next);
+        if (token.ReplacedByTokenId is null)
+        {
+            token.ReplaceWith(next, now);
+        }
+
+        // In the grace period the old token keeps pointing at its first replacement and the clock isn't restarted, so
+        // it can't be replayed for longer than the grace period. The unused first replacement simply expires.
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         var (access, accessExpires) = accessTokens.Create(user, session.Id);
         return new TokenPair(access, accessExpires, raw, next.ExpiresAt);
+    }
+
+    /// <summary>
+    /// Lost-response grace: the token was replaced only moments ago and its replacement hasn't been used yet. If the
+    /// replacement has been used, the client clearly did receive it, so this is a second copy of the token: theft.
+    /// </summary>
+    private async Task<bool> WithinGracePeriodAsync(RefreshToken token, Guid replacementId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (token.ReplacedAt is not { } replacedAt || now - replacedAt > options.Value.RefreshReuseGracePeriod)
+        {
+            return false;
+        }
+
+        var replacementUsed = await db.RefreshTokens.AnyAsync(t => t.Id == replacementId && t.ReplacedByTokenId != null, cancellationToken);
+        return !replacementUsed;
     }
 
     /// <summary>Logout: ends the session the token belongs to. Unknown tokens are ignored (logging out twice is fine).</summary>
@@ -125,4 +153,7 @@ internal sealed partial class RefreshTokens(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh token reuse for user {UserId}: session {SessionId} ended")]
     private partial void LogReuse(Guid userId, Guid sessionId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Refresh token of user {UserId} reused within the grace period (session {SessionId}); new tokens issued")]
+    private partial void LogGraceReuse(Guid userId, Guid sessionId);
 }

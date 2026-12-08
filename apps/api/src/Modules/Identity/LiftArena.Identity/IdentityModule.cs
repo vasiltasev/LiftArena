@@ -43,8 +43,6 @@ public static class IdentityModule
                 o.Password.RequireLowercase = false;
                 o.Password.RequireUppercase = false;
                 o.Password.RequireNonAlphanumeric = false;
-                o.Lockout.MaxFailedAccessAttempts = 5;
-                o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 o.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
             })
             .AddUserStore<UserStore>()
@@ -66,11 +64,15 @@ public static class IdentityModule
 
         services.AddScoped<AccessTokens>();
         services.AddScoped<RefreshTokens>();
+        services.AddScoped<SessionCheck>();
+        services.AddMemoryCache();
+        services.AddSingleton<LoginThrottle>();
         services.AddScoped<RegisterHandler>();
         services.AddScoped<LoginHandler>();
 
         services.AddDomainEventHandler<ConfirmationRequested, SendConfirmationEmail>();
         services.AddDomainEventHandler<PasswordResetRequested, SendPasswordResetEmail>();
+        services.AddDomainEventHandler<RegistrationAttempted, SendAccountExistsEmail>();
 
         // JWT bearer is the default scheme: "Authorization: Bearer <access token>". MapInboundClaims = false keeps the
         // claim names as issued ("sub", "sid") instead of Microsoft's long legacy URIs.
@@ -80,6 +82,10 @@ public static class IdentityModule
             {
                 jwt.MapInboundClaims = false;
                 jwt.TokenValidationParameters = AccessTokens.ValidationParameters(a.Value);
+                jwt.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = context => context.HttpContext.RequestServices.GetRequiredService<SessionCheck>().ValidateAsync(context),
+                };
             });
 
         return services;

@@ -10,6 +10,7 @@ internal enum SessionEndReason
     RevokedByUser,
     TokenReuse,
     PasswordReset,
+    AccountDeleted,
 }
 
 /// <summary>
@@ -87,11 +88,21 @@ internal sealed class RefreshToken : Entity, INotTenantScoped
 
     public DateTimeOffset ExpiresAt { get; private set; }
 
-    /// <summary>Set when the token was used to refresh. Presenting it again means it was stolen (or replayed).</summary>
+    /// <summary>
+    /// Set when the token was used to refresh. Presenting it again after the grace period means it was stolen (or
+    /// replayed); within it, the client most likely never received the answer (see <see cref="ReplacedAt"/>).
+    /// </summary>
     public Guid? ReplacedByTokenId { get; private set; }
+
+    /// <summary>When it was used to refresh; starts the short grace period for lost responses.</summary>
+    public DateTimeOffset? ReplacedAt { get; private set; }
 
     public static RefreshToken Issue(Guid sessionId, Guid userId, string tokenHash, DateTimeOffset expiresAt) =>
         new(sessionId, userId, tokenHash, expiresAt);
 
-    public void ReplaceWith(RefreshToken next) => ReplacedByTokenId = next.Id;
+    public void ReplaceWith(RefreshToken next, DateTimeOffset now)
+    {
+        ReplacedByTokenId = next.Id;
+        ReplacedAt = now;
+    }
 }
