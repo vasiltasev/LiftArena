@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.Routing;
 namespace LiftArena.Tenancy.Features.GetMyGymAccess;
 
 /// <param name="Permissions">What the caller may do here (#25). The apps hide what isn't allowed; the API still checks.</param>
+/// <param name="GymReadOnly">Suspended, cancelled or trial ended: the apps show a banner and hide editing (#77).</param>
 internal sealed record MyGymAccessResponse(
-    Guid GymId, Guid GymUserId, IReadOnlyList<GymRole> Roles, IReadOnlyList<Guid> LocationIds, IReadOnlyList<string> Permissions);
+    Guid GymId, Guid GymUserId, IReadOnlyList<GymRole> Roles, IReadOnlyList<Guid> LocationIds, IReadOnlyList<string> Permissions, bool GymReadOnly);
 
 internal static class GetMyGymAccessEndpoint
 {
@@ -21,6 +22,7 @@ internal static class GetMyGymAccessEndpoint
         gymGroup.MapGet("/me", Handle)
             .WithName("GetMyGymAccess")
             .WithSummary("My roles and locations at this gym")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
     private static Ok<MyGymAccessResponse> Handle(ITenantContext tenant) =>
@@ -29,5 +31,6 @@ internal static class GetMyGymAccessEndpoint
             tenant.GymUserId!.Value,
             [.. tenant.Roles.Order()],
             [.. tenant.LocationIds],
-            RolePermissions.For(tenant.Roles)));
+            RolePermissions.For(tenant.Roles),
+            tenant.GymIsReadOnly));
 }

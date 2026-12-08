@@ -15,4 +15,9 @@
     <ProjectReference Include="..\..\Identity\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Integration tests change people's status through Tenancy's own DbContext, as future endpoints will (#77). -->
+    <InternalsVisibleTo Include="LiftArena.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

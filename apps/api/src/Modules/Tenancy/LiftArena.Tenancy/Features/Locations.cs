@@ -14,14 +14,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LiftArena.Tenancy.Features;
 
-internal sealed record HoursDto(Weekday DayOfWeek, string OpensTimeLocal, string ClosesTimeLocal);
+/// <summary>"HH:mm" local times. Closing at or before opening = the next day (18:00–02:00); 00:00–00:00 = open 24 hours.</summary>
+internal sealed record IntervalDto(string OpensTimeLocal, string ClosesTimeLocal);
+
+/// <summary>One weekday's intervals (split hours: several). Days without intervals are closed.</summary>
+internal sealed record DayHoursDto(Weekday DayOfWeek, IReadOnlyList<IntervalDto> Intervals);
 
 internal sealed record LocationResponse(
-    Guid Id, string Name, string? Address, string? City, string TimeZone, int? MaxCapacity, bool IsActive, IReadOnlyList<HoursDto> Hours)
+    Guid Id, string Name, string? Address, string? City, string TimeZone, int? MaxCapacity, bool IsActive, IReadOnlyList<DayHoursDto> Hours)
 {
     public static LocationResponse From(Location l) => new(
         l.Id, l.Name, l.Address, l.City, l.TimeZone, l.MaxCapacity, l.IsActive,
-        [.. l.Hours.OrderBy(h => h.DayOfWeek).Select(h => new HoursDto(h.DayOfWeek, Format(h.OpensTimeLocal), Format(h.ClosesTimeLocal)))]);
+        [.. l.Hours
+            .GroupBy(h => h.DayOfWeek)
+            .OrderBy(day => day.Key)
+            .Select(day => new DayHoursDto(
+                day.Key,
+                [.. day.OrderBy(h => h.OpensTimeLocal).Select(h => new IntervalDto(Format(h.OpensTimeLocal), Format(h.ClosesTimeLocal)))]))]);
 
     private static string Format(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
 }
@@ -31,8 +40,8 @@ internal sealed record CreateLocationRequest(string Name, string? Address, strin
 /// <summary>PATCH: only the fields sent change. <c>maxCapacity: 0</c> removes the limit.</summary>
 internal sealed record UpdateLocationRequest(string? Name, string? Address, string? City, string? TimeZone, int? MaxCapacity, bool? IsActive);
 
-/// <summary>The whole week at once; days not listed are closed. Times are "HH:mm" in the location's time zone.</summary>
-internal sealed record SetLocationHoursRequest(IReadOnlyList<HoursDto> Days);
+/// <summary>The whole week at once; days not listed (or with no intervals) are closed. Times in the location's time zone.</summary>
+internal sealed record SetLocationHoursRequest(IReadOnlyList<DayHoursDto> Days);
 
 internal static class LocationRules
 {
@@ -72,10 +81,11 @@ internal sealed class SetLocationHoursValidator : AbstractValidator<SetLocationH
 {
     public SetLocationHoursValidator()
     {
+        // Shape only: each day once, times readable. Overlaps and the per-day limit are domain rules (OpeningHours).
         RuleFor(r => r.Days).NotNull().WithErrorCode("common.required")
             .Must(days => days.Select(d => d.DayOfWeek).Distinct().Count() == days.Count).WithErrorCode(TenancyErrors.HoursInvalid);
-        RuleForEach(r => r.Days).Must(d =>
-                LocationRules.TryParseTime(d.OpensTimeLocal, out var opens) && LocationRules.TryParseTime(d.ClosesTimeLocal, out var closes) && opens < closes)
+        RuleForEach(r => r.Days).Must(d => d.Intervals is not null && d.Intervals.All(i =>
+                LocationRules.TryParseTime(i.OpensTimeLocal, out _) && LocationRules.TryParseTime(i.ClosesTimeLocal, out _)))
             .WithErrorCode(TenancyErrors.HoursInvalid);
     }
 }
@@ -171,12 +181,21 @@ internal static class LocationEndpoints
             return AccessErrors.Forbidden.ToProblem();
         }
 
-        location.SetHours(request.Days.Select(d =>
+        var intervals = request.Days
+            .SelectMany(d => d.Intervals.Select(i =>
+            {
+                LocationRules.TryParseTime(i.OpensTimeLocal, out var opens);
+                LocationRules.TryParseTime(i.ClosesTimeLocal, out var closes);
+                return new OpeningInterval(d.DayOfWeek, opens, closes);
+            }))
+            .ToList();
+
+        var result = location.SetHours(intervals);
+        if (result.IsFailure)
         {
-            LocationRules.TryParseTime(d.OpensTimeLocal, out var opens);
-            LocationRules.TryParseTime(d.ClosesTimeLocal, out var closes);
-            return (d.DayOfWeek, opens, closes);
-        }));
+            return result.Error.ToProblem();
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(LocationResponse.From(location));
     }

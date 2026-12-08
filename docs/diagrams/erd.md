@@ -181,8 +181,8 @@ erDiagram
         uuid LocationId PK, FK
         text DayOfWeek PK "Monday … Sunday"
         uuid GymId FK
-        time OpensTimeLocal "local time, before ClosesTimeLocal"
-        time ClosesTimeLocal "local time"
+        time OpensTimeLocal PK "local time; several intervals per day"
+        time ClosesTimeLocal "local; at or before opening = next day, 00:00-00:00 = 24 h"
     }
     User {
         uuid Id PK

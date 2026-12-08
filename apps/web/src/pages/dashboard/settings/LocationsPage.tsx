@@ -10,7 +10,7 @@ import {
   setLocationHours,
   updateLocation,
   useGetLocations,
-  type HoursDto,
+  type DayHoursDto,
   type LocationResponse,
 } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGymAccess } from '@/gym/useGymAccess';
-import { HoursEditor } from './HoursEditor';
+import { endsNextDay, HoursEditor, isAllDay } from './HoursEditor';
 import { LocationForm, toFormValues, type LocationFormValues } from './LocationForm';
 
 const toRequest = (values: LocationFormValues) => ({
@@ -130,7 +130,7 @@ function LocationCard({ gymId, location, canManage, canEditHours }: { gymId: str
     onSuccess: () => done(t('settings.saved')),
   });
   const hours = useMutation({
-    mutationFn: (days: HoursDto[]) => setLocationHours(gymId, location.id, { days }),
+    mutationFn: (days: DayHoursDto[]) => setLocationHours(gymId, location.id, { days }),
     onSuccess: () => done(t('settings.saved')),
   });
   const close = useMutation({ mutationFn: () => deactivateLocation(gymId, location.id), onSuccess: () => done(t('settings.locationClosed')) });
@@ -171,11 +171,19 @@ function LocationCard({ gymId, location, canManage, canEditHours }: { gymId: str
               <h3 className="text-sm font-medium">{t('settings.hours')}</h3>
               <ul className="grid gap-x-6 text-sm sm:grid-cols-2">
                 {(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const).map((day) => {
-                  const h = location.hours.find((x) => x.dayOfWeek === day);
+                  const intervals = location.hours.find((x) => x.dayOfWeek === day)?.intervals ?? [];
+                  const text =
+                    intervals.length === 0
+                      ? t('settings.closedDay')
+                      : isAllDay(intervals)
+                        ? t('settings.allDay')
+                        : intervals
+                            .map((i) => `${i.opensTimeLocal}–${i.closesTimeLocal}${endsNextDay(i) ? ` (${t('settings.nextDay')})` : ''}`)
+                            .join(', ');
                   return (
                     <li key={day} className="flex justify-between gap-4 border-b py-1 last:border-0">
                       <span>{t(`settings.days.${day}`)}</span>
-                      <span className={h ? 'tabular-nums' : 'text-muted-foreground'}>{h ? `${h.opensTimeLocal}–${h.closesTimeLocal}` : t('settings.closedDay')}</span>
+                      <span className={intervals.length > 0 ? 'text-right tabular-nums' : 'text-muted-foreground'}>{text}</span>
                     </li>
                   );
                 })}

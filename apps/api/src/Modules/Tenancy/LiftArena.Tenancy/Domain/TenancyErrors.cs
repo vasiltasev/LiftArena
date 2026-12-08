@@ -15,6 +15,20 @@ internal static class TenancyErrors
     public static readonly Error GymNotAvailable =
         Error.NotFound("tenancy.gym_not_found", "Gym not found, or you are not part of it.");
 
+    /// <summary>The caller is part of the gym but suspended there (403, so the app can explain instead of "not found").</summary>
+    public static readonly Error MembershipSuspended =
+        Error.Forbidden("tenancy.membership_suspended", "Your access to this gym is suspended. Contact the gym.");
+
+    /// <summary>Suspended, cancelled or trial ended: reading works, changes don't.</summary>
+    public static readonly Error GymReadOnly =
+        Error.Forbidden("tenancy.gym_read_only", "This gym is read-only until its subscription is active again.");
+
+    public static readonly Error HoursOverlap =
+        Error.Validation("tenancy.hours_overlap", "Two opening intervals overlap.");
+
+    public static readonly Error HoursTooManyIntervals =
+        Error.Validation("tenancy.hours_too_many_intervals", "At most 4 opening intervals per day.");
+
     public static readonly Error LocationNotFound =
         Error.NotFound("tenancy.location_not_found", "No such location at this gym.");
 

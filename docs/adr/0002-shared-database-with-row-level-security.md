@@ -41,3 +41,18 @@ rows and nobody's else. Helper: `migrationBuilder.AllowReadingOwnRows(schema, ta
 - Every entity must declare `ITenantScoped` (has `GymId`, gets the query filter automatically) or `INotTenantScoped`. Every tenant table needs `migrationBuilder.EnableTenantIsolation(...)` in its migration. Integration tests fail if an entity is undecided, a tenant table lacks a filter or policy, or a table has `gym_id` without being tenant-scoped.
 - Background jobs that work across gyms must set the tenant explicitly per gym, or run as a dedicated role that bypasses RLS, used only by the worker.
 - A very large tenant could later be moved to its own database if needed; the `GymId` design doesn't prevent it.
+
+## Access rules in the tenant filter (#77)
+
+Besides "is this person part of the gym", the filter enforces two gym-wide rules before any endpoint runs:
+
+- **Only `Active` people get in.** `Left` (or never joined) answers 404 like any other gym; `Suspended` answers 403
+  `tenancy.membership_suspended`, because the person already knows the gym exists and the app should explain.
+- **A gym that is suspended, cancelled or past its trial is read-only:** GET works, other methods answer 403
+  `tenancy.gym_read_only`, except endpoints marked `.AllowWhenGymReadOnly()` (e.g. paying the subscription, later).
+  `GET /gyms/{id}/me` returns `gymReadOnly` so the apps can show a banner.
+
+The filter caches each person's access for 30 seconds. `TenancyDbContext.SaveChangesAsync` drops a gym's cached
+entries whenever it saves a change to the gym, its people, roles or staff locations (a per-gym generation number in
+the cache key), so such changes apply on the next request. With several API instances the other instances catch up
+within the 30 seconds.

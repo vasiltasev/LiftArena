@@ -718,6 +718,16 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -1341,6 +1351,24 @@
           }
         }
       },
+      "DayHoursDto": {
+        "required": [
+          "dayOfWeek",
+          "intervals"
+        ],
+        "type": "object",
+        "properties": {
+          "dayOfWeek": {
+            "$ref": "#/components/schemas/Weekday"
+          },
+          "intervals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntervalDto"
+            }
+          }
+        }
+      },
       "DeleteMeRequest": {
         "required": [
           "password"
@@ -1370,25 +1398,6 @@
           "Suspended",
           "Cancelled"
         ]
-      },
-      "HoursDto": {
-        "required": [
-          "dayOfWeek",
-          "opensTimeLocal",
-          "closesTimeLocal"
-        ],
-        "type": "object",
-        "properties": {
-          "dayOfWeek": {
-            "$ref": "#/components/schemas/Weekday"
-          },
-          "opensTimeLocal": {
-            "type": "string"
-          },
-          "closesTimeLocal": {
-            "type": "string"
-          }
-        }
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -1432,6 +1441,21 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "IntervalDto": {
+        "required": [
+          "opensTimeLocal",
+          "closesTimeLocal"
+        ],
+        "type": "object",
+        "properties": {
+          "opensTimeLocal": {
+            "type": "string"
+          },
+          "closesTimeLocal": {
+            "type": "string"
           }
         }
       },
@@ -1483,7 +1507,7 @@
           "hours": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/HoursDto"
+              "$ref": "#/components/schemas/DayHoursDto"
             }
           }
         }
@@ -1587,7 +1611,8 @@
           "gymUserId",
           "roles",
           "locationIds",
-          "permissions"
+          "permissions",
+          "gymReadOnly"
         ],
         "type": "object",
         "properties": {
@@ -1617,6 +1642,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "gymReadOnly": {
+            "type": "boolean"
           }
         }
       },
@@ -1891,7 +1919,7 @@
           "days": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/HoursDto"
+              "$ref": "#/components/schemas/DayHoursDto"
             }
           }
         }

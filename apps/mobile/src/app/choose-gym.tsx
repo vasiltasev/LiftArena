@@ -64,25 +64,30 @@ export default function ChooseGym() {
             {t('account.gyms')}
           </Text>
           <View className="overflow-hidden rounded-lg border border-border bg-surface">
-            {myGyms.data.map((gym, index) => (
+            {myGyms.data.map((gym, index) => {
+              // A suspended membership is refused by the API (#77): shown, so the person knows why, but not choosable.
+              const suspended = gym.myStatus !== 'Active';
+              return (
               <Pressable
                 key={gym.gymId}
                 accessibilityRole="button"
-                accessibilityState={{ selected: gym.gymId === current?.id }}
+                accessibilityState={{ selected: gym.gymId === current?.id, disabled: suspended }}
+                disabled={suspended}
                 onPress={() => void choose(gym)}
-                className={`min-h-16 flex-row items-center gap-3 px-4 py-3 active:bg-muted ${index > 0 ? 'border-t border-border' : ''}`}
+                className={`min-h-16 flex-row items-center gap-3 px-4 py-3 active:bg-muted ${index > 0 ? 'border-t border-border' : ''} ${suspended ? 'opacity-60' : ''}`}
               >
                 <Building2 size={22} color={palette['--color-text-secondary']} />
                 <View className="flex-1">
                   <Text className="font-inter-semibold text-base text-foreground">{gym.name}</Text>
                   <Text className="font-inter text-sm text-muted-foreground" numberOfLines={1}>
-                    {gym.roles.map((role) => t(`account.roles.${role}`)).join(' · ')}
+                    {suspended ? t('account.membershipSuspended') : gym.roles.map((role) => t(`account.roles.${role}`)).join(' · ')}
                     {gym.gymId === current?.id ? ` · ${t('account.currentGym')}` : ''}
                   </Text>
                 </View>
-                <ChevronRight size={20} color={palette['--color-text-secondary']} />
+                {!suspended && <ChevronRight size={20} color={palette['--color-text-secondary']} />}
               </Pressable>
-            ))}
+              );
+            })}
           </View>
         </View>
       )}

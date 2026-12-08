@@ -16,6 +16,12 @@ public interface ITenantContext
     /// <summary>Locations a staff member is assigned to (Owners act everywhere).</summary>
     IReadOnlyCollection<Guid> LocationIds { get; }
 
+    /// <summary>
+    /// The gym is suspended, cancelled or its trial ended: data stays readable, changes are refused (except endpoints
+    /// marked <c>AllowWhenGymReadOnly</c>, e.g. paying the subscription).
+    /// </summary>
+    bool GymIsReadOnly { get; }
+
     bool HasAnyRole(params GymRole[] roles) => roles.Any(Roles.Contains);
 
     /// <summary>Whether the caller's roles here include a permission (see <c>Authorization.Permissions</c>).</summary>
@@ -41,6 +47,8 @@ public sealed class TenantContext : ITenantContext
 
     public IReadOnlyCollection<Guid> LocationIds { get; private set; } = [];
 
+    public bool GymIsReadOnly { get; private set; }
+
     /// <summary>
     /// Background work on behalf of a person (e.g. cleaning up after an account deletion): the database treats this user
     /// as the current user for "own rows" policies. Requests use the signed-in user instead.
@@ -56,12 +64,13 @@ public sealed class TenantContext : ITenantContext
         GymId = gymId;
     }
 
-    public void Resolve(Guid gymId, Guid gymUserId, IEnumerable<GymRole> roles, IEnumerable<Guid> locationIds)
+    public void Resolve(Guid gymId, Guid gymUserId, IEnumerable<GymRole> roles, IEnumerable<Guid> locationIds, bool gymIsReadOnly = false)
     {
         GymId = gymId;
         GymUserId = gymUserId;
         Roles = roles.ToHashSet();
         LocationIds = locationIds.ToList();
+        GymIsReadOnly = gymIsReadOnly;
     }
 
     public void Clear()
@@ -70,5 +79,6 @@ public sealed class TenantContext : ITenantContext
         GymUserId = null;
         Roles = NoRoles;
         LocationIds = [];
+        GymIsReadOnly = false;
     }
 }

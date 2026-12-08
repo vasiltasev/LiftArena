@@ -40,13 +40,19 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The remembered gym if the user still belongs to it, otherwise their first gym (or none). */
+/** Gyms the person can work in: a suspended membership is refused by the API (403), so it is never chosen (#77). */
+export function isUsable(gym: MyGymResponse): boolean {
+  return gym.myStatus === 'Active';
+}
+
+/** The remembered gym if the user still belongs to it and may use it, otherwise their first usable gym (or none). */
 export function useCurrentGym(gyms: MyGymResponse[] | undefined): MyGymResponse | undefined {
   const storedId = useSyncExternalStore(subscribe, read, read);
-  if (!gyms || gyms.length === 0) {
+  const usable = gyms?.filter(isUsable) ?? [];
+  if (usable.length === 0) {
     return undefined;
   }
-  return gyms.find((gym) => gym.gymId === storedId) ?? gyms[0];
+  return usable.find((gym) => gym.gymId === storedId) ?? usable[0];
 }
 
 /** Roles that use the web dashboard (members use the mobile app; their web portal is Phase 5). */

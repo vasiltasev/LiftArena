@@ -29,21 +29,65 @@ public class LocationTests(DatabaseFixture fixture)
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
 
-        var hours = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", new
-        {
-            days = new[]
-            {
-                new { dayOfWeek = "Saturday", opensTimeLocal = "08:00", closesTimeLocal = "14:00" },
-                new { dayOfWeek = "Monday", opensTimeLocal = "06:00", closesTimeLocal = "23:00" },
-            },
-        }, Ct);
+        var hours = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", Week(
+            Day("Saturday", ("08:00", "14:00")),
+            Day("Monday", ("16:00", "22:00"), ("06:00", "12:00"))), Ct);
         hours.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var location = await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/locations/{id}", Ct);
         location.GetProperty("timeZone").GetString().ShouldBe("Europe/Skopje");
         location.GetProperty("maxCapacity").GetInt32().ShouldBe(80);
-        var days = location.GetProperty("hours").EnumerateArray().Select(d => $"{d.GetProperty("dayOfWeek").GetString()} {d.GetProperty("opensTimeLocal").GetString()}-{d.GetProperty("closesTimeLocal").GetString()}");
-        days.ShouldBe(["Monday 06:00-23:00", "Saturday 08:00-14:00"], "Monday first; days not sent are closed");
+        Describe(location).ShouldBe(["Monday 06:00-12:00 16:00-22:00", "Saturday 08:00-14:00"], "Monday first, split hours in order; days not sent are closed");
+    }
+
+    [Fact]
+    public async Task Hours_can_run_past_midnight_and_around_the_clock()
+    {
+        var gym = await TestData.CreateGymAsync(Admin);
+        var owner = await TestData.AddPersonAsync(Admin, gym, roles: ["Owner"]);
+        var client = fixture.Api.ClientFor(owner.UserId);
+        var id = await CreateLocationAsync(gym, owner.UserId, "Night owls");
+
+        // Friday until 2 at night, Saturday from 06:00 (after Friday's interval has ended), Sunday 24 hours.
+        var week = Week(Day("Friday", ("18:00", "02:00")), Day("Saturday", ("06:00", "23:00")), Day("Sunday", ("00:00", "00:00")));
+        var response = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", week, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        Describe(await response.Content.ReadFromJsonAsync<JsonElement>(Ct))
+            .ShouldBe(["Friday 18:00-02:00", "Saturday 06:00-23:00", "Sunday 00:00-00:00"]);
+
+        // 24/7: every day 00:00-00:00. Each ends exactly when the next begins, which is not an overlap.
+        var allWeek = Week([.. new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }.Select(d => Day(d, ("00:00", "00:00")))]);
+        (await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", allWeek, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("Monday", "08:00", "14:00", "Monday", "12:00", "18:00")] // same day
+    [InlineData("Friday", "18:00", "03:00", "Saturday", "02:00", "10:00")] // Friday night runs into Saturday's opening
+    [InlineData("Sunday", "20:00", "02:00", "Monday", "01:00", "09:00")] // Sunday night runs into Monday (week wraps)
+    public async Task Overlapping_intervals_are_refused(string day1, string opens1, string closes1, string day2, string opens2, string closes2)
+    {
+        var gym = await TestData.CreateGymAsync(Admin);
+        var owner = await TestData.AddPersonAsync(Admin, gym, roles: ["Owner"]);
+        var id = await CreateLocationAsync(gym, owner.UserId, "Centar");
+        var week = day1 == day2
+            ? Week(Day(day1, (opens1, closes1), (opens2, closes2)))
+            : Week(Day(day1, (opens1, closes1)), Day(day2, (opens2, closes2)));
+
+        (await fixture.Api.ClientFor(owner.UserId).PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", week, Ct))
+            .ShouldBeProblem(HttpStatusCode.BadRequest, "tenancy.hours_overlap");
+    }
+
+    [Fact]
+    public async Task At_most_four_intervals_a_day()
+    {
+        var gym = await TestData.CreateGymAsync(Admin);
+        var owner = await TestData.AddPersonAsync(Admin, gym, roles: ["Owner"]);
+        var id = await CreateLocationAsync(gym, owner.UserId, "Centar");
+        var week = Week(Day("Monday", ("06:00", "07:00"), ("08:00", "09:00"), ("10:00", "11:00"), ("12:00", "13:00"), ("14:00", "15:00")));
+
+        (await fixture.Api.ClientFor(owner.UserId).PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", week, Ct))
+            .ShouldBeProblem(HttpStatusCode.BadRequest, "tenancy.hours_too_many_intervals");
     }
 
     [Theory]
@@ -79,7 +123,7 @@ public class LocationTests(DatabaseFixture fixture)
         var aerodrom = await CreateLocationAsync(gym, owner.UserId, "Aerodrom");
         await TestData.AssignLocationAsync(Admin, gym, manager.GymUserId, centar);
         await TestData.AssignLocationAsync(Admin, gym, desk.GymUserId, centar);
-        var week = new { days = new[] { new { dayOfWeek = "Monday", opensTimeLocal = "07:00", closesTimeLocal = "21:00" } } };
+        var week = Week(Day("Monday", ("07:00", "21:00")));
 
         (await fixture.Api.ClientFor(manager.UserId).PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{centar}/hours", week, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -117,10 +161,13 @@ public class LocationTests(DatabaseFixture fixture)
         (await badZone.Content.ReadAsStringAsync(Ct)).ShouldContain("tenancy.time_zone_invalid");
 
         var id = await CreateLocationAsync(gym, owner.UserId, "Centar");
-        var backwards = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours",
-            new { days = new[] { new { dayOfWeek = "Monday", opensTimeLocal = "22:00", closesTimeLocal = "06:00" } } }, Ct);
-        backwards.ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
-        (await backwards.Content.ReadAsStringAsync(Ct)).ShouldContain("tenancy.hours_invalid");
+        var unreadable = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", Week(Day("Monday", ("7am", "25:00"))), Ct);
+        unreadable.ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
+        (await unreadable.Content.ReadAsStringAsync(Ct)).ShouldContain("tenancy.hours_invalid");
+
+        var twice = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours",
+            Week(Day("Monday", ("07:00", "12:00")), Day("Monday", ("14:00", "20:00"))), Ct);
+        (await twice.Content.ReadAsStringAsync(Ct)).ShouldContain("tenancy.hours_invalid", customMessage: "a day appears once; split hours go in its intervals");
     }
 
     [Fact]
@@ -177,6 +224,16 @@ public class LocationTests(DatabaseFixture fixture)
         (await authorization.AuthorizeAsync(User(), AuthorizationPolicies.PlatformAdmin)).Succeeded.ShouldBeFalse();
         (await authorization.AuthorizeAsync(User(new Claim("platform_admin", "true")), AuthorizationPolicies.PlatformAdmin)).Succeeded.ShouldBeTrue();
     }
+
+    private static object Week(params object[] days) => new { days };
+
+    private static object Day(string dayOfWeek, params (string Opens, string Closes)[] intervals) =>
+        new { dayOfWeek, intervals = intervals.Select(i => new { opensTimeLocal = i.Opens, closesTimeLocal = i.Closes }).ToArray() };
+
+    private static List<string> Describe(JsonElement location) =>
+        [.. location.GetProperty("hours").EnumerateArray().Select(d =>
+            $"{d.GetProperty("dayOfWeek").GetString()} " + string.Join(' ', d.GetProperty("intervals").EnumerateArray()
+                .Select(i => $"{i.GetProperty("opensTimeLocal").GetString()}-{i.GetProperty("closesTimeLocal").GetString()}")))];
 
     private async Task<Guid> CreateLocationAsync(Guid gym, Guid ownerUserId, string name)
     {

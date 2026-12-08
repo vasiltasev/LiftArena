@@ -17,6 +17,8 @@ export function useGymAccess() {
     gym,
     isPending: gyms.isPending || (Boolean(gym) && access.isPending),
     error: gyms.error ?? access.error,
+    /** Suspended, cancelled or trial ended: everything readable, changes refused by the API (#77). */
+    readOnly: access.data?.gymReadOnly ?? false,
     can: (permission: string) => permissions.has(permission),
     /** Location scope, same rule as the API: Owners everywhere, other staff at their assigned locations. */
     canActAt: (locationId: string) => isOwner || (access.data?.locationIds.includes(locationId) ?? false),

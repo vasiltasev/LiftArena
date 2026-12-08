@@ -24,9 +24,9 @@ internal sealed class LocationHoursConfiguration : IEntityTypeConfiguration<Loca
     public void Configure(EntityTypeBuilder<LocationHours> builder)
     {
         builder.ToTable("location_hours");
-        builder.HasKey(h => new { h.LocationId, h.DayOfWeek });
+        // Several intervals per day: the opening time tells them apart. Overlaps are checked in the domain (OpeningHours).
+        builder.HasKey(h => new { h.LocationId, h.DayOfWeek, h.OpensTimeLocal });
         builder.Property(h => h.DayOfWeek).HasMaxLength(10);
-        builder.ToTable(t => t.HasCheckConstraint("ck_location_hours_opens_before_closes", "opens_time_local < closes_time_local"));
     }
 }
 
