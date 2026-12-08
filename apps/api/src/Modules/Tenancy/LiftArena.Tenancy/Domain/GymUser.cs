@@ -56,6 +56,11 @@ internal sealed class GymUser : Entity, ITenantScoped
         }
     }
 
+    /// <summary>Staff can suspend someone (e.g. unpaid debts, behaviour): they keep their data but can't use the gym.</summary>
+    public void Suspend() => Status = GymUserStatus.Suspended;
+
+    public void Reinstate() => Status = GymUserStatus.Active;
+
     /// <summary>Leaving keeps the row (payment and attendance history stay consistent) but ends access.</summary>
     public void Leave() => Status = GymUserStatus.Left;
 

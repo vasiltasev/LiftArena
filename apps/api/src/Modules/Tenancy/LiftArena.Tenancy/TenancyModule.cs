@@ -28,6 +28,7 @@ public static class TenancyModule
         services.AddScoped<GetPublicGymHandler>();
         services.AddDomainEventHandler<UserDeleted, LeaveGymsOfDeletedUser>();
         services.AddMemoryCache();
+        services.AddSingleton<TenantAccessCache>();
         services.AddValidatorsFromAssembly(typeof(TenancyModule).Assembly, includeInternalTypes: true);
         return services;
     }

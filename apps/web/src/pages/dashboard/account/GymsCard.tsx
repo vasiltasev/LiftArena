@@ -5,7 +5,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { Skeleton } from '@/components/Skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { setCurrentGym, useCurrentGym } from '@/gym/currentGym';
+import { isUsable, setCurrentGym, useCurrentGym } from '@/gym/currentGym';
 import { SectionCard } from './SectionCard';
 
 /** The gyms this person belongs to, with their roles at each, and which one the dashboard shows. */
@@ -34,6 +34,7 @@ export function GymsCard() {
                       </Badge>
                     ))}
                     {gym.gymStatus !== 'Active' && <Badge variant={gym.gymStatus === 'Trial' ? 'info' : 'warning'}>{t(`account.gymStatus.${gym.gymStatus}`)}</Badge>}
+                    {!isUsable(gym) && <Badge variant="danger">{t('account.membershipSuspended')}</Badge>}
                   </div>
                 </div>
                 {isCurrent ? (
@@ -41,12 +42,12 @@ export function GymsCard() {
                     <Check aria-hidden className="size-4" />
                     {t('account.currentGym')}
                   </span>
-                ) : (
+                ) : isUsable(gym) ? (
                   <Button variant="outline" size="sm" onClick={() => setCurrentGym(gym.gymId)}>
                     {t('account.chooseGym')}
                     <span className="sr-only">: {gym.name}</span>
                   </Button>
-                )}
+                ) : null}
               </li>
             );
           })}

@@ -47,4 +47,15 @@ describe('choose gym screen', () => {
 
     expect(router.replace).toHaveBeenCalledWith('/home');
   });
+
+  it('shows a suspended membership but does not open it', async () => {
+    await i18n.changeLanguage('en');
+    fakeApi(on('GET', '/api/v1/me/gyms', { status: 200, body: [ironPeak, { ...zenFlow, myStatus: 'Suspended' }] }));
+    await renderScreen(<ChooseGym />);
+
+    expect(await screen.findByText(/^Your access is suspended/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Zen Flow'));
+
+    expect(router.replace).not.toHaveBeenCalled();
+  });
 });

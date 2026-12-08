@@ -169,7 +169,8 @@
       "PastDue": "Payment overdue",
       "Suspended": "Suspended",
       "Cancelled": "Cancelled"
-    }
+    },
+    "membershipSuspended": "Your access is suspended"
   },
   "settings": {
     "title": "Settings",
@@ -194,6 +195,10 @@
     "openDay": "Open",
     "opens": "Opens",
     "closes": "Closes",
+    "allDay": "Open 24 hours",
+    "addInterval": "Add hours",
+    "removeInterval": "Remove these hours",
+    "nextDay": "next day",
     "saved": "Branding saved.",
     "locationClosed": "Location closed. It stays in the history.",
     "noGym": "Choose a gym in My account first.",
@@ -229,7 +234,9 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "placeholder": "Pages appear here as features are built."
+    "placeholder": "Pages appear here as features are built.",
+    "readOnlyTitle": "This gym is read-only",
+    "readOnlyBody": "Its subscription isn't active, so you can look at everything but not change anything. Your data is kept."
   },
   "kiosk": {
     "scan": "Scan your QR code",
@@ -281,9 +288,13 @@
       "location_not_found": "This location doesn't exist.",
       "time_zone_invalid": "Choose a time zone from the list, e.g. Europe/Skopje.",
       "capacity_invalid": "Enter a capacity between 1 and 100,000.",
-      "hours_invalid": "Each day needs an opening time before its closing time (HH:mm), listed once.",
+      "hours_invalid": "Enter each time as HH:mm, and list each day once.",
       "color_invalid": "Use a color like #B91C1C.",
-      "font_invalid": "Choose a font from the list."
+      "font_invalid": "Choose a font from the list.",
+      "hours_overlap": "Two opening times overlap. A closing time before the opening time means the next day.",
+      "hours_too_many_intervals": "At most 4 opening times per day.",
+      "membership_suspended": "Your access to this gym is suspended. Please contact the gym.",
+      "gym_read_only": "This gym is read-only until its subscription is active again."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",

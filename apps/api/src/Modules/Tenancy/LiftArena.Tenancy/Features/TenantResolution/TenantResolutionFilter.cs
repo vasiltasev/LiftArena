@@ -6,7 +6,6 @@ using LiftArena.Tenancy.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace LiftArena.Tenancy.Features.TenantResolution;
 
@@ -14,19 +13,16 @@ namespace LiftArena.Tenancy.Features.TenantResolution;
 /// Endpoint filter on the whole <c>/api/v1/gyms/{gymId}</c> route group: before any tenant endpoint runs, checks that
 /// the caller belongs to that gym and fills <see cref="ITenantContext"/> with their roles and locations.
 /// A filter (not middleware) because it should run only for tenant routes, after routing has parsed {gymId}.
+/// Also enforces two gym-wide rules (#77): only <c>Active</c> people get in, and a gym that is suspended, cancelled
+/// or past its trial is read-only.
 /// </summary>
 internal sealed class TenantResolutionFilter(
     TenancyDbContext db,
     TenantContext tenant,
     ICurrentUser currentUser,
-    IMemoryCache cache) : IEndpointFilter
+    TenantAccessCache cache,
+    TimeProvider clock) : IEndpointFilter
 {
-    /// <summary>
-    /// Roles are looked up per request (not stored in the JWT) and cached briefly: a removed role stops working within
-    /// this time, and switching gyms needs no new login.
-    /// </summary>
-    public static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(30);
-
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -37,26 +33,44 @@ internal sealed class TenantResolutionFilter(
             return TypedResults.Unauthorized();
         }
 
-        if (!Guid.TryParse(context.HttpContext.GetRouteValue("gymId")?.ToString(), out var gymId))
+        var http = context.HttpContext;
+        if (!Guid.TryParse(http.GetRouteValue("gymId")?.ToString(), out var gymId))
         {
             return TenancyErrors.GymNotAvailable.ToProblem();
         }
 
-        var access = await FindAccessAsync(gymId, userId, context.HttpContext.RequestAborted);
+        var access = await FindAccessAsync(gymId, userId, http.RequestAborted);
         if (access is null)
         {
             tenant.Clear();
             return TenancyErrors.GymNotAvailable.ToProblem(); // 404, never 403: don't reveal the gym exists
         }
 
-        tenant.Resolve(gymId, access.GymUserId, access.Roles, access.LocationIds);
+        // Only active people get in. A suspended person learns why (403 with its own code) instead of "not found":
+        // they already know the gym exists, and the app can tell them to contact it.
+        if (access.MembershipStatus != GymUserStatus.Active)
+        {
+            tenant.Clear();
+            return TenancyErrors.MembershipSuspended.ToProblem();
+        }
+
+        var readOnly = !Gym.IsOperating(access.GymStatus, access.TrialEndsAt, clock.GetUtcNow());
+        if (readOnly && IsChange(http.Request.Method) && http.GetEndpoint()?.Metadata.GetMetadata<AllowWhenGymReadOnly>() is null)
+        {
+            tenant.Clear();
+            return TenancyErrors.GymReadOnly.ToProblem();
+        }
+
+        tenant.Resolve(gymId, access.GymUserId, access.Roles, access.LocationIds, readOnly);
         return await next(context);
     }
 
+    private static bool IsChange(string method) =>
+        !(HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method));
+
     private async Task<GymAccess?> FindAccessAsync(Guid gymId, Guid userId, CancellationToken cancellationToken)
     {
-        var key = $"tenancy:access:{gymId}:{userId}";
-        if (cache.TryGetValue(key, out GymAccess? cached))
+        if (cache.TryGet(gymId, userId, out var cached))
         {
             return cached;
         }
@@ -65,20 +79,22 @@ internal sealed class TenantResolutionFilter(
         tenant.SelectGym(gymId);
         var access = await db.GymUsers
             .Where(g => g.GymId == gymId && g.UserId == userId && g.Status != GymUserStatus.Left)
-            .Select(g => new GymAccess(
+            .Join(db.Gyms, g => g.GymId, gym => gym.Id, (g, gym) => new GymAccess(
                 g.Id,
+                g.Status,
                 g.Roles.Select(r => r.Role).ToList(),
-                g.Locations.Select(l => l.LocationId).ToList()))
+                g.Locations.Select(l => l.LocationId).ToList(),
+                gym.Status,
+                gym.TrialEndsAt))
             .FirstOrDefaultAsync(cancellationToken);
 
-        // Only successes are cached, so someone who just joined isn't refused for the next 30 seconds.
+        // Only found rows are cached, so someone who just joined isn't refused for the next 30 seconds. Changes made
+        // through Tenancy invalidate the gym's entries at once (TenantAccessCache).
         if (access is not null)
         {
-            cache.Set(key, access, CacheDuration);
+            cache.Set(gymId, userId, access);
         }
 
         return access;
     }
-
-    private sealed record GymAccess(Guid GymUserId, List<GymRole> Roles, List<Guid> LocationIds);
 }

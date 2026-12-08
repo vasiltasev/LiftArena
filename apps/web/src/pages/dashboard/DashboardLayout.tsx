@@ -1,4 +1,4 @@
-import { Dumbbell, LogOut } from 'lucide-react';
+import { Dumbbell, Lock, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useSignOut } from '@/auth/useAuth';
@@ -19,7 +19,8 @@ export default function DashboardLayout() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const signOut = useSignOut();
-  useGymBranding(useGymAccess().gym?.gymId);
+  const access = useGymAccess();
+  useGymBranding(access.gym?.gymId);
 
   return (
     <div className="flex min-h-dvh">
@@ -74,6 +75,15 @@ export default function DashboardLayout() {
           </div>
         </header>
         <main className="flex-1 p-4 sm:p-6">
+          {access.readOnly && (
+            <div role="status" className="mb-4 flex gap-3 rounded-lg border border-warning bg-warning-subtle p-4 text-warning-text">
+              <Lock aria-hidden className="mt-0.5 size-5 shrink-0" />
+              <div>
+                <p className="font-semibold">{t('dashboard.readOnlyTitle')}</p>
+                <p className="text-sm">{t('dashboard.readOnlyBody')}</p>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

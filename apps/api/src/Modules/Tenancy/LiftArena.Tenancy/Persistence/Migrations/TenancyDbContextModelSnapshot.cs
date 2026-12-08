@@ -448,6 +448,10 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("day_of_week");
 
+                    b.Property<TimeOnly>("OpensTimeLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("opens_time_local");
+
                     b.Property<TimeOnly>("ClosesTimeLocal")
                         .HasColumnType("time without time zone")
                         .HasColumnName("closes_time_local");
@@ -464,21 +468,14 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("gym_id");
 
-                    b.Property<TimeOnly>("OpensTimeLocal")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("opens_time_local");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.HasKey("LocationId", "DayOfWeek")
+                    b.HasKey("LocationId", "DayOfWeek", "OpensTimeLocal")
                         .HasName("pk_location_hours");
 
-                    b.ToTable("location_hours", "tenancy", t =>
-                        {
-                            t.HasCheckConstraint("ck_location_hours_opens_before_closes", "opens_time_local < closes_time_local");
-                        });
+                    b.ToTable("location_hours", "tenancy");
                 });
 
             modelBuilder.Entity("LiftArena.Tenancy.Domain.StaffLocation", b =>

@@ -187,7 +187,7 @@ POST   /locations                                                               
 GET    /locations/{id}                                                              staff
 PATCH  /locations/{id}                                                              👑
 DELETE /locations/{id}                       deactivate (kept for history)          👑
-PUT    /locations/{id}/hours                 whole week; unlisted days closed       👑🧑‍💼 (own locations)
+PUT    /locations/{id}/hours                 whole week, days[].intervals[] (split hours, past midnight, 24 h); unlisted days closed   👑🧑‍💼 (own locations)
 POST   /join                                 join this gym as a member              any user
 GET    /members?search=&status=&page=        member list                            👑🧑‍💼🛎️
 GET    /members/{gymUserId}                  profile, plans, check-ins, waiver      👑🧑‍💼🛎️

@@ -2,7 +2,7 @@ import { Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useGetMyGyms } from '@liftarena/shared/api';
 import { Select } from '@/components/form';
-import { setCurrentGym, useCurrentGym } from './currentGym';
+import { isUsable, setCurrentGym, useCurrentGym } from './currentGym';
 
 /**
  * Gym switcher in the dashboard's top bar. People in one gym just see its name; people in several pick from a list.
@@ -13,11 +13,12 @@ export function GymSwitcher() {
   const gyms = useGetMyGyms();
   const current = useCurrentGym(gyms.data);
 
-  if (!gyms.data || !current) {
+  const usable = gyms.data?.filter(isUsable) ?? [];
+  if (!current) {
     return null;
   }
 
-  if (gyms.data.length === 1) {
+  if (usable.length === 1) {
     return (
       <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
         <Building2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -31,7 +32,7 @@ export function GymSwitcher() {
       <Building2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="sr-only">{t('account.switchGym')}</span>
       <Select value={current.gymId} onChange={(event) => setCurrentGym(event.target.value)} className="h-8 max-w-56">
-        {gyms.data.map((gym) => (
+        {usable.map((gym) => (
           <option key={gym.gymId} value={gym.gymId}>
             {gym.name}
           </option>

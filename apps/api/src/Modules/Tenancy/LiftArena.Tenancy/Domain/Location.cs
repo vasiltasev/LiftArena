@@ -61,22 +61,34 @@ internal sealed class Location : Entity, ITenantScoped
 
     public void Deactivate() => IsActive = false;
 
-    /// <summary>Replaces the weekly hours; a day that isn't listed is closed.</summary>
-    public void SetHours(IEnumerable<(Weekday Day, TimeOnly Opens, TimeOnly Closes)> hours)
+    /// <summary>
+    /// Replaces the weekly hours; a day without intervals is closed. Refused when two intervals overlap (also across
+    /// midnight, e.g. Friday 18:00–02:00 and Saturday 01:00–...) or a day has more than <see cref="OpeningHours.MaxIntervalsPerDay"/>.
+    /// </summary>
+    public Result SetHours(IReadOnlyCollection<OpeningInterval> hours)
     {
-        _hours.Clear();
-        foreach (var (day, opens, closes) in hours.OrderBy(h => h.Day))
+        if (OpeningHours.Check(hours) is { } error)
         {
-            _hours.Add(new LocationHours(Id, GymId, day, opens, closes));
+            return error;
         }
+
+        _hours.Clear();
+        foreach (var interval in hours.OrderBy(h => h.Day).ThenBy(h => h.Opens))
+        {
+            _hours.Add(new LocationHours(Id, GymId, interval.Day, interval.Opens, interval.Closes));
+        }
+
+        return Result.Success();
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
 /// <summary>
-/// Opening hours for one weekday, in the location's local time (stored local, not UTC, so they don't shift by an hour
-/// when the clocks change). One interval per day for now; a day without a row is closed.
+/// One opening interval on a weekday, in the location's local time (stored local, not UTC, so it doesn't shift by an
+/// hour when the clocks change). A day can have several (split hours: 07–12 and 16–22) and a day without rows is
+/// closed. A closing time at or before the opening time means the next day: 18:00–02:00 closes at 2 at night, and
+/// 00:00–00:00 is open all day (so 24/7 is seven such rows). See <see cref="OpeningHours"/>.
 /// </summary>
 internal sealed class LocationHours : Audited, ITenantScoped
 {
@@ -98,6 +110,54 @@ internal sealed class LocationHours : Audited, ITenantScoped
     public TimeOnly OpensTimeLocal { get; private set; }
 
     public TimeOnly ClosesTimeLocal { get; private set; }
+}
+
+internal sealed record OpeningInterval(Weekday Day, TimeOnly Opens, TimeOnly Closes)
+{
+    /// <summary>Closing at or before opening = the next day; equal times = a full 24 hours.</summary>
+    public bool EndsNextDay => Closes <= Opens;
+
+    public TimeSpan Length => EndsNextDay ? TimeSpan.FromDays(1) - (Opens - Closes) : Closes - Opens;
+}
+
+/// <summary>
+/// The rules for a week of opening hours, in the domain instead of a database CHECK: "closes after opens" stopped being
+/// true once intervals may run past midnight, and "no overlap" needs the whole week (Sunday night runs into Monday).
+/// </summary>
+internal static class OpeningHours
+{
+    public const int MaxIntervalsPerDay = 4;
+    private static readonly TimeSpan Week = TimeSpan.FromDays(7);
+
+    public static Error? Check(IReadOnlyCollection<OpeningInterval> hours)
+    {
+        if (hours.GroupBy(h => h.Day).Any(day => day.Count() > MaxIntervalsPerDay))
+        {
+            return TenancyErrors.HoursTooManyIntervals;
+        }
+
+        // Each interval as [start, end) in time since Monday 00:00. One that runs past Sunday midnight wraps into
+        // Monday: it is compared a second time, shifted back by one week. (An interval never overlaps its own shifted
+        // copy: it is at most 24 hours long.)
+        var spans = hours
+            .Select(h => (Start: TimeSpan.FromDays((int)h.Day) + h.Opens.ToTimeSpan(), h.Length))
+            .Select(h => (h.Start, End: h.Start + h.Length))
+            .ToList();
+        var all = spans.Concat(spans.Where(s => s.End > Week).Select(s => (Start: s.Start - Week, End: s.End - Week))).ToList();
+
+        for (var i = 0; i < all.Count; i++)
+        {
+            for (var j = i + 1; j < all.Count; j++)
+            {
+                if (all[i].Start < all[j].End && all[j].Start < all[i].End)
+                {
+                    return TenancyErrors.HoursOverlap;
+                }
+            }
+        }
+
+        return null;
+    }
 }
 
 /// <summary>Monday first, as weeks are counted in North Macedonia (and ISO 8601). Stored and sent as the name.</summary>

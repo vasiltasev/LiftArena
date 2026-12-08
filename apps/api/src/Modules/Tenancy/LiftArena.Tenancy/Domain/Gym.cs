@@ -55,10 +55,19 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
     /// Whether the public page and member sign-up are available. A trial that has run out counts as suspended even
     /// before the nightly job updates the status, so the answer never depends on when a job last ran.
     /// </summary>
-    public bool IsPubliclyVisible(DateTimeOffset now) => Status switch
+    public bool IsPubliclyVisible(DateTimeOffset now) => IsOperating(Status, TrialEndsAt, now);
+
+    /// <summary>
+    /// Suspended, cancelled or trial ended: the gym's data stays readable but nothing can be changed (CLAUDE.md,
+    /// onboarding: "trial ends without a subscription → read-only, data kept"). Past due still works (grace period).
+    /// </summary>
+    public bool IsReadOnly(DateTimeOffset now) => !IsOperating(Status, TrialEndsAt, now);
+
+    /// <summary>Static so the tenant filter can evaluate cached values without loading the entity.</summary>
+    public static bool IsOperating(GymStatus status, DateTimeOffset? trialEndsAt, DateTimeOffset now) => status switch
     {
         GymStatus.Active or GymStatus.PastDue => true,
-        GymStatus.Trial => TrialEndsAt > now,
+        GymStatus.Trial => trialEndsAt > now,
         _ => false,
     };
 }
