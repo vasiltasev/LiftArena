@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { Providers } from '@/app/Providers';
 import { routes } from '@/app/routes';
@@ -20,9 +21,12 @@ export async function renderRoute(path: string, { language = 'en' }: { language?
     router,
     queryClient,
     ...render(
-      <Providers queryClient={queryClient}>
-        <RouterProvider router={router} />
-      </Providers>,
+      // StrictMode like main.tsx: effects run twice in development, and tests should catch code that breaks on that.
+      <StrictMode>
+        <Providers queryClient={queryClient}>
+          <RouterProvider router={router} />
+        </Providers>
+      </StrictMode>,
     ),
   };
 }
