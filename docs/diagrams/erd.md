@@ -142,14 +142,13 @@ erDiagram
     }
     GymBranding {
         uuid GymId PK, FK
-        text LogoUrl
-        text PrimaryColor
+        text LogoUrl "not built yet: how files are served is open"
+        text PrimaryColor "#RRGGBB, stored upper-case"
         text SecondaryColor
         text AccentColor
         text FontFamily "preset, Cyrillic support required"
-        text HeroImageUrl
-        text Tagline
-        int Version "mobile re-downloads the theme when it changes"
+        text HeroImageUrl "not built yet"
+        xid Version "xmin: ETag + theme version, changes on every save"
     }
     GymSettings {
         uuid GymId PK, FK

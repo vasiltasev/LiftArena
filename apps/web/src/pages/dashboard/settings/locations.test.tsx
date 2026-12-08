@@ -21,17 +21,18 @@ const centar: LocationResponse = {
 const aerodrom: LocationResponse = { ...centar, id: 'loc-aerodrom', name: 'Aerodrom', hours: [] };
 
 function gymApi(roles: string[], permissions: string[], locationIds: string[] = []) {
+  // Specific handlers first: MSW answers with the first one that matches.
   return [
-    ...accountApi(),
     http.get(api(`/api/v1/gyms/${gymId}/me`), () => HttpResponse.json({ gymId, gymUserId: 'gu-1', roles, locationIds, permissions })),
     http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([centar, aerodrom])),
+    ...accountApi(),
   ];
 }
 
 async function open(...handlers: ReturnType<typeof gymApi>) {
   signedIn();
   server.use(...handlers);
-  const result = await renderRoute('/dashboard/settings');
+  const result = await renderRoute('/dashboard/settings/locations');
   await screen.findByRole('heading', { name: /^Centar/ });
   return result;
 }

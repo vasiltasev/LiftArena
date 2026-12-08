@@ -11,6 +11,7 @@ internal sealed class TenancyDevelopmentSeeder(TenancyDbContext db, TimeProvider
     {
         if (await db.Gyms.AnyAsync(cancellationToken))
         {
+            await AddMissingBrandingAsync(cancellationToken); // databases seeded before #23
             return;
         }
 
@@ -20,6 +21,29 @@ internal sealed class TenancyDevelopmentSeeder(TenancyDbContext db, TimeProvider
         var zenFlow = Gym.StartTrial("zen-flow", "Zen Flow", "Yoga, pilates and strength in Karposh", now);
 
         db.Gyms.AddRange(ironPeak, zenFlow);
+        await db.SaveChangesAsync(cancellationToken);
+        await AddMissingBrandingAsync(cancellationToken);
+    }
+
+    /// <summary>DESIGN.md's demo brands: Iron Peak red on purpose (the brand must never look like "danger"), Zen Flow teal.</summary>
+    private async Task AddMissingBrandingAsync(CancellationToken cancellationToken)
+    {
+        var demo = new Dictionary<string, (string Primary, string Secondary, string Accent, string Font)>
+        {
+            ["iron-peak"] = ("#B91C1C", "#1F2937", "#F59E0B", "Montserrat"),
+            ["zen-flow"] = ("#0F766E", "#334155", "#F472B6", "Manrope"),
+        };
+
+        foreach (var gym in await db.Gyms.Where(g => demo.Keys.Contains(g.Slug)).ToListAsync(cancellationToken))
+        {
+            // Migrate mode runs as the table owner (RLS doesn't apply), but the query filter still needs the gym.
+            if (!await db.Brandings.IgnoreQueryFilters().AnyAsync(b => b.GymId == gym.Id, cancellationToken))
+            {
+                var (primary, secondary, accent, font) = demo[gym.Slug];
+                db.Brandings.Add(GymBranding.Create(gym.Id, primary, secondary, accent, font));
+            }
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 }

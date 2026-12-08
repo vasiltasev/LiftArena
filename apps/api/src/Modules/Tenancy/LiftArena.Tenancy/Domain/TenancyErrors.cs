@@ -22,4 +22,6 @@ internal static class TenancyErrors
     public const string TimeZoneInvalid = "tenancy.time_zone_invalid";
     public const string CapacityInvalid = "tenancy.capacity_invalid";
     public const string HoursInvalid = "tenancy.hours_invalid";
+    public const string ColorInvalid = "tenancy.color_invalid";
+    public const string FontInvalid = "tenancy.font_invalid";
 }

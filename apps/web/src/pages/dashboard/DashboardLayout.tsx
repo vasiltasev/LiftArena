@@ -6,6 +6,8 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { GymSwitcher } from '@/gym/GymSwitcher';
+import { useGymAccess } from '@/gym/useGymAccess';
+import { useGymBranding } from '@/gym/useGymBranding';
 import { cn } from 'cn';
 import { navItems } from './navigation';
 
@@ -17,6 +19,7 @@ export default function DashboardLayout() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const signOut = useSignOut();
+  useGymBranding(useGymAccess().gym?.gymId);
 
   return (
     <div className="flex min-h-dvh">

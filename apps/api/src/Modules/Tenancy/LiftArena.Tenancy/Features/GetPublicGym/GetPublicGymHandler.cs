@@ -1,4 +1,5 @@
 using LiftArena.SharedKernel.Domain;
+using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Domain;
 using LiftArena.Tenancy.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ namespace LiftArena.Tenancy.Features.GetPublicGym;
 /// A plain class with one method per use case (no MediatR): easy to read, easy to test, dependencies visible in the
 /// constructor. <see cref="TimeProvider"/> is injected instead of using DateTime.UtcNow, so tests can fix the time.
 /// </summary>
-internal sealed class GetPublicGymHandler(TenancyDbContext db, TimeProvider clock)
+internal sealed class GetPublicGymHandler(TenancyDbContext db, TenantContext tenant, TimeProvider clock)
 {
     public async Task<Result<PublicGymResponse>> HandleAsync(GetPublicGymRequest request, CancellationToken cancellationToken)
     {
@@ -20,6 +21,10 @@ internal sealed class GetPublicGymHandler(TenancyDbContext db, TimeProvider cloc
             return TenancyErrors.GymNotFound;
         }
 
-        return new PublicGymResponse(gym.Id, gym.Slug, gym.Name, gym.Tagline, gym.Status);
+        // Branding is tenant data (row-level security): select the gym, as the tenant filter does, before reading it.
+        tenant.SelectGym(gym.Id);
+        var branding = await db.Brandings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? GymBranding.Default(gym.Id);
+
+        return new PublicGymResponse(gym.Id, gym.Slug, gym.Name, gym.Tagline, gym.Status, BrandingResponse.From(branding));
     }
 }

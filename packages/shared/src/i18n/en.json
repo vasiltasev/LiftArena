@@ -194,7 +194,7 @@
     "openDay": "Open",
     "opens": "Opens",
     "closes": "Closes",
-    "saved": "Saved.",
+    "saved": "Branding saved.",
     "locationClosed": "Location closed. It stays in the history.",
     "noGym": "Choose a gym in My account first.",
     "days": {
@@ -206,7 +206,26 @@
       "Saturday": "Saturday",
       "Sunday": "Sunday"
     },
-    "notAllowed": "You can view this, but changes are made by the owner."
+    "notAllowed": "You can view this, but changes are made by the owner.",
+    "branding": "Branding",
+    "brandingHint": "Your colors and heading font, used in the app, on your public page and in emails. Text colors are calculated so everything stays readable.",
+    "primary": "Primary color",
+    "primaryHint": "Main buttons, the check-in button, active tabs.",
+    "secondary": "Secondary color",
+    "secondaryHint": "Avatars and secondary highlights.",
+    "accent": "Accent color",
+    "accentHint": "Small highlights only, like a “New” label.",
+    "font": "Heading font",
+    "fontHint": "Body text is always Inter.",
+    "preview": "Preview",
+    "previewLight": "Light",
+    "previewDark": "Dark",
+    "sampleTitle": "Spin class · 18:00",
+    "sampleButton": "Book",
+    "sampleChip": "Premium",
+    "sampleNew": "New",
+    "contrastWarning": "Text on this primary color reaches only {{ratio}}:1 contrast (4.5:1 is recommended). A darker or lighter shade will be easier to read. You can still save.",
+    "contrastOk": "Text on the primary color is readable ({{ratio}}:1)."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -252,7 +271,9 @@
       "required": "This field is required.",
       "too_long": "This is too long.",
       "email_invalid": "Enter a valid email address.",
-      "phone_invalid": "Enter the phone number with country code, e.g. +38970123456."
+      "phone_invalid": "Enter the phone number with country code, e.g. +38970123456.",
+      "precondition_required": "Reload the page and try again.",
+      "precondition_failed": "Someone else saved a change in the meantime. Reload to see it, then try again."
     },
     "tenancy": {
       "gym_not_found": "This gym doesn't exist or isn't available.",
@@ -260,7 +281,9 @@
       "location_not_found": "This location doesn't exist.",
       "time_zone_invalid": "Choose a time zone from the list, e.g. Europe/Skopje.",
       "capacity_invalid": "Enter a capacity between 1 and 100,000.",
-      "hours_invalid": "Each day needs an opening time before its closing time (HH:mm), listed once."
+      "hours_invalid": "Each day needs an opening time before its closing time (HH:mm), listed once.",
+      "color_invalid": "Use a color like #B91C1C.",
+      "font_invalid": "Choose a font from the list."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",

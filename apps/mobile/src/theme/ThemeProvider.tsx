@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useColorScheme, View } from 'react-native';
 import { liftArenaBranding, toCssVariables, type ColorMode, type GymBrandingInput } from '@liftarena/shared/theme';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
-import { loadGymTheme, stubThemeSource, type ThemeSource } from './gymTheme';
+import { apiThemeSource, loadGymTheme, type ThemeSource } from './gymTheme';
 
 export type ThemePreference = ColorMode | 'system';
 
@@ -26,7 +26,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
  * Applies light / dark and the selected gym's brand. The shared theme computes the variables (contrast-safe
  * on-colours, dark-mode primary lightened); NativeWind's `vars()` hands them to every `className` below this View.
  */
-export function ThemeProvider({ children, source = stubThemeSource }: { children: ReactNode; source?: ThemeSource }) {
+export function ThemeProvider({ children, source = apiThemeSource }: { children: ReactNode; source?: ThemeSource }) {
   const system = useColorScheme();
   const { gym } = useSelectedGym();
   const [preference, setPreferenceState] = useState<ThemePreference>('system');
