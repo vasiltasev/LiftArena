@@ -30,3 +30,17 @@ export function resolveApiBaseUrl(
 }
 
 export const apiBaseUrl = resolveApiBaseUrl();
+
+/**
+ * Local storage links point at "localhost:10000" (Azurite on the PC), which on a phone is the phone itself. In
+ * development such links are rewritten to the PC's address, the host the API is reached at. The SAS signature
+ * doesn't cover the host, so the link stays valid. Deployed links (Azure, HTTPS) are left alone.
+ */
+export function reachableStorageUrl(url: string, api: string = apiBaseUrl): string {
+  const parsed = new URL(url);
+  if (parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    return url;
+  }
+  parsed.hostname = new URL(api).hostname;
+  return parsed.toString();
+}

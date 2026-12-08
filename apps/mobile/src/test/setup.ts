@@ -12,3 +12,13 @@ jest.mock('expo-secure-store', () => {
     __store: store,
   };
 });
+
+// Expo Router's navigation is replaced by spies; screens are rendered on their own, without a navigator.
+jest.mock('expo-router', () => ({
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
+  useLocalSearchParams: jest.fn(() => ({})),
+  Redirect: () => null,
+}));
+
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+jest.mock('expo-image-manipulator', () => ({ ImageManipulator: { manipulate: jest.fn() }, SaveFormat: { JPEG: 'jpeg' } }));

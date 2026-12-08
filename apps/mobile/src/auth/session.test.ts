@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { apiFetch } from '@liftarena/shared/api';
 import { setupApi } from '@/lib/api';
-import { endSession, getAccessToken, startSession } from './session';
+import { endSession, getAccessToken, getSessionStatus, loadSession, startSession } from './session';
 
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
@@ -47,5 +47,18 @@ describe('session (ADR 0007, SecureStore)', () => {
 
     expect(await getAccessToken()).toBeNull();
     expect(await SecureStore.getItemAsync('liftarena.refreshToken')).toBeNull();
+  });
+});
+
+describe('session status', () => {
+  it('is signed in at start when a refresh token is stored, and follows sign-in / sign-out', async () => {
+    await SecureStore.setItemAsync('liftarena.refreshToken', 'stored');
+
+    expect(await loadSession()).toBe('signedIn');
+
+    await endSession();
+    expect(getSessionStatus()).toBe('signedOut');
+    await startSession({ accessToken: 'a', refreshToken: 'r' });
+    expect(getSessionStatus()).toBe('signedIn');
   });
 });

@@ -1,36 +1,21 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { I18nextProvider } from 'react-i18next';
-import { SelectedGymProvider } from '@/gym/SelectedGymProvider';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { setupApi } from '@/lib/api';
 import { i18n } from '@/lib/i18n';
-import { ThemeProvider } from '@/theme/ThemeProvider';
+import { fakeApi, on, renderScreen } from '@/test/render';
 import ChooseGym from '@/app/choose-gym';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
-
-function renderScreen() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <I18nextProvider i18n={i18n}>
-      <QueryClientProvider client={queryClient}>
-        <SelectedGymProvider>
-          <ThemeProvider>
-            <ChooseGym />
-          </ThemeProvider>
-        </SelectedGymProvider>
-      </QueryClientProvider>
-    </I18nextProvider>,
-  );
-}
+const ironPeak = { gymId: 'g-1', slug: 'iron-peak', name: 'Iron Peak', gymStatus: 'Active', myStatus: 'Active', roles: ['Member'], homeLocationId: null };
+const zenFlow = { ...ironPeak, gymId: 'g-2', slug: 'zen-flow', name: 'Zen Flow', roles: ['Trainer', 'Member'] };
 
 beforeAll(setupApi);
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => jest.clearAllMocks());
 
 describe('choose gym screen', () => {
   it('checks the address with the shared Zod schema, in Macedonian', async () => {
     await i18n.changeLanguage('mk');
-    await renderScreen();
+    fakeApi(on('GET', '/api/v1/me/gyms', { status: 200, body: [] }));
+    await renderScreen(<ChooseGym />);
 
     await fireEvent.changeText(await screen.findByPlaceholderText('iron-peak'), 'Iron Peak!');
     await fireEvent.press(screen.getByText('Отвори теретана'));
@@ -40,14 +25,26 @@ describe('choose gym screen', () => {
 
   it('shows the translated API error for an unknown gym', async () => {
     await i18n.changeLanguage('en');
-    jest
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ status: 404, code: 'tenancy.gym_not_found', traceId: 't-1' }), { status: 404 }));
-    await renderScreen();
+    fakeApi(
+      on('GET', '/api/v1/me/gyms', { status: 200, body: [] }),
+      on('GET', /\/public\/gyms\//, { status: 404, body: { status: 404, code: 'tenancy.gym_not_found', traceId: 't-1' } }),
+    );
+    await renderScreen(<ChooseGym />);
 
     await fireEvent.changeText(await screen.findByPlaceholderText('iron-peak'), 'no-such-gym');
     await fireEvent.press(screen.getByText('Open gym'));
 
     expect(await screen.findByText("This gym doesn't exist or isn't available.")).toBeOnTheScreen();
+  });
+
+  it('lists my gyms with my roles and opens the one I pick', async () => {
+    await i18n.changeLanguage('en');
+    fakeApi(on('GET', '/api/v1/me/gyms', { status: 200, body: [ironPeak, zenFlow] }));
+    await renderScreen(<ChooseGym />);
+
+    expect(await screen.findByText('Trainer · Member')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Zen Flow'));
+
+    expect(router.replace).toHaveBeenCalledWith('/home');
   });
 });
