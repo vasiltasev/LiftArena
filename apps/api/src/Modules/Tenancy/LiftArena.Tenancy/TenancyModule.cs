@@ -42,6 +42,7 @@ public static class TenancyModule
 
         GetPublicGymEndpoint.Map(groups.Public);
         GetMyGymAccessEndpoint.Map(groups.Gym);
+        LocationEndpoints.Map(groups.Gym);
         GetMyGymsEndpoint.Map(groups.Me);
         return groups;
     }

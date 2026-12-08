@@ -17,6 +17,15 @@ public interface ITenantContext
     IReadOnlyCollection<Guid> LocationIds { get; }
 
     bool HasAnyRole(params GymRole[] roles) => roles.Any(Roles.Contains);
+
+    /// <summary>Whether the caller's roles here include a permission (see <c>Authorization.Permissions</c>).</summary>
+    bool HasPermission(string permission) => Authorization.RolePermissions.Has(Roles, permission);
+
+    /// <summary>
+    /// Location scope (#25): Owners act at every location of their gym; other staff only at their assigned ones.
+    /// Combine with a permission: "may edit opening hours" + "at this location".
+    /// </summary>
+    bool CanActAt(Guid locationId) => Roles.Contains(GymRole.Owner) || LocationIds.Contains(locationId);
 }
 
 /// <summary>Scoped (one per request). Only the tenant filter changes it.</summary>

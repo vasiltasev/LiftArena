@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { RouteObject } from 'react-router';
+import { Navigate, type RouteObject } from 'react-router';
 import { PublicLayout } from '@/app/PublicLayout';
 import { RouteError } from '@/app/RouteError';
 import { RequireAuth } from '@/auth/RequireAuth';
@@ -40,6 +40,9 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, lazy: page(() => import('@/pages/dashboard/DashboardHome')) },
               { path: 'account', lazy: page(() => import('@/pages/dashboard/account/AccountPage')) },
+              // Settings has one page so far; the others (gym details, branding, rules, ...) join it with their issues.
+              { path: 'settings', element: <Navigate to="locations" replace /> },
+              { path: 'settings/locations', lazy: page(() => import('@/pages/dashboard/settings/LocationsPage')) },
               { path: ':section', lazy: page(() => import('@/pages/dashboard/DashboardPlaceholder')) },
             ],
           },

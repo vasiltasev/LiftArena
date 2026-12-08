@@ -1,0 +1,94 @@
+using System.Collections.Frozen;
+using LiftArena.SharedKernel.Tenancy;
+
+namespace LiftArena.SharedKernel.Authorization;
+
+/// <summary>
+/// What someone may do at a gym, as named permissions (#25). Endpoints ask for a permission, never for a role:
+/// <c>.RequirePermission(Permissions.LocationsManage)</c>, not <c>if (role == Owner)</c>. Who has which permission is
+/// decided in one place (<see cref="RolePermissions"/>), following the roles column of docs/api-design.md, so changing
+/// what Managers may do is a one-line change with a test, not a hunt through handlers.
+/// Names are "Area.Action"; new features add their permissions here.
+/// </summary>
+public static class Permissions
+{
+    public const string GymRead = "Gym.Read";
+    public const string GymEdit = "Gym.Edit";
+    public const string OnboardingRead = "Onboarding.Read";
+    public const string BrandingEdit = "Branding.Edit";
+    public const string SettingsManage = "Settings.Manage";
+
+    public const string LocationsRead = "Locations.Read";
+    public const string LocationsManage = "Locations.Manage";
+
+    /// <summary>Location-scoped: Managers only at their own locations.</summary>
+    public const string LocationHoursEdit = "LocationHours.Edit";
+
+    public const string MembersRead = "Members.Read";
+    public const string MembersEdit = "Members.Edit";
+
+    public const string StaffRead = "Staff.Read";
+    public const string StaffInvite = "Staff.Invite";
+
+    /// <summary>Changing someone's roles and locations: Owner only, so a Manager can't promote themselves.</summary>
+    public const string StaffAssignRoles = "Staff.AssignRoles";
+
+    public const string CheckInsScan = "CheckIns.Scan";
+    public const string PaymentsRecord = "Payments.Record";
+    public const string PaymentsRefund = "Payments.Refund";
+
+    /// <summary>The gym's LiftArena subscription and payouts: Owner only (CLAUDE.md, Manager role).</summary>
+    public const string BillingManage = "Billing.Manage";
+}
+
+public static class RolePermissions
+{
+    private static readonly GymRole[] Staff = [GymRole.Owner, GymRole.Manager, GymRole.FrontDesk, GymRole.Trainer, GymRole.Specialist];
+    private static readonly GymRole[] OwnerOnly = [GymRole.Owner];
+    private static readonly GymRole[] Management = [GymRole.Owner, GymRole.Manager];
+    private static readonly GymRole[] Desk = [GymRole.Owner, GymRole.Manager, GymRole.FrontDesk];
+
+    /// <summary>Permission → roles that have it. Members have no gym permissions yet (their own data is checked by owner).</summary>
+    private static readonly FrozenDictionary<string, GymRole[]> RolesByPermission = new Dictionary<string, GymRole[]>
+    {
+        [Permissions.GymRead] = Staff,
+        [Permissions.GymEdit] = OwnerOnly,
+        [Permissions.OnboardingRead] = OwnerOnly,
+        [Permissions.BrandingEdit] = OwnerOnly,
+        [Permissions.SettingsManage] = Management,
+        [Permissions.LocationsRead] = Staff,
+        [Permissions.LocationsManage] = OwnerOnly,
+        [Permissions.LocationHoursEdit] = Management,
+        [Permissions.MembersRead] = Desk,
+        [Permissions.MembersEdit] = Management,
+        [Permissions.StaffRead] = Management,
+        [Permissions.StaffInvite] = Management,
+        [Permissions.StaffAssignRoles] = OwnerOnly,
+        [Permissions.CheckInsScan] = Desk,
+        [Permissions.PaymentsRecord] = Desk,
+        [Permissions.PaymentsRefund] = Management,
+        [Permissions.BillingManage] = OwnerOnly,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>Every permission name (for tests and documentation).</summary>
+    public static IReadOnlyCollection<string> All => RolesByPermission.Keys;
+
+    public static bool Has(IEnumerable<GymRole> roles, string permission) =>
+        RolesByPermission.TryGetValue(permission, out var allowed) && roles.Any(allowed.Contains);
+
+    /// <summary>All permissions of someone with these roles (several roles add up), sorted.</summary>
+    public static IReadOnlyList<string> For(IEnumerable<GymRole> roles)
+    {
+        var set = roles.ToHashSet();
+        return [.. RolesByPermission.Where(p => p.Value.Any(set.Contains)).Select(p => p.Key).Order(StringComparer.Ordinal)];
+    }
+}
+
+/// <summary>ASP.NET authorization policies (for things outside a gym, decided by the login token alone).</summary>
+public static class AuthorizationPolicies
+{
+    /// <summary>LiftArena's own staff: the /admin routes. A flag on the user, carried in the JWT as "platform_admin".</summary>
+    public const string PlatformAdmin = "PlatformAdmin";
+
+    public const string PlatformAdminClaim = "platform_admin";
+}

@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -6,12 +7,14 @@ using Microsoft.AspNetCore.Routing;
 
 namespace LiftArena.Tenancy.Features.GetMyGymAccess;
 
-internal sealed record MyGymAccessResponse(Guid GymId, Guid GymUserId, IReadOnlyList<GymRole> Roles, IReadOnlyList<Guid> LocationIds);
+/// <param name="Permissions">What the caller may do here (#25). The apps hide what isn't allowed; the API still checks.</param>
+internal sealed record MyGymAccessResponse(
+    Guid GymId, Guid GymUserId, IReadOnlyList<GymRole> Roles, IReadOnlyList<Guid> LocationIds, IReadOnlyList<string> Permissions);
 
 internal static class GetMyGymAccessEndpoint
 {
     /// <summary>
-    /// GET /api/v1/gyms/{gymId}/me: the caller's roles and locations at this gym. The apps use it to choose tabs and to
+    /// GET /api/v1/gyms/{gymId}/me: the caller's roles, locations and permissions at this gym. The apps use it to choose tabs and to
     /// show the Staff / Member switch. Everything comes from the tenant filter, so no database call here.
     /// </summary>
     public static void Map(RouteGroupBuilder gymGroup) =>
@@ -25,5 +28,6 @@ internal static class GetMyGymAccessEndpoint
             tenant.GymId!.Value,
             tenant.GymUserId!.Value,
             [.. tenant.Roles.Order()],
-            [.. tenant.LocationIds]));
+            [.. tenant.LocationIds],
+            RolePermissions.For(tenant.Roles)));
 }

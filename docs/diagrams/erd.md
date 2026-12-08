@@ -175,15 +175,15 @@ erDiagram
         text Address
         text City
         text TimeZone "IANA"
-        int MaxCapacity
-        bool IsActive
+        int MaxCapacity "nullable: no limit"
+        bool IsActive "deactivated, never deleted"
     }
     LocationHours {
         uuid LocationId PK, FK
-        int DayOfWeek PK "0 = Monday"
+        text DayOfWeek PK "Monday … Sunday"
         uuid GymId FK
-        time OpensAt "local time"
-        time ClosesAt "local time"
+        time OpensTimeLocal "local time, before ClosesTimeLocal"
+        time ClosesTimeLocal "local time"
     }
     User {
         uuid Id PK

@@ -171,6 +171,43 @@
       "Cancelled": "Cancelled"
     }
   },
+  "settings": {
+    "title": "Settings",
+    "locations": "Locations & hours",
+    "locationsHint": "Where your gym operates. Opening hours are in each location's own time zone.",
+    "addLocation": "Add location",
+    "noLocations": "No locations yet. Add your first one.",
+    "name": "Name",
+    "address": "Address",
+    "city": "City",
+    "timeZone": "Time zone",
+    "maxCapacity": "Maximum people inside",
+    "maxCapacityHint": "Used for live occupancy. Leave empty for no limit.",
+    "active": "Open",
+    "inactive": "Closed",
+    "closeLocation": "Close location",
+    "reopen": "Reopen",
+    "editLocation": "Edit",
+    "hours": "Opening hours",
+    "editHours": "Edit hours",
+    "closedDay": "Closed",
+    "openDay": "Open",
+    "opens": "Opens",
+    "closes": "Closes",
+    "saved": "Saved.",
+    "locationClosed": "Location closed. It stays in the history.",
+    "noGym": "Choose a gym in My account first.",
+    "days": {
+      "Monday": "Monday",
+      "Tuesday": "Tuesday",
+      "Wednesday": "Wednesday",
+      "Thursday": "Thursday",
+      "Friday": "Friday",
+      "Saturday": "Saturday",
+      "Sunday": "Sunday"
+    },
+    "notAllowed": "You can view this, but changes are made by the owner."
+  },
   "dashboard": {
     "title": "Dashboard",
     "placeholder": "Pages appear here as features are built."
@@ -219,7 +256,11 @@
     },
     "tenancy": {
       "gym_not_found": "This gym doesn't exist or isn't available.",
-      "slug_invalid": "Use 3–50 lower-case Latin letters, digits and hyphens, e.g. iron-peak."
+      "slug_invalid": "Use 3–50 lower-case Latin letters, digits and hyphens, e.g. iron-peak.",
+      "location_not_found": "This location doesn't exist.",
+      "time_zone_invalid": "Choose a time zone from the list, e.g. Europe/Skopje.",
+      "capacity_invalid": "Enter a capacity between 1 and 100,000.",
+      "hours_invalid": "Each day needs an opening time before its closing time (HH:mm), listed once."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",

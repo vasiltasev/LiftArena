@@ -1,0 +1,103 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import type { LocationResponse } from '@liftarena/shared/api';
+import { accountApi, ironPeak, signedIn } from '@/test/fixtures';
+import { renderRoute } from '@/test/render';
+import { api, server } from '@/test/server';
+
+const gymId = ironPeak.gymId;
+const centar: LocationResponse = {
+  id: 'loc-centar',
+  name: 'Centar',
+  address: 'Partizanska 1',
+  city: 'Skopje',
+  timeZone: 'Europe/Skopje',
+  maxCapacity: 80,
+  isActive: true,
+  hours: [{ dayOfWeek: 'Monday', opensTimeLocal: '06:00', closesTimeLocal: '23:00' }],
+};
+const aerodrom: LocationResponse = { ...centar, id: 'loc-aerodrom', name: 'Aerodrom', hours: [] };
+
+function gymApi(roles: string[], permissions: string[], locationIds: string[] = []) {
+  return [
+    ...accountApi(),
+    http.get(api(`/api/v1/gyms/${gymId}/me`), () => HttpResponse.json({ gymId, gymUserId: 'gu-1', roles, locationIds, permissions })),
+    http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([centar, aerodrom])),
+  ];
+}
+
+async function open(...handlers: ReturnType<typeof gymApi>) {
+  signedIn();
+  server.use(...handlers);
+  const result = await renderRoute('/dashboard/settings');
+  await screen.findByRole('heading', { name: /^Centar/ });
+  return result;
+}
+
+const card = (name: string) => screen.getByRole('heading', { name: new RegExp(`^${name}`) }).closest('[data-slot="card"]') as HTMLElement;
+
+describe('locations and hours', () => {
+  it('shows each location with its hours; days without hours are closed', async () => {
+    await open(...gymApi(['Owner'], ['Locations.Read', 'Locations.Manage', 'LocationHours.Edit']));
+
+    const c = card('Centar');
+    expect(within(c).getByText('06:00–23:00')).toBeInTheDocument();
+    expect(within(c).getAllByText('Closed')).toHaveLength(6);
+    expect(within(c).getByText('Europe/Skopje')).toBeInTheDocument();
+  });
+
+  it('lets the owner add a location', async () => {
+    let body: Record<string, unknown> = {};
+    const user = userEvent.setup();
+    await open(
+      ...gymApi(['Owner'], ['Locations.Read', 'Locations.Manage', 'LocationHours.Edit']),
+      http.post(api(`/api/v1/gyms/${gymId}/locations`), async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...centar, id: 'new' }, { status: 201 });
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add location' }));
+    await user.type(screen.getByLabelText('Name'), 'Karpos');
+    await user.type(screen.getByLabelText(/^Maximum people inside/), '50');
+    await user.click(within(screen.getByRole('heading', { name: 'Add location', level: 2 }).closest('[data-slot="card"]') as HTMLElement).getByRole('button', { name: 'Add location' }));
+
+    await waitFor(() => expect(body).toEqual({ name: 'Karpos', address: null, city: null, timeZone: 'Europe/Skopje', maxCapacity: 50 }));
+  });
+
+  it('lets a manager edit hours only at their own location, and sends the whole week', async () => {
+    let sent: unknown;
+    const user = userEvent.setup();
+    await open(
+      ...gymApi(['Manager'], ['Locations.Read', 'LocationHours.Edit'], [centar.id]),
+      http.put(api(`/api/v1/gyms/${gymId}/locations/${centar.id}/hours`), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(centar);
+      }),
+    );
+
+    expect(screen.queryByRole('button', { name: 'Add location' })).not.toBeInTheDocument();
+    expect(within(card('Aerodrom')).queryByRole('button', { name: /Edit hours/ })).not.toBeInTheDocument();
+    await user.click(within(card('Centar')).getByRole('button', { name: 'Edit hours: Centar' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Saturday' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(sent).toEqual({
+        days: [
+          { dayOfWeek: 'Monday', opensTimeLocal: '06:00', closesTimeLocal: '23:00' },
+          { dayOfWeek: 'Saturday', opensTimeLocal: '07:00', closesTimeLocal: '22:00' },
+        ],
+      }),
+    );
+  });
+
+  it('shows front desk the locations without any edit buttons', async () => {
+    await open(...gymApi(['FrontDesk'], ['Locations.Read', 'CheckIns.Scan'], [centar.id]));
+
+    expect(screen.queryByRole('button', { name: /Edit|Add location|Close location/ })).not.toBeInTheDocument();
+    expect(within(card('Centar')).getByText('You can view this, but changes are made by the owner.')).toBeInTheDocument();
+  });
+});

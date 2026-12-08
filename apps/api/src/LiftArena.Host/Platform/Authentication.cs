@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Persistence;
 
 namespace LiftArena.Host.Platform;
@@ -11,7 +12,10 @@ public static class Authentication
     /// </summary>
     public static IServiceCollection AddAuthenticationPlatform(this IServiceCollection services)
     {
-        services.AddAuthorization();
+        services.AddAuthorizationBuilder()
+            .AddPolicy(AuthorizationPolicies.PlatformAdmin, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireClaim(AuthorizationPolicies.PlatformAdminClaim, "true"));
 
         // Who is calling, for audit columns and tenant resolution. Registered before modules, so it wins over their
         // "nobody" default.
