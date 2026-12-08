@@ -59,7 +59,10 @@ public static class InboxStore
     }
 }
 
-/// <summary>Handles stored inbox messages, with the same locking, retries and backoff as <see cref="OutboxProcessor"/>.</summary>
+/// <summary>
+/// Handles stored inbox messages, with the same short claim transaction, lease, retries, backoff and module isolation
+/// as <see cref="OutboxProcessor"/>.
+/// </summary>
 public sealed partial class InboxProcessor(
     IServiceScopeFactory scopes,
     IEnumerable<IModuleDatabase> modules,
@@ -72,7 +75,16 @@ public sealed partial class InboxProcessor(
         var attempted = 0;
         foreach (var module in modules)
         {
-            attempted += await ProcessModuleBatchAsync(module, cancellationToken);
+            try
+            {
+                attempted += await ProcessModuleBatchAsync(module, cancellationToken);
+            }
+#pragma warning disable CA1031 // One module's failure must not stop the others; it is logged and retried next round.
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+            {
+                LogModuleFailed(ex, module.Schema);
+            }
         }
 
         return attempted;
@@ -84,13 +96,27 @@ public sealed partial class InboxProcessor(
         var db = (DbContext)scope.ServiceProvider.GetRequiredService(module.ContextType);
         var settings = options.Value;
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var messages = await db.Set<InboxMessage>()
-            .FromSqlRaw(
-                MessagingSql.ClaimInbox(module.Schema),
-                new NpgsqlParameter("now", clock.GetUtcNow()),
-                new NpgsqlParameter("limit", settings.BatchSize))
-            .ToListAsync(cancellationToken);
+        // Short claim transaction: lock, count the attempt, lease (see OutboxProcessor).
+        List<InboxMessage> messages;
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            var claimedAt = clock.GetUtcNow();
+            messages = await db.Set<InboxMessage>()
+                .FromSqlRaw(
+                    MessagingSql.ClaimInbox(module.Schema),
+                    new NpgsqlParameter("now", claimedAt),
+                    new NpgsqlParameter("limit", settings.BatchSize))
+                .ToListAsync(cancellationToken);
+
+            foreach (var message in messages)
+            {
+                message.Attempts++;
+                message.NextAttemptAt = claimedAt + settings.LeaseDuration;
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         foreach (var message in messages)
         {
@@ -101,24 +127,26 @@ public sealed partial class InboxProcessor(
             {
                 message.ProcessedAt = now;
                 message.LastError = null;
-                continue;
-            }
-
-            message.Attempts++;
-            message.LastError = OutboxProcessor.Truncate(error);
-            if (message.Attempts >= settings.MaxAttempts)
-            {
-                message.FailedAt = now;
-                LogGaveUp(message.Source, message.Type, message.ExternalKey, message.Attempts);
             }
             else
             {
-                message.NextAttemptAt = now + Backoff.For(message.Attempts);
+                message.LastError = OutboxProcessor.Truncate(error);
+                if (message.Attempts >= settings.MaxAttempts)
+                {
+                    message.FailedAt = now;
+                    LogGaveUp(message.Source, message.Type, message.ExternalKey, message.Attempts);
+                }
+                else
+                {
+                    message.NextAttemptAt = now + Backoff.For(message.Attempts);
+                }
             }
+
+            // One short transaction per message. Not cancellable: the work is done, only its result is being written.
+            await db.SaveChangesAsync(CancellationToken.None);
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return messages.Count;
     }
 
@@ -163,6 +191,9 @@ public sealed partial class InboxProcessor(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Gave up on inbox {Source} '{Type}' ({ExternalKey}) after {Attempts} attempts")]
     private partial void LogGaveUp(string source, string type, string externalKey, int attempts);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Inbox processing failed for module schema {Schema}; other modules continue")]
+    private partial void LogModuleFailed(Exception exception, string schema);
 }
 
 /// <summary>Deletes delivered messages after a while, so the tables stay small. Run daily by a Hangfire job.</summary>
