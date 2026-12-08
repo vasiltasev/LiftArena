@@ -106,7 +106,10 @@ internal sealed partial class RefreshTokens(
     /// </summary>
     private async Task<bool> WithinGracePeriodAsync(RefreshToken token, Guid replacementId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (token.ReplacedAt is not { } replacedAt || now - replacedAt > options.Value.RefreshReuseGracePeriod)
+        // A zero period switches the grace off. (Not just "elapsed > period": `now` is read before waiting for the row
+        // lock, so a refresh that waited behind the one that rotated can see the replacement as slightly in the future.)
+        var grace = options.Value.RefreshReuseGracePeriod;
+        if (grace <= TimeSpan.Zero || token.ReplacedAt is not { } replacedAt || now - replacedAt > grace)
         {
             return false;
         }
