@@ -2,6 +2,7 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using LiftArena.Host.Platform;
 using LiftArena.SharedKernel.Messaging;
+using LiftArena.SharedKernel.Storage;
 using LiftArena.SharedKernel.Persistence;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -132,6 +133,8 @@ public static class RecurringJobs
 {
     public const string MessagingCleanup = "messaging-cleanup";
 
+    public const string UploadsCleanup = "uploads-cleanup";
+
     public static void Register(IRecurringJobManager jobs)
     {
         ArgumentNullException.ThrowIfNull(jobs);
@@ -139,6 +142,7 @@ public static class RecurringJobs
         // Hangfire stores the call (type + method), not a delegate; the CancellationToken argument is replaced by a
         // token that fires when the server shuts down.
         jobs.AddOrUpdate<MessagingCleanupJob>(MessagingCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3));
+        jobs.AddOrUpdate<UploadsCleanupJob>(UploadsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Hourly());
     }
 }
 
@@ -185,6 +189,22 @@ public sealed partial class MessagingCleanupJob(MessagingCleanup cleanup, ILogge
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Messaging cleanup deleted {Count} delivered messages")]
+    private partial void LogDeleted(int count);
+}
+
+/// <summary>
+/// Hourly: deletes uploads nobody confirmed within an hour (the app crashed between upload and confirm, or someone
+/// requested links just to fill storage). Confirmed uploads are copied away and deleted at once (#79).
+/// </summary>
+public sealed partial class UploadsCleanupJob(IFileStorage files, TimeProvider clock, ILogger<UploadsCleanupJob> logger)
+{
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        var deleted = await files.DeleteOlderThanAsync(FileContainers.Uploads, clock.GetUtcNow() - FileContainers.UploadsKeptFor, cancellationToken);
+        LogDeleted(deleted);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Uploads cleanup deleted {Count} unconfirmed uploads")]
     private partial void LogDeleted(int count);
 }
 

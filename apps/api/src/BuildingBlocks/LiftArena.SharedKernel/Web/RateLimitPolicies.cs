@@ -14,4 +14,7 @@ public static class RateLimitPolicies
 
     /// <summary>Emails on request (forgot password, resend confirmation): 5 per minute per IP.</summary>
     public const string AccountEmail = "auth-email";
+
+    /// <summary>Upload links (profile photo, later logos): 10 per minute per signed-in user.</summary>
+    public const string Uploads = "uploads";
 }
