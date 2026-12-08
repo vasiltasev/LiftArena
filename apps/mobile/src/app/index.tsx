@@ -1,8 +1,11 @@
 import { Redirect } from 'expo-router';
+import { useSessionStatus } from '@/auth/session';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 
-/** Start: members who haven't picked a gym go to the gym picker, everyone else to the tabs. */
+/** Start: signed out → welcome; signed in without a gym → gym picker; otherwise the tabs. */
 export default function Index() {
+  const session = useSessionStatus();
   const { gym } = useSelectedGym();
+  if (session === 'signedOut') return <Redirect href="/welcome" />;
   return <Redirect href={gym ? '/home' : '/choose-gym'} />;
 }

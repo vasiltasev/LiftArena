@@ -1,4 +1,4 @@
-import { resolveApiBaseUrl } from './env';
+import { reachableStorageUrl, resolveApiBaseUrl } from './env';
 
 describe('API address', () => {
   it('uses the explicit address when set', () => {
@@ -12,5 +12,18 @@ describe('API address', () => {
   it('falls back to the emulator / simulator host', () => {
     expect(resolveApiBaseUrl(undefined, undefined, 'android')).toBe('http://10.0.2.2:5080');
     expect(resolveApiBaseUrl(undefined, undefined, 'ios')).toBe('http://localhost:5080');
+  });
+});
+
+describe('storage links in development', () => {
+  it("points local Azurite links at the dev PC's address, keeping the signature", () => {
+    expect(reachableStorageUrl('http://127.0.0.1:10000/devstoreaccount1/profile-photos/u/p?sig=a%2Bb', 'http://192.168.1.20:5080')).toBe(
+      'http://192.168.1.20:10000/devstoreaccount1/profile-photos/u/p?sig=a%2Bb',
+    );
+  });
+
+  it('leaves real storage links alone', () => {
+    const url = 'https://liftarena.blob.core.windows.net/profile-photos/u/p?sig=x';
+    expect(reachableStorageUrl(url, 'http://192.168.1.20:5080')).toBe(url);
   });
 });

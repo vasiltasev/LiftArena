@@ -1,24 +1,25 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Controller, useForm } from 'react-hook-form';
+import { Building2, ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { z } from 'zod';
-import { getGetPublicGymQueryOptions } from '@liftarena/shared/api';
-import { errorKey } from '@liftarena/shared/i18n';
+import { getGetPublicGymQueryOptions, useGetMyGyms, type MyGymResponse } from '@liftarena/shared/api';
 import { slugSchema } from '@liftarena/shared/validation';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
+import { TextField } from '@/components/TextField';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { useTheme } from '@/theme/ThemeProvider';
-import { useState } from 'react';
 
 /**
- * Temporary gym picker: type a gym's address (slug) or tap a demo gym. The app looks it up on the real API
- * (GetPublicGym), remembers it and re-themes. Real discovery (QR poster deep link, search by name / city) is #27.
- * Shown in LiftArena's neutral brand, because no gym is chosen yet (DESIGN.md).
+ * Gym picker, also the gym switcher for people in several gyms (design/screens.md). Top: the gyms this person belongs
+ * to, with their roles (GET /me/gyms). Below: open any gym by its address (slug) or a demo gym; real discovery (QR
+ * poster deep link, search by name / city) and joining come in #27. Shown in LiftArena's neutral brand.
  */
 const formSchema = z.object({ slug: slugSchema });
 const demoGyms = ['iron-peak', 'zen-flow'] as const;
@@ -26,15 +27,16 @@ const demoGyms = ['iron-peak', 'zen-flow'] as const;
 export default function ChooseGym() {
   const { t } = useTranslation();
   const { palette } = useTheme();
-  const { selectGym } = useSelectedGym();
+  const { gym: current, selectGym } = useSelectedGym();
   const queryClient = useQueryClient();
+  const myGyms = useGetMyGyms();
   const [lookupError, setLookupError] = useState<unknown>(null);
 
   const {
     control,
     handleSubmit,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<z.infer<typeof formSchema>>({ resolver: zodResolver(formSchema), defaultValues: { slug: '' } });
 
   const open = handleSubmit(async ({ slug }) => {
@@ -48,34 +50,53 @@ export default function ChooseGym() {
     }
   });
 
-  return (
-    <Screen title={t('mobile.chooseGym.title')}>
-      <Text className="font-inter text-base text-muted-foreground">{t('mobile.chooseGym.hint')}</Text>
+  const choose = async (gym: MyGymResponse) => {
+    await selectGym({ id: gym.gymId, slug: gym.slug, name: gym.name });
+    router.replace('/home');
+  };
 
-      <View className="gap-1.5">
-        <Text nativeID="slug-label" className="font-inter-medium text-sm text-foreground">
-          {t('mobile.chooseGym.slugLabel')}
-        </Text>
-        <Controller
-          control={control}
-          name="slug"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              accessibilityLabelledBy="slug-label"
-              value={value}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              onSubmitEditing={() => void open()}
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="iron-peak"
-              placeholderTextColor={palette['--color-text-muted']}
-              className={`min-h-12 rounded-md border bg-surface px-3 font-inter text-base text-foreground ${errors.slug ? 'border-danger-text' : 'border-strong'}`}
-            />
-          )}
-        />
-        {errors.slug?.message && <Text className="font-inter text-sm text-danger-text">{t(errorKey(errors.slug.message))}</Text>}
-      </View>
+  return (
+    <Screen back={current !== null} title={current ? t('account.switchGym') : t('mobile.chooseGym.title')}>
+      {myGyms.isError && <ErrorMessage error={myGyms.error} onRetry={() => void myGyms.refetch()} />}
+      {myGyms.data && myGyms.data.length > 0 && (
+        <View className="gap-2">
+          <Text accessibilityRole="header" className="font-inter-semibold text-lg text-foreground">
+            {t('account.gyms')}
+          </Text>
+          <View className="overflow-hidden rounded-lg border border-border bg-surface">
+            {myGyms.data.map((gym, index) => (
+              <Pressable
+                key={gym.gymId}
+                accessibilityRole="button"
+                accessibilityState={{ selected: gym.gymId === current?.id }}
+                onPress={() => void choose(gym)}
+                className={`min-h-16 flex-row items-center gap-3 px-4 py-3 active:bg-muted ${index > 0 ? 'border-t border-border' : ''}`}
+              >
+                <Building2 size={22} color={palette['--color-text-secondary']} />
+                <View className="flex-1">
+                  <Text className="font-inter-semibold text-base text-foreground">{gym.name}</Text>
+                  <Text className="font-inter text-sm text-muted-foreground" numberOfLines={1}>
+                    {gym.roles.map((role) => t(`account.roles.${role}`)).join(' · ')}
+                    {gym.gymId === current?.id ? ` · ${t('account.currentGym')}` : ''}
+                  </Text>
+                </View>
+                <ChevronRight size={20} color={palette['--color-text-secondary']} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+
+      <Text className="font-inter text-base text-muted-foreground">{t('mobile.chooseGym.hint')}</Text>
+      <TextField
+        control={control}
+        name="slug"
+        label={t('mobile.chooseGym.slugLabel')}
+        placeholder="iron-peak"
+        autoCapitalize="none"
+        autoCorrect={false}
+        onSubmitEditing={() => void open()}
+      />
 
       {lookupError !== null && <ErrorMessage error={lookupError} />}
 

@@ -13,7 +13,7 @@ Native Testing Library.
 2. Start the API so the phone can reach it (it listens on your network, not just this PC):
 
    ```bash
-   docker compose up -d db migrate
+   docker compose up -d db migrate azurite mailpit
    dotnet run --project apps/api/src/LiftArena.Host --launch-profile lan
    ```
 
@@ -27,7 +27,12 @@ Native Testing Library.
    Phone and PC must be on the same Wi-Fi. The app finds the API by itself: Expo Go loads the JavaScript from the dev
    server on your PC, and the API is on the same PC at port 5080 (`src/lib/env.ts`). To use another API, set
    `EXPO_PUBLIC_API_URL`.
-4. In the app, tap a demo gym (`iron-peak` / `zen-flow`, seeded in Development) and switch language / theme in Profile.
+4. Sign in with the demo account `owner@ironpeak.local` / `LiftArena-demo-1`, or register: the confirmation email
+   lands in Mailpit (http://localhost:8025), and its link opens the web app's confirmation page (`pnpm --filter
+   @liftarena/web dev`). Then pick a gym (`iron-peak` / `zen-flow`), and try Profile: photo, details, devices.
+
+   Profile photos go to Azurite on the PC (port 10000). In development the app rewrites `localhost` storage links to
+   the PC's address (`reachableStorageUrl` in `src/lib/env.ts`), so the phone can upload and show them.
 
 | Script | What it does |
 |---|---|
@@ -39,14 +44,16 @@ Native Testing Library.
 
 ```
 src/
-  app/             screens (Expo Router: file = screen, (tabs)/ = the member tab bar)
-  auth/            session: tokens in SecureStore, refresh rotation (ADR 0007)
-  components/      Button, ErrorMessage, Screen, Segmented
+  app/             screens (Expo Router: file = screen; (auth)/ = signed-out screens, (tabs)/ = the member tab bar,
+                   account/ = profile settings pushed from the Profile tab)
+  account/         profile photo: pick, crop, shrink, upload straight to storage
+  auth/            session store (SecureStore, refresh rotation, ADR 0007), sign-in / sign-out helpers
+  components/      Button, ErrorMessage, Screen, Segmented, TextField, DateField, OptionList
   gym/             the selected gym (remembered)
   lib/             API setup, API address, i18n, TanStack Query client
   theme/           ThemeProvider (mode + gym brand as NativeWind variables), gym theme cache
   screens-tests/   screen tests (kept out of src/app, where every file would become a screen)
-  test/            Jest setup (in-memory AsyncStorage and SecureStore)
+  test/            Jest setup (in-memory AsyncStorage and SecureStore, router spies), renderScreen, fake API
 ```
 
 ## How things fit together
@@ -59,7 +66,17 @@ src/
   start (also offline), then refreshed only when the version changed. Until #23 adds branding to the API, a stub
   supplies the demo brands (`stubThemeSource` in `src/theme/gymTheme.ts`).
 - **Tokens (ADR 0007).** Both tokens in SecureStore (Keychain / Keystore), the access token cached in memory. The shared
-  fetcher refreshes once on a 401 (parallel requests share it) and retries. Login endpoints arrive in #19.
+  fetcher refreshes once on a 401 (parallel requests share it) and retries. The session is a small store
+  (`useSessionStatus`: loading → signedIn / signedOut). The root layout is the guard: signed-out people only see the
+  `(auth)` screens, so a session the server ended sends the member to the welcome screen from anywhere.
+- **Auth screens.** Welcome (language, sign in, register) → sign in, or register in three steps (account · personal
+  details · emergency contact) with one form and the shared schema; "Next" validates only the current step. Email
+  links (confirm, reset password) open the web app, so one link works on any device. After sign-in: the gym picker
+  (my gyms from `/me/gyms`, plus open by address) or straight to the tabs when a gym is remembered.
+- **Date of birth** is typed as `DD.MM.YYYY` with automatic dots (faster than scrolling a date wheel back decades,
+  no extra native module) and stored as the API's `YYYY-MM-DD`.
+- **Photo.** Picked and cropped square with `expo-image-picker`, resized to 512 px and re-saved as JPEG with
+  `expo-image-manipulator` (drops EXIF incl. GPS), then the same signed-link upload as the web app.
 - **Languages.** First start follows the phone's language (mk / en, else Macedonian); the choice in Profile is
   remembered. Same translation files as the web app.
 - **Monorepo.** Metro bundles `packages/shared` from source. `metro.config.js` (and `jest.config.js`) force one copy of
