@@ -14,7 +14,7 @@ const ownerAccess = http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
 async function open(...handlers: Parameters<typeof server.use>) {
   signedIn();
   server.use(...handlers, ownerAccess, ...accountApi());
-  const result = await renderRoute('/dashboard/settings');
+  const result = await renderRoute('/dashboard/settings/branding');
   await screen.findByRole('heading', { name: 'Branding' });
   return result;
 }

@@ -8,6 +8,7 @@ import { requiredText } from '@liftarena/shared/validation';
 import { describedBy, Field, Select } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { timeZones } from '@/lib/timeZones';
 
 /** Same limits as the API's validator; the API stays the authority. Capacity is text here (an empty field = no limit). */
 const schema = z.object({
@@ -19,12 +20,6 @@ const schema = z.object({
 });
 
 export type LocationFormValues = z.infer<typeof schema>;
-
-/** IANA zones the browser knows, North Macedonia's first (most gyms), then the rest alphabetically. */
-function timeZones(): string[] {
-  const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
-  return ['Europe/Skopje', ...all.filter((zone) => zone !== 'Europe/Skopje')];
-}
 
 export function toFormValues(location?: LocationResponse): LocationFormValues {
   return {

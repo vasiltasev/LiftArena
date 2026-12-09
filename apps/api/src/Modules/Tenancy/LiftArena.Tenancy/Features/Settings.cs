@@ -13,6 +13,12 @@ using Npgsql;
 
 namespace LiftArena.Tenancy.Features;
 
+/// <param name="Version">Also sent as the ETag; in the body too, so clients that can't read headers can send If-Match.</param>
+internal sealed record GymSettingsResponse(GymSettingsValues Settings, uint Version)
+{
+    public static GymSettingsResponse From(GymSettings s) => new(s.ToValues(), s.Version);
+}
+
 internal sealed class GymSettingsValidator : AbstractValidator<GymSettingsValues>
 {
     public GymSettingsValidator()
@@ -52,14 +58,14 @@ internal static class SettingsEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
 
-    private static async Task<Ok<GymSettingsValues>> GetAsync(ITenantContext tenant, TenancyDbContext db, HttpResponse response, CancellationToken cancellationToken)
+    private static async Task<Ok<GymSettingsResponse>> GetAsync(ITenantContext tenant, TenancyDbContext db, HttpResponse response, CancellationToken cancellationToken)
     {
         var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? GymSettings.Defaults(tenant.GymId!.Value);
         ETags.Set(response, settings.Version);
-        return TypedResults.Ok(settings.ToValues());
+        return TypedResults.Ok(GymSettingsResponse.From(settings));
     }
 
-    private static async Task<Results<Ok<GymSettingsValues>, ProblemHttpResult>> UpdateAsync(
+    private static async Task<Results<Ok<GymSettingsResponse>, ProblemHttpResult>> UpdateAsync(
         GymSettingsValues request, ITenantContext tenant, TenancyDbContext db, HttpRequest http, CancellationToken cancellationToken)
     {
         if (!ETags.TryReadIfMatch(http, out var expected))
@@ -104,6 +110,6 @@ internal static class SettingsEndpoints
         }
 
         ETags.Set(http.HttpContext.Response, settings.Version);
-        return TypedResults.Ok(settings.ToValues());
+        return TypedResults.Ok(GymSettingsResponse.From(settings));
     }
 }

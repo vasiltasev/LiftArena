@@ -939,7 +939,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GymSettingsValues"
+                  "$ref": "#/components/schemas/GymSettingsResponse"
                 }
               }
             }
@@ -989,7 +989,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GymSettingsValues"
+                  "$ref": "#/components/schemas/GymSettingsResponse"
                 }
               }
             }
@@ -1811,6 +1811,22 @@
           "Specialist",
           "Member"
         ]
+      },
+      "GymSettingsResponse": {
+        "required": [
+          "settings",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/GymSettingsValues"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        }
       },
       "GymSettingsValues": {
         "required": [

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { SetupChecklist } from './SetupChecklist';
 
 /** Placeholder home. The badges double as a quick visual check of the status colours in both modes. */
 export default function DashboardHome() {
@@ -9,6 +10,7 @@ export default function DashboardHome() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t('dashboard.title')}</h1>
+      <SetupChecklist />
       <Card>
         <CardHeader>
           <CardTitle>{t('common.appName')}</CardTitle>

@@ -170,7 +170,9 @@
       "Suspended": "Suspended",
       "Cancelled": "Cancelled"
     },
-    "membershipSuspended": "Your access is suspended"
+    "membershipSuspended": "Your access is suspended",
+    "createGym": "Create a gym",
+    "createGymHint": "Own or run a gym? Set it up in a few minutes, free for 14 days."
   },
   "settings": {
     "title": "Settings",
@@ -230,13 +232,74 @@
     "sampleChip": "Premium",
     "sampleNew": "New",
     "contrastWarning": "Text on this primary color reaches only {{ratio}}:1 contrast (4.5:1 is recommended). A darker or lighter shade will be easier to read. You can still save.",
-    "contrastOk": "Text on the primary color is readable ({{ratio}}:1)."
+    "contrastOk": "Text on the primary color is readable ({{ratio}}:1).",
+    "general": "General",
+    "generalHint": "Your gym's name, tagline, time zone and language.",
+    "tagline": "Tagline",
+    "taglineHint": "One sentence for your public page, e.g. \"Strength and conditioning in the center of Skopje\".",
+    "pageAddress": "Address of the gym page",
+    "slugFixed": "The address can't be changed: printed QR posters and shared links point to it.",
+    "rules": "Rules",
+    "rulesHint": "How LiftArena handles payments and check-ins at your gym.",
+    "paymentGrace": "Grace period after a failed payment (days)",
+    "paymentGraceHint": "Members can still enter for this many days while their payment is retried.",
+    "autoCheckout": "A check-in counts as \"in the gym\" for (minutes)",
+    "autoCheckoutHint": "Members only scan when they arrive. This sets how long they count towards the live occupancy.",
+    "showOccupancy": "Show members how many people are in the gym",
+    "rulesLater": "Booking, cancellation and no-show rules appear here once class scheduling is available.",
+    "number": "Enter a whole number."
   },
   "dashboard": {
     "title": "Dashboard",
     "placeholder": "Pages appear here as features are built.",
     "readOnlyTitle": "This gym is read-only",
     "readOnlyBody": "Its subscription isn't active, so you can look at everything but not change anything. Your data is kept."
+  },
+  "setup": {
+    "title": "Set up your gym",
+    "stepOf": "Step {{current}} of {{total}}",
+    "steps": {
+      "details": "Gym details",
+      "branding": "Branding",
+      "location": "Location and hours",
+      "catalog": "Services and offers",
+      "payments": "Payments",
+      "waiver": "Waiver",
+      "staff": "Invite staff"
+    },
+    "status": {
+      "Done": "Done",
+      "Todo": "To do",
+      "ComingSoon": "Coming soon"
+    },
+    "createTitle": "Create your gym",
+    "createSubtitle": "Free for 14 days, no card needed. You can change everything later.",
+    "name": "Gym name",
+    "slug": "Address of your gym's page",
+    "slugHint": "Latin letters, digits and hyphens. It can't be changed later, because printed QR posters will point to it.",
+    "slugChecking": "Checking the address…",
+    "slugAvailable": "This address is free.",
+    "timeZone": "Time zone",
+    "language": "Default language",
+    "languageHint": "For emails to people who haven't chosen a language.",
+    "create": "Create gym",
+    "created": "Your gym is created. Your 14-day free trial starts now.",
+    "memberHint": "Want to train at a gym instead? Get the LiftArena app and find your gym there.",
+    "comingSoonTitle": "This step is coming soon",
+    "comingSoon": {
+      "catalog": "Here you'll start from a template (gym access, training with a trainer, personal training) and set your own names and prices.",
+      "payments": "Here you'll connect Stripe for card payments, or choose to take only cash and bank transfers.",
+      "waiver": "Here you'll write the waiver members sign before their first visit.",
+      "staff": "Here you'll invite your managers, front desk, trainers and specialists by email."
+    },
+    "comingSoonHint": "You can continue now and come back to it from the checklist on your dashboard.",
+    "next": "Next",
+    "skip": "Skip for now",
+    "finish": "Go to the dashboard",
+    "checklistTitle": "Finish setting up {{gym}}",
+    "checklistHint": "Your gym page goes live for members once payments and the waiver are set up.",
+    "continue": "Continue setup",
+    "openStep": "Open"
   },
   "kiosk": {
     "scan": "Scan your QR code",

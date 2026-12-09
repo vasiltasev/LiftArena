@@ -35,6 +35,16 @@ export const routes: RouteObject[] = [
         element: <RequireAuth />,
         children: [
           {
+            // Onboarding wizard (#22): its own plain frame, outside the dashboard.
+            path: 'setup',
+            lazy: page(() => import('@/pages/setup/SetupLayout')),
+            children: [
+              { index: true, element: <Navigate to="new" replace /> },
+              { path: 'new', lazy: page(() => import('@/pages/setup/CreateGymPage')) },
+              { path: ':gymId/:step?', lazy: page(() => import('@/pages/setup/SetupWizard')) },
+            ],
+          },
+          {
             path: 'dashboard',
             lazy: page(() => import('@/pages/dashboard/DashboardLayout')),
             children: [
@@ -44,7 +54,9 @@ export const routes: RouteObject[] = [
                 path: 'settings',
                 lazy: page(() => import('@/pages/dashboard/settings/SettingsLayout')),
                 children: [
-                  { index: true, element: <Navigate to="branding" replace /> },
+                  { index: true, element: <Navigate to="general" replace /> },
+                  { path: 'general', lazy: page(() => import('@/pages/dashboard/settings/GeneralPage')) },
+                  { path: 'rules', lazy: page(() => import('@/pages/dashboard/settings/RulesPage')) },
                   { path: 'branding', lazy: page(() => import('@/pages/dashboard/settings/BrandingPage')) },
                   { path: 'locations', lazy: page(() => import('@/pages/dashboard/settings/LocationsPage')) },
                 ],

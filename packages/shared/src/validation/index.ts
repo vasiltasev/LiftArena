@@ -13,6 +13,30 @@ export const slugSchema = z
   .max(50, 'tenancy.slug_invalid')
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'tenancy.slug_invalid');
 
+export { slugFromName, slugMaxLength } from './slug';
+
+/** IANA names the API accepts ("Europe/Skopje"); the forms pick from the browser's list, so only "chosen" is checked. */
+const timeZoneSchema = z.string().min(1, 'tenancy.time_zone_invalid');
+const gymLanguageSchema = z.enum(['mk', 'en'], { error: 'tenancy.language_invalid' });
+
+/** Onboarding step 1 (POST /gyms). Reserved and taken addresses are only known by the API. */
+export const createGymSchema = z.object({
+  name: z.string().trim().min(1, 'common.required').max(100, 'common.too_long'),
+  slug: z.string().trim().pipe(z.string().min(3, 'tenancy.slug_invalid').max(50, 'tenancy.slug_invalid').regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'tenancy.slug_invalid')),
+  defaultTimeZone: timeZoneSchema,
+  defaultLanguage: gymLanguageSchema,
+});
+export type CreateGymValues = z.infer<typeof createGymSchema>;
+
+/** Settings → General and step 1 when coming back (PATCH /gyms/{id}). The slug is shown, never edited. */
+export const gymDetailsSchema = z.object({
+  name: z.string().trim().min(1, 'common.required').max(100, 'common.too_long'),
+  tagline: z.string().trim().max(200, 'common.too_long'),
+  defaultTimeZone: timeZoneSchema,
+  defaultLanguage: gymLanguageSchema,
+});
+export type GymDetailsValues = z.infer<typeof gymDetailsSchema>;
+
 export const emailSchema = z.email('common.email_invalid');
 
 /** E.164, e.g. +38970123456 (needed for SMS). */
