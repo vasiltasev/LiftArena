@@ -10,13 +10,26 @@ import { useTheme } from '@/theme/ThemeProvider';
  * Page frame: safe areas (notch, home indicator), scrolling that stays clear of the keyboard, standard padding, an
  * optional title and an optional back button (pushed screens such as account settings).
  */
-export function Screen({ title, subtitle, back, children }: { title?: string; subtitle?: string; back?: boolean; children?: ReactNode }) {
+/** `scrollEnabled: false` pauses scrolling, e.g. while a finger draws on a signature pad. */
+export function Screen({
+  title,
+  subtitle,
+  back,
+  scrollEnabled = true,
+  children,
+}: {
+  title?: string;
+  subtitle?: string;
+  back?: boolean;
+  scrollEnabled?: boolean;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   const { palette } = useTheme();
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-canvas">
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="gap-4 p-4 pb-10" keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerClassName="gap-4 p-4 pb-10" keyboardShouldPersistTaps="handled" scrollEnabled={scrollEnabled}>
           {back && (
             <Pressable
               accessibilityRole="button"
