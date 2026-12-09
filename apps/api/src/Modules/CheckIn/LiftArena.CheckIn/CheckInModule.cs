@@ -31,6 +31,7 @@ public static class CheckInModule
         ArgumentNullException.ThrowIfNull(groups);
         CredentialEndpoints.Map(groups.Gym);
         CheckInEndpoints.Map(groups.Gym);
+        KioskEndpoints.Map(groups.Gym, groups.Kiosk);
         return groups;
     }
 }

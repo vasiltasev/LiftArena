@@ -49,10 +49,11 @@ export function useDeskCheckIn(gymId: string, locationId: string | undefined, se
   return { result, scan, manual, error: scan.error ?? manual.error };
 }
 
-export function Scanner({ onCode, busy }: { onCode: (code: string) => void; busy: boolean }) {
+/** `kiosk`: the camera starts at once and stays on, and the field is only for USB scanners (no button). */
+export function Scanner({ onCode, busy, kiosk = false }: { onCode: (code: string) => void; busy: boolean; kiosk?: boolean }) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState('');
-  const [camera, setCamera] = useState(false);
+  const [camera, setCamera] = useState(kiosk);
   const [cameraError, setCameraError] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -124,10 +125,13 @@ export function Scanner({ onCode, busy }: { onCode: (code: string) => void; busy
             autoComplete="off"
           />
         </div>
-        <Button type="submit" disabled={busy || !typed.trim()}>
-          {t('checkin.checkCode')}
-        </Button>
+        {!kiosk && (
+          <Button type="submit" disabled={busy || !typed.trim()}>
+            {t('checkin.checkCode')}
+          </Button>
+        )}
       </form>
+      {!kiosk && (
       <Button
         variant="outline"
         onClick={() => {
@@ -138,6 +142,7 @@ export function Scanner({ onCode, busy }: { onCode: (code: string) => void; busy
         {camera ? <CameraOff aria-hidden /> : <Camera aria-hidden />}
         {camera ? t('checkin.cameraOff') : t('checkin.cameraOn')}
       </Button>
+      )}
       {cameraError && (
         <p role="alert" className="text-sm text-danger-text">
           {t('checkin.cameraError')}

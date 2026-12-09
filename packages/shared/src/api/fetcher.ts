@@ -159,7 +159,9 @@ async function send(url: string, init: RequestInit): Promise<Response & { sentTo
     headers.set('Accept-Language', language);
   }
 
-  const token = await config.getAccessToken?.();
+  // A caller with its own credentials (a kiosk's "Authorization: Kiosk ...") keeps them: no user token is added, and a
+  // 401 then means "this kiosk was revoked", not "refresh the user's session".
+  const token = headers.has('Authorization') ? null : await config.getAccessToken?.();
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }

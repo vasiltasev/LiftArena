@@ -66,6 +66,65 @@ namespace LiftArena.CheckIn.Persistence.Migrations
                     b.ToTable("checkin_credentials", "checkin");
                 });
 
+            modelBuilder.Entity("LiftArena.CheckIn.Domain.CheckInDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<DateTimeOffset?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("PairedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paired_at");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<string>("TokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checkin_devices");
+
+                    b.ToTable("checkin_devices", "checkin");
+                });
+
             modelBuilder.Entity("LiftArena.CheckIn.Domain.CheckInRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -148,6 +207,46 @@ namespace LiftArena.CheckIn.Persistence.Migrations
                         .HasDatabaseName("ix_check_ins_location_id_checked_in_at");
 
                     b.ToTable("check_ins", "checkin");
+                });
+
+            modelBuilder.Entity("LiftArena.CheckIn.Domain.KioskPairingCode", b =>
+                {
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DeviceGymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_gym_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("CodeHash")
+                        .HasName("pk_kiosk_pairing_codes");
+
+                    b.HasIndex("DeviceId")
+                        .HasDatabaseName("ix_kiosk_pairing_codes_device_id");
+
+                    b.ToTable("kiosk_pairing_codes", "checkin");
                 });
 
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.InboxMessage", b =>

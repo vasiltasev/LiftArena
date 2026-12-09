@@ -38,7 +38,7 @@ public static class RateLimiting
                 // Scans count per desk person or kiosk device (a busy reception shares one IP).
                 var perUser = policy is RateLimitPolicies.Uploads or RateLimitPolicies.CreateGym or RateLimitPolicies.Scan;
                 options.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
-                    perUser && (http.User.FindFirst("sub") ?? http.User.FindFirst("kiosk_device"))?.Value is { } who
+                    perUser && (http.User.FindFirst("sub")?.Value ?? KioskDevice(http)) is { } who
                         ? $"user:{who}"
                         : http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = windowLength, QueueLimit = 0 }));
@@ -63,5 +63,22 @@ public static class RateLimiting
         });
 
         return services;
+    }
+
+    /// <summary>
+    /// A kiosk's partition: the "gymId.deviceId" part of "Authorization: Kiosk gymId.deviceId.secret". The limiter runs
+    /// before the token is checked, so a forged header only gets its own (equally limited) bucket.
+    /// </summary>
+    private static string? KioskDevice(HttpContext http)
+    {
+        var header = http.Request.Headers.Authorization.ToString();
+        if (!header.StartsWith("Kiosk ", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var token = header["Kiosk ".Length..].Trim();
+        var lastDot = token.LastIndexOf('.');
+        return lastDot > 0 ? $"kiosk:{token[..lastDot]}" : null;
     }
 }

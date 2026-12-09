@@ -53,6 +53,9 @@ public static class Permissions
     public const string OwnCheckInCode = "CheckIn.OwnCode";
 
     public const string CheckInsScan = "CheckIns.Scan";
+
+    /// <summary>Register, re-pair and revoke kiosks (at the person's own locations for Managers).</summary>
+    public const string KiosksManage = "Kiosks.Manage";
     public const string PaymentsRecord = "Payments.Record";
     public const string PaymentsRefund = "Payments.Refund";
 
@@ -92,6 +95,7 @@ public static class RolePermissions
         [Permissions.WaiverSign] = Everyone,
         [Permissions.OwnCheckInCode] = Everyone,
         [Permissions.CheckInsScan] = Desk,
+        [Permissions.KiosksManage] = Management,
         [Permissions.PaymentsRecord] = Desk,
         [Permissions.PaymentsRefund] = Management,
         [Permissions.BillingManage] = OwnerOnly,
