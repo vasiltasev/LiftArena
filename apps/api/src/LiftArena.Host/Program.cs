@@ -6,6 +6,7 @@ using LiftArena.Host.Worker;
 using LiftArena.Identity;
 using LiftArena.Billing;
 using LiftArena.Notifications;
+using LiftArena.Waivers;
 using LiftArena.Tenancy;
 using Serilog;
 
@@ -32,6 +33,7 @@ try
     builder.Services.AddTenancyModule();
     builder.Services.AddNotificationsModule();
     builder.Services.AddBillingModule();
+    builder.Services.AddWaiversModule();
 
     var app = builder.Build();
 
@@ -53,7 +55,8 @@ try
     app.MapApiGroups()
         .MapIdentityEndpoints()
         .MapTenancyEndpoints()
-        .MapBillingEndpoints();
+        .MapBillingEndpoints()
+        .MapWaiversEndpoints();
 
     app.MapJobsDashboard();
 

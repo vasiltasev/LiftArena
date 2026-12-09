@@ -7,7 +7,7 @@ namespace LiftArena.SharedKernel.UnitTests;
 public class PermissionTests
 {
     private static readonly string[] OwnerOnly =
-        [Permissions.GymEdit, Permissions.OnboardingRead, Permissions.BrandingEdit, Permissions.LocationsManage, Permissions.StaffAssignRoles, Permissions.BillingManage];
+        [Permissions.GymEdit, Permissions.OnboardingRead, Permissions.BrandingEdit, Permissions.LocationsManage, Permissions.StaffAssignRoles, Permissions.BillingManage, Permissions.WaiverManage];
 
     [Fact]
     public void Owner_can_do_everything()
@@ -42,13 +42,13 @@ public class PermissionTests
     [InlineData(GymRole.Specialist)]
     public void Trainers_and_specialists_only_read_the_gym_its_locations_and_its_catalog(GymRole role)
     {
-        RolePermissions.For([role]).ShouldBe([Permissions.CatalogRead, Permissions.GymRead, Permissions.LocationsRead, Permissions.OwnPlansRead]);
+        RolePermissions.For([role]).ShouldBe([Permissions.CatalogRead, Permissions.GymRead, Permissions.LocationsRead, Permissions.OwnPlansRead, Permissions.WaiverSign]);
     }
 
     [Fact]
     public void Members_only_read_their_own_plans()
     {
-        RolePermissions.For([GymRole.Member]).ShouldBe([Permissions.OwnPlansRead]);
+        RolePermissions.For([GymRole.Member]).ShouldBe([Permissions.OwnPlansRead, Permissions.WaiverSign]);
     }
 
     [Fact]

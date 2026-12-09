@@ -982,13 +982,13 @@ erDiagram
         uuid WaiverTemplateId FK
         int Version
         text SignedName
-        text SignatureImageUrl
+        text SignatureBlob "SVG built by the server from drawn strokes; null = typed name (web)"
         text ContentHash "SHA-256 of the exact text signed"
         text GuardianName "under 18"
-        text GuardianSignatureUrl
+        text GuardianSignatureBlob
         timestamptz SignedAt
         text IpAddress
-        text PdfUrl
+        text PdfBlob "private container, made in the background"
     }
     Exercise {
         uuid Id PK
