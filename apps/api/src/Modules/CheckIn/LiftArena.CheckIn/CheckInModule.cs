@@ -21,6 +21,7 @@ public static class CheckInModule
         }
 
         services.AddModuleDbContext<CheckInDbContext>(CheckInDbContext.SchemaName);
+        services.AddScoped<CheckInGate>();
         services.AddValidatorsFromAssembly(typeof(CheckInModule).Assembly, includeInternalTypes: true);
         return services;
     }
@@ -29,6 +30,7 @@ public static class CheckInModule
     {
         ArgumentNullException.ThrowIfNull(groups);
         CredentialEndpoints.Map(groups.Gym);
+        CheckInEndpoints.Map(groups.Gym);
         return groups;
     }
 }

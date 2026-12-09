@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -7,8 +7,8 @@ import { renderRoute } from '@/test/render';
 import { api, server } from '@/test/server';
 
 const gymId = ironPeak.gymId;
-const access = (permissions: string[], roles = ['Manager']) =>
-  http.get(api(`/api/v1/gyms/${gymId}/me`), () => HttpResponse.json({ gymId, gymUserId: 'gu-me', roles, locationIds: [], permissions, gymReadOnly: false }));
+const access = (permissions: string[], roles = ['Manager'], locationIds: string[] = []) =>
+  http.get(api(`/api/v1/gyms/${gymId}/me`), () => HttpResponse.json({ gymId, gymUserId: 'gu-me', roles, locationIds, permissions, gymReadOnly: false }));
 const manager = ['Members.Read', 'Members.Edit', 'Settings.Manage', 'CheckIns.Scan'];
 const person = (i: number, over: Record<string, unknown> = {}) => ({
   gymUserId: `gu-${i}`, userId: `u-${i}`, firstName: `Name${i}`, lastName: `Last${i}`, email: `p${i}@example.com`, phoneNumber: '+38970111222',
@@ -55,7 +55,7 @@ describe('members list', () => {
 
   it('front desk staff land on the Front desk page; managers keep the home page', async () => {
     signedIn();
-    server.use(access(['Members.Read', 'CheckIns.Scan'], ['FrontDesk']), ...accountApi());
+    server.use(access(['Members.Read', 'CheckIns.Scan'], ['FrontDesk'], ['loc-1']), ...accountApi());
     const { router } = await renderRoute('/dashboard');
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard/front-desk'));
@@ -116,10 +116,13 @@ describe('member detail', () => {
   it('front desk reads but doesn’t edit or suspend', async () => {
     signedIn();
     server.use(
-      access(['Members.Read', 'CheckIns.Scan'], ['FrontDesk']),
+      access(['Members.Read', 'CheckIns.Scan'], ['FrontDesk'], ['loc-1']),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1`), () => HttpResponse.json(detail({ notes: 'Knee injury' }))),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json([])),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/waiver`), () => HttpResponse.json({ needsSignature: true, isMinor: false, active: { id: 'w-1', version: 1, title: 'Waiver', body: 'Text', requiresResign: false, publishedAt: '2026-12-01T10:00:00Z' }, signed: null })),
+      http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([{ id: 'loc-1', name: 'Centar', address: null, city: null, timeZone: 'Europe/Skopje', maxCapacity: null, isActive: true, hours: [] }])),
+      http.get(api(`/api/v1/gyms/${gymId}/checkins/services`), () => HttpResponse.json([{ id: 's-1', name: 'Gym access' }])),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/checkin-status`), () => HttpResponse.json({ canEnter: false, denialReason: 'WaiverNotSigned', inGracePeriod: false })),
       ...accountApi(),
     );
     await renderRoute('/dashboard/members/gu-1');
@@ -130,7 +133,10 @@ describe('member detail', () => {
     expect(await screen.findByText('No memberships yet.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sell offer' })).not.toBeInTheDocument(); // no Payments.Record here
     expect(await screen.findByText(/Not signed yet: check-in will be refused/)).toBeInTheDocument();
-    const later = screen.getByText('Check-ins').closest('div')!;
-    expect(within(later.parentElement!).getByText('Coming soon')).toBeInTheDocument();
+    // The check-in card at a glance (#43): why they'd be refused here, and the desk's buttons.
+    expect(await screen.findByText(/The waiver isn't signed yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset QR code' })).toBeInTheDocument();
+    expect(screen.queryByText('Coming soon')).not.toBeInTheDocument();
   });
 });

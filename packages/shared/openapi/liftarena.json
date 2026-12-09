@@ -2381,6 +2381,391 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/checkins/scan": {
+      "post": {
+        "tags": [
+          "Check-in"
+        ],
+        "summary": "Check a member in from their QR code (desk camera or USB scanner)",
+        "operationId": "ScanCheckIn",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/checkins/manual": {
+      "post": {
+        "tags": [
+          "Check-in"
+        ],
+        "summary": "Check a member in by name (dead phone); recorded as manual, with who did it",
+        "operationId": "ManualCheckIn",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualCheckInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/members/{gymUserId}/checkin-status": {
+      "get": {
+        "tags": [
+          "Check-in"
+        ],
+        "summary": "Would this member be let in here now? (nothing is recorded)",
+        "operationId": "GetMemberCheckInStatus",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gymUserId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "serviceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInStatusResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/checkins": {
+      "get": {
+        "tags": [
+          "Check-in"
+        ],
+        "summary": "Recent check-ins at a location, newest first (cursor)",
+        "operationId": "ListCheckIns",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/locations/{locationId}/occupancy": {
+      "get": {
+        "tags": [
+          "Check-in"
+        ],
+        "summary": "People in now: check-ins within the gym's auto check-out time",
+        "operationId": "GetOccupancy",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccupancyResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/checkins/services": {
+      "get": {
+        "tags": [
+          "Check-in"
+        ],
+        "summary": "Access services a scan can check (the first one is the default)",
+        "operationId": "GetCheckInServices",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceSummary"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/staff": {
       "get": {
         "tags": [
@@ -4843,6 +5228,155 @@
           }
         }
       },
+      "CheckInMethod": {
+        "enum": [
+          "QrFrontDesk",
+          "QrKiosk",
+          "Manual"
+        ]
+      },
+      "CheckInPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInResponse"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CheckInPerson": {
+        "required": [
+          "gymUserId",
+          "firstName",
+          "lastName",
+          "photoUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "gymUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
+          }
+        }
+      },
+      "CheckInResponse": {
+        "required": [
+          "id",
+          "locationId",
+          "checkedInAt",
+          "method",
+          "result",
+          "denialReason",
+          "isReentry",
+          "inGracePeriod",
+          "person"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkedInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "$ref": "#/components/schemas/CheckInMethod"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CheckInResult"
+          },
+          "denialReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DenialReason"
+              }
+            ]
+          },
+          "isReentry": {
+            "type": "boolean"
+          },
+          "inGracePeriod": {
+            "type": "boolean"
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckInPerson"
+              }
+            ]
+          }
+        }
+      },
+      "CheckInResult": {
+        "enum": [
+          "Allowed",
+          "Denied"
+        ]
+      },
+      "CheckInStatusResponse": {
+        "required": [
+          "canEnter",
+          "denialReason",
+          "inGracePeriod"
+        ],
+        "type": "object",
+        "properties": {
+          "canEnter": {
+            "type": "boolean"
+          },
+          "denialReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DenialReason"
+              }
+            ]
+          },
+          "inGracePeriod": {
+            "type": "boolean"
+          }
+        }
+      },
       "ConfirmEmailRequest": {
         "required": [
           "userId",
@@ -5019,6 +5553,22 @@
             "type": "string"
           }
         }
+      },
+      "DenialReason": {
+        "enum": [
+          "InvalidCode",
+          "ExpiredCode",
+          "AlreadyUsed",
+          "AccountSuspended",
+          "WaiverNotSigned",
+          "NoAccessService",
+          "NoActiveMembership",
+          "PaymentOverdue",
+          "MembershipFrozen",
+          "NotValidAtThisLocation",
+          "AllowanceUsedUp",
+          null
+        ]
       },
       "DraftRequest": {
         "required": [
@@ -5656,6 +6206,31 @@
           }
         }
       },
+      "ManualCheckInRequest": {
+        "required": [
+          "gymUserId",
+          "locationId",
+          "serviceId"
+        ],
+        "type": "object",
+        "properties": {
+          "gymUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "MemberDetailResponse": {
         "required": [
           "gymUserId",
@@ -6044,6 +6619,28 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "OccupancyResponse": {
+        "required": [
+          "locationId",
+          "peopleIn",
+          "windowMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "peopleIn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "windowMinutes": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -6813,6 +7410,30 @@
           }
         }
       },
+      "ScanRequest": {
+        "required": [
+          "code",
+          "locationId",
+          "serviceId"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "SellPlanRequest": {
         "required": [
           "planId",
@@ -6889,6 +7510,22 @@
           },
           "isActive": {
             "type": "boolean"
+          }
+        }
+      },
+      "ServiceSummary": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

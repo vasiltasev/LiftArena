@@ -1,0 +1,187 @@
+using LiftArena.Billing.Contracts;
+using LiftArena.CheckIn.Persistence;
+using LiftArena.SharedKernel.Tenancy;
+using LiftArena.Tenancy.Contracts;
+using LiftArena.Waivers.Contracts;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace LiftArena.CheckIn.Domain;
+
+/// <summary>Who is scanning and where: the desk person (front desk) or the device (kiosk), the location, the service.</summary>
+internal sealed record Attempt(CheckInMethod Method, Guid LocationId, Guid? ServiceId, Guid? ScannedByGymUserId, Guid? DeviceId);
+
+/// <summary>
+/// The door (#41, #43, ADR 0006). The order matters and is the same for every way in:
+/// <list type="number">
+/// <item>code: signature, this person at this gym, current version (a reset phone's codes fail), fresh window;</item>
+/// <item>not used before: the window is claimed first with one atomic UPDATE, so two scans of one code can't both pass;</item>
+/// <item>person active at the gym, waiver signed;</item>
+/// <item>the service (the location's Access service unless the scan names one);</item>
+/// <item>same local day, same service, already let in: in again without a second visit (day passes, popping out);</item>
+/// <item>otherwise Billing decides and records the use (CanUse, ADR 0003).</item>
+/// </list>
+/// Every attempt is saved, denied ones too; a code that isn't this gym's reveals no person.
+/// </summary>
+internal sealed class CheckInGate(
+    CheckInDbContext db,
+    ITenantContext tenant,
+    ITenancyApi tenancy,
+    IBillingApi billing,
+    IWaiversApi waivers,
+    IOptions<CheckInOptions> options,
+    TimeProvider clock)
+{
+    public async Task<CheckInRecord> ScanAsync(string code, Attempt attempt, CancellationToken cancellationToken)
+    {
+        var record = Start(attempt);
+        var parsed = QrCodes.Parse(code);
+        if (parsed is not { Purpose: CodePurpose.Entry } || !QrCodes.HasValidSignature(parsed, options.Value.MasterKeyBytes))
+        {
+            return await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken);
+        }
+
+        // Row-level security: another gym's member has no credential here, so their (valid) code is just invalid.
+        var credential = await db.Credentials.FirstOrDefaultAsync(c => c.GymUserId == parsed.GymUserId, cancellationToken);
+        if (credential is null)
+        {
+            return await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken);
+        }
+
+        record.For(parsed.GymUserId, attempt.ServiceId);
+        if (credential.CredentialVersion != parsed.Version)
+        {
+            return await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken); // the phone was reset: shown with the person
+        }
+
+        if (!QrCodes.IsFresh(parsed, record.CheckedInAt))
+        {
+            return await SaveAsync(record.Deny(DenialReason.ExpiredCode), cancellationToken);
+        }
+
+        // One atomic statement claims the window: of two scans of one code at the same moment, exactly one updates the row.
+        // (Same idea as booking the last spot in a class.) Older windows of this person are refused from then on.
+        var claimed = await db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE checkin.checkin_credentials
+            SET last_used_window = {parsed.Window}, updated_at = {record.CheckedInAt}
+            WHERE gym_user_id = {parsed.GymUserId} AND credential_version = {parsed.Version} AND last_used_window < {parsed.Window}
+            """,
+            cancellationToken);
+        if (claimed == 0)
+        {
+            return await SaveAsync(record.Deny(DenialReason.AlreadyUsed), cancellationToken);
+        }
+
+        return await DecideAsync(record, parsed.GymUserId, attempt, cancellationToken);
+    }
+
+    /// <summary>The desk checks someone in by name (dead phone). Null when the person isn't at this gym.</summary>
+    public async Task<CheckInRecord?> ManualAsync(Guid gymUserId, Attempt attempt, CancellationToken cancellationToken)
+    {
+        if (await tenancy.GetGymUserAsync(tenant.GymId!.Value, gymUserId, cancellationToken) is null)
+        {
+            return null;
+        }
+
+        return await DecideAsync(Start(attempt).For(gymUserId, attempt.ServiceId), gymUserId, attempt, cancellationToken);
+    }
+
+    /// <summary>What a check-in would answer now, without recording anything (the desk's status card).</summary>
+    public async Task<(DenialReason? Denial, bool InGracePeriod)> PreviewAsync(Guid gymUserId, Guid locationId, Guid? serviceId, CancellationToken cancellationToken)
+    {
+        var gymId = tenant.GymId!.Value;
+        if (await PersonDenialAsync(gymId, gymUserId, cancellationToken) is { } denied)
+        {
+            return (denied, false);
+        }
+
+        if (await ServiceAsync(serviceId, cancellationToken) is not { } service)
+        {
+            return (DenialReason.NoAccessService, false);
+        }
+
+        if (await EarlierTodayAsync(gymId, gymUserId, service, locationId, clock.GetUtcNow(), cancellationToken) is not null)
+        {
+            return (null, false);
+        }
+
+        var decision = await billing.CanUseAsync(gymUserId, service, locationId, clock.GetUtcNow(), cancellationToken);
+        return decision.Allowed ? (null, decision.InGracePeriod) : (Map(decision.Denial), false);
+    }
+
+    private CheckInRecord Start(Attempt attempt) =>
+        CheckInRecord.Start(tenant.GymId!.Value, attempt.LocationId, clock.GetUtcNow(), attempt.Method, attempt.ScannedByGymUserId, attempt.DeviceId);
+
+    private async Task<CheckInRecord> DecideAsync(CheckInRecord record, Guid gymUserId, Attempt attempt, CancellationToken cancellationToken)
+    {
+        var gymId = tenant.GymId!.Value;
+        if (await PersonDenialAsync(gymId, gymUserId, cancellationToken) is { } denied)
+        {
+            return await SaveAsync(record.Deny(denied), cancellationToken);
+        }
+
+        if (await ServiceAsync(attempt.ServiceId, cancellationToken) is not { } service)
+        {
+            return await SaveAsync(record.Deny(DenialReason.NoAccessService), cancellationToken);
+        }
+
+        record.For(gymUserId, service);
+        if (await EarlierTodayAsync(gymId, gymUserId, service, attempt.LocationId, record.CheckedInAt, cancellationToken) is { } earlier)
+        {
+            return await SaveAsync(record.Allow(earlier.MemberPlanId, reentry: true, earlier.InGracePeriod), cancellationToken);
+        }
+
+        var decision = await billing.RecordUsageAsync(gymUserId, service, attempt.LocationId, record.CheckedInAt, "checkin", record.Id, cancellationToken);
+        return await SaveAsync(
+            decision.Allowed ? record.Allow(decision.MemberPlanId, reentry: false, decision.InGracePeriod) : record.Deny(Map(decision.Denial)),
+            cancellationToken);
+    }
+
+    private async Task<DenialReason?> PersonDenialAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken)
+    {
+        var person = await tenancy.GetGymUserAsync(gymId, gymUserId, cancellationToken);
+        if (person is not { Status: "Active" })
+        {
+            return DenialReason.AccountSuspended;
+        }
+
+        return await waivers.HasSignedAsync(gymId, gymUserId, cancellationToken) ? null : DenialReason.WaiverNotSigned;
+    }
+
+    /// <summary>The service named by the scan if it's one of the gym's Access services, else the first Access service.</summary>
+    private async Task<Guid?> ServiceAsync(Guid? requested, CancellationToken cancellationToken)
+    {
+        var services = await billing.GetAccessServicesAsync(cancellationToken);
+        return requested is { } id ? services.Any(s => s.Id == id) ? id : null : services.FirstOrDefault()?.Id;
+    }
+
+    private async Task<CheckInRecord?> EarlierTodayAsync(
+        Guid gymId, Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var zoneId = await tenancy.GetLocationTimeZoneAsync(gymId, locationId, cancellationToken) ?? "Europe/Skopje";
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var local = TimeZoneInfo.ConvertTime(at, zone);
+        var midnight = new DateTimeOffset(local.Date, zone.GetUtcOffset(local.Date)).ToUniversalTime();
+        return await db.CheckIns
+            .Where(c => c.GymUserId == gymUserId && c.ServiceId == serviceId && c.Result == CheckInResult.Allowed && c.CheckedInAt >= midnight)
+            .OrderBy(c => c.CheckedInAt)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private async Task<CheckInRecord> SaveAsync(CheckInRecord record, CancellationToken cancellationToken)
+    {
+        db.CheckIns.Add(record);
+        await db.SaveChangesAsync(cancellationToken);
+        return record;
+    }
+
+    private static DenialReason Map(UsageDenial? denial) => denial switch
+    {
+        UsageDenial.PaymentOverdue => DenialReason.PaymentOverdue,
+        UsageDenial.MembershipFrozen => DenialReason.MembershipFrozen,
+        UsageDenial.NotValidAtThisLocation => DenialReason.NotValidAtThisLocation,
+        UsageDenial.AllowanceUsedUp => DenialReason.AllowanceUsedUp,
+        _ => DenialReason.NoActiveMembership,
+    };
+}

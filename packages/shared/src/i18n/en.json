@@ -535,8 +535,48 @@
     },
     "left_one": "{{count}} left of {{limit}}",
     "left_other": "{{count}} left of {{limit}}",
-    "payments": "Payments",
-    "scannerLater": "The QR scanner and the live check-in list arrive with check-in."
+    "payments": "Payments"
+  },
+  "checkin": {
+    "allowed": "Welcome in",
+    "denied": "Not allowed",
+    "reentry": "Already in today: no extra visit used.",
+    "gracePeriod": "Payment overdue: still allowed during the grace period.",
+    "codeField": "QR code",
+    "codePlaceholder": "Scan with the USB scanner or type the code",
+    "checkCode": "Check",
+    "cameraOn": "Use the camera",
+    "cameraOff": "Stop the camera",
+    "cameraError": "The camera couldn't start. Allow camera access in the browser, or use a USB scanner.",
+    "cameraView": "Camera view",
+    "feed": "Recent check-ins",
+    "peopleIn_one": "{{count}} person in now",
+    "peopleIn_other": "{{count}} people in now",
+    "noneYet": "No check-ins yet today.",
+    "unknownCode": "Unknown code",
+    "manual": "by hand",
+    "noLocation": "You aren't assigned to an open location, so you can't check people in. Ask the owner.",
+    "deskLocation": "This desk is at",
+    "service": "Checks access to",
+    "scanTitle": "Scan a member's QR code",
+    "checkIn": "Check in",
+    "checkInPerson": "Check in {{name}}",
+    "canEnterAt": "Can come in at {{location}} now.",
+    "resetCode": "Reset QR code",
+    "codeReset": "QR code reset. The member's app gets the new one next time it's online.",
+    "reasons": {
+      "InvalidCode": "This isn't a valid code for this gym (or the phone's code was reset).",
+      "ExpiredCode": "The code has expired. Ask them to show the live code in the app, not a screenshot.",
+      "AlreadyUsed": "This code was already used. Wait for the next code in the app.",
+      "AccountSuspended": "Their membership at this gym is suspended.",
+      "WaiverNotSigned": "The waiver isn't signed yet. They can sign it in the app.",
+      "NoAccessService": "The gym has no access service set up (Catalog → Services).",
+      "NoActiveMembership": "No active membership. They can buy one here.",
+      "PaymentOverdue": "Payment is overdue and the grace period is over.",
+      "MembershipFrozen": "The membership is frozen.",
+      "NotValidAtThisLocation": "Their membership isn't valid at this location.",
+      "AllowanceUsedUp": "All visits of their membership are used up."
+    }
   },
   "waiver": {
     "settingsTitle": "Waiver",
@@ -757,6 +797,9 @@
       "guardian_required": "People under 18 need a parent or guardian to sign too. Enter their name.",
       "guardian_signature_required": "The parent or guardian needs to sign too.",
       "signature_invalid": "Draw the signature again."
+    },
+    "checkin": {
+      "code_required": "Scan or type the code."
     }
   }
 }

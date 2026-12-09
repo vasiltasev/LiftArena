@@ -12,6 +12,8 @@ internal sealed class CheckInDbContext(DbContextOptions<CheckInDbContext> option
 
     public DbSet<CheckInCredential> Credentials => Set<CheckInCredential>();
 
+    public DbSet<CheckInRecord> CheckIns => Set<CheckInRecord>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -21,5 +23,15 @@ internal sealed class CheckInCredentialConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("checkin_credentials");
         builder.HasKey(c => c.GymUserId);
+    }
+}
+
+internal sealed class CheckInRecordConfiguration : IEntityTypeConfiguration<CheckInRecord>
+{
+    public void Configure(EntityTypeBuilder<CheckInRecord> builder)
+    {
+        builder.ToTable("check_ins");
+        builder.HasIndex(c => new { c.LocationId, c.CheckedInAt }); // the desk feed and occupancy
+        builder.HasIndex(c => new { c.GymUserId, c.CheckedInAt }); // re-entry today, a member's history
     }
 }
