@@ -188,16 +188,21 @@ describe('the dashboard checklist', () => {
   });
 
   it('is gone once everything available is done', async () => {
+    let answered = false;
     signedIn();
     server.use(
       ownerAccess,
-      http.get(api(`/api/v1/gyms/${ironPeak.gymId}/onboarding`), () => HttpResponse.json(onboarding({ branding: 'Done', location: 'Done' }))),
+      http.get(api(`/api/v1/gyms/${ironPeak.gymId}/onboarding`), () => {
+        answered = true;
+        return HttpResponse.json(onboarding({ branding: 'Done', location: 'Done', catalog: 'Done', staff: 'Done' }));
+      }),
       ...accountApi(), // shared handlers last: the first matching handler wins
     );
-    await renderRoute('/dashboard');
+    const { queryClient } = await renderRoute('/dashboard');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Wait until the checklist was actually loaded (and rendered or not), instead of a fixed delay that can pass early.
+    await waitFor(() => expect(answered).toBe(true));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(screen.queryByRole('heading', { name: /Finish setting up/ })).not.toBeInTheDocument();
   });
 });
