@@ -16,7 +16,7 @@ const ownerAccess = http.get(api('/api/v1/gyms/:gymId/me'), ({ params }) =>
 );
 
 function onboarding(overrides: Partial<Record<string, 'Done' | 'Todo' | 'ComingSoon'>> = {}): OnboardingResponse {
-  const statuses = { details: 'Done', branding: 'Todo', location: 'Todo', catalog: 'ComingSoon', payments: 'ComingSoon', waiver: 'ComingSoon', staff: 'ComingSoon', ...overrides } as const;
+  const statuses = { details: 'Done', branding: 'Todo', location: 'Todo', catalog: 'Todo', payments: 'ComingSoon', waiver: 'ComingSoon', staff: 'ComingSoon', ...overrides } as const;
   const steps = Object.entries(statuses).map(([key, status]) => ({ key, status }));
   return { steps, completed: steps.every((s) => s.status !== 'Todo') };
 }
@@ -123,17 +123,17 @@ describe('the setup wizard', () => {
     const user = userEvent.setup();
     signedIn();
     server.use(...wizardApi(onboarding({ branding: 'Done' })));
-    const { router } = await renderRoute(`/setup/${newGymId}/catalog`);
+    const { router } = await renderRoute(`/setup/${newGymId}/payments`);
 
-    expect(await screen.findByRole('heading', { name: 'Services and offers' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Payments' })).toBeInTheDocument();
     expect(screen.getByText('This step is coming soon')).toBeInTheDocument();
     const steps = screen.getByRole('navigation', { name: 'Set up your gym' });
     expect(within(steps).getByRole('link', { name: /Branding: Done/ })).toBeInTheDocument();
     expect(within(steps).getByRole('link', { name: /Location and hours: To do/ })).toBeInTheDocument();
-    expect(within(steps).getByRole('link', { current: 'step' })).toHaveTextContent('Services and offers');
+    expect(within(steps).getByRole('link', { current: 'step' })).toHaveTextContent('Payments');
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/setup/${newGymId}/payments`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/setup/${newGymId}/waiver`));
   });
 
   it('offers to skip a step that isn’t done, and ends on the dashboard', async () => {
