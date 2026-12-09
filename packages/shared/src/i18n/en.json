@@ -467,6 +467,42 @@
     "removeAction": "Remove {{name}}",
     "removed": "{{name}} was removed from the staff."
   },
+  "members": {
+    "title": "Members",
+    "hint": "Everyone who joined your gym. Search by name, email or phone.",
+    "search": "Search",
+    "searchPlaceholder": "Name, email or phone",
+    "status": "Status",
+    "allStatuses": "All",
+    "statuses": {
+      "Active": "Active",
+      "Suspended": "Suspended"
+    },
+    "count_one": "{{count}} member",
+    "count_other": "{{count}} members",
+    "none": "No members yet. Print the QR poster for your reception so people can join.",
+    "noMatch": "No members match.",
+    "name": "Name",
+    "joined": "Joined",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "contact": "Contact",
+    "noEmergencyContact": "Not given",
+    "notes": "Staff notes",
+    "notesHint": "Only staff see these, e.g. injuries or agreements.",
+    "noNotes": "No notes.",
+    "plans": "Memberships",
+    "waiver": "Waiver",
+    "checkIns": "Check-ins",
+    "staffHint": "This person is also on the staff: manage them on the Staff page.",
+    "suspend": "Suspend",
+    "suspendHint": "A suspended member keeps their data but can't use the gym until reinstated.",
+    "suspendAction": "Suspend {{name}}",
+    "suspendedHint": "Suspended: can't use the gym until reinstated.",
+    "reinstate": "Reinstate"
+  },
   "invitation": {
     "title": "Join the team",
     "subtitle": "You're invited to join {{gym}}.",
@@ -577,7 +613,10 @@
       "role_invalid": "Choose a role from the list.",
       "locations_required": "Choose at least one location.",
       "location_invalid": "Choose locations of this gym.",
-      "emergency_contact_required": "Add an emergency contact to your profile to join a gym."
+      "emergency_contact_required": "Add an emergency contact to your profile to join a gym.",
+      "member_not_found": "This member doesn't exist at this gym.",
+      "member_is_staff": "This person is on the staff. Manage them on the Staff page.",
+      "member_status_invalid": "Choose active or suspended."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",

@@ -1,40 +1,33 @@
-import {
-  BarChart3,
-  ClipboardList,
-  ConciergeBell,
-  House,
-  Megaphone,
-  Package,
-  Settings,
-  ShoppingCart,
-  UserCog,
-  UserRound,
-  Users,
-  CalendarDays,
-  type LucideIcon,
-} from 'lucide-react';
+import { ConciergeBell, House, Package, Settings, UserCog, UserRound, Users, type LucideIcon } from 'lucide-react';
 
 /**
- * Dashboard sidebar from design/screens.md. Which items a person sees will depend on their role (FrontDesk lands on
- * Front desk; Manager has no billing) once roles reach the web app (#19+); for now everyone sees all of them.
+ * Dashboard sidebar (design/screens.md), filtered by what the person may do here (permissions from GET /gyms/{id}/me,
+ * #25), so a front desk member doesn't see Settings and a manager doesn't see billing. Items of later phases (Schedule,
+ * Sales, Communication, Analytics, Audit log) join when they're built, instead of leading to empty pages.
  */
 export interface NavItem {
   section: string | null; // null = dashboard home
   labelKey: string;
   Icon: LucideIcon;
+  /** Shown only with this permission; none = everyone who uses the dashboard. */
+  permission?: string;
 }
 
 export const navItems: NavItem[] = [
   { section: null, labelKey: 'nav.home', Icon: House },
-  { section: 'front-desk', labelKey: 'nav.frontDesk', Icon: ConciergeBell },
-  { section: 'members', labelKey: 'nav.members', Icon: Users },
-  { section: 'schedule', labelKey: 'nav.schedule', Icon: CalendarDays },
-  { section: 'catalog', labelKey: 'nav.catalog', Icon: Package },
-  { section: 'staff', labelKey: 'nav.staff', Icon: UserCog },
-  { section: 'sales', labelKey: 'nav.sales', Icon: ShoppingCart },
-  { section: 'communication', labelKey: 'nav.communication', Icon: Megaphone },
-  { section: 'analytics', labelKey: 'nav.analytics', Icon: BarChart3 },
-  { section: 'audit-log', labelKey: 'nav.auditLog', Icon: ClipboardList },
-  { section: 'settings', labelKey: 'nav.settings', Icon: Settings },
+  { section: 'front-desk', labelKey: 'nav.frontDesk', Icon: ConciergeBell, permission: 'CheckIns.Scan' },
+  { section: 'members', labelKey: 'nav.members', Icon: Users, permission: 'Members.Read' },
+  { section: 'catalog', labelKey: 'nav.catalog', Icon: Package, permission: 'Catalog.Read' },
+  { section: 'staff', labelKey: 'nav.staff', Icon: UserCog, permission: 'Staff.Read' },
+  { section: 'settings', labelKey: 'nav.settings', Icon: Settings, permission: 'Settings.Manage' },
   { section: 'account', labelKey: 'nav.account', Icon: UserRound },
 ];
+
+/** Later sections: not in the menu yet, but a bookmarked link explains itself instead of a 404. Section → label key. */
+export const laterSections: Record<string, string> = {
+  schedule: 'nav.schedule',
+  sales: 'nav.sales',
+  communication: 'nav.communication',
+  analytics: 'nav.analytics',
+  'audit-log': 'nav.auditLog',
+};

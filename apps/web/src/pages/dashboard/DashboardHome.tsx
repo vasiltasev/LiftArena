@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router';
+import { useGymAccess } from '@/gym/useGymAccess';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SetupChecklist } from './SetupChecklist';
@@ -6,6 +8,12 @@ import { SetupChecklist } from './SetupChecklist';
 /** Placeholder home. The badges double as a quick visual check of the status colours in both modes. */
 export default function DashboardHome() {
   const { t } = useTranslation();
+  const access = useGymAccess();
+
+  // Front desk staff land on the Front desk page (design/screens.md); people who also manage keep the home page.
+  if (!access.isPending && access.can('CheckIns.Scan') && !access.can('Settings.Manage')) {
+    return <Navigate to="/dashboard/front-desk" replace />;
+  }
 
   return (
     <div className="space-y-6">

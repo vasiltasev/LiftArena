@@ -3,15 +3,58 @@ using FluentValidation;
 using LiftArena.Identity.Contracts;
 using LiftArena.Identity.Domain;
 using LiftArena.Identity.Features;
+using LiftArena.SharedKernel.Storage;
 using Microsoft.AspNetCore.Identity;
 using LiftArena.Identity.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace LiftArena.Identity;
 
-internal sealed class IdentityApi(IdentityModuleDbContext db, UserManager<User> users, IValidator<RegisterRequest> registerRules, TimeProvider clock)
+internal sealed class IdentityApi(
+    IdentityModuleDbContext db, UserManager<User> users, IValidator<RegisterRequest> registerRules, IFileStorage files, TimeProvider clock)
     : IIdentityApi
 {
+    public async Task<PeoplePage> SearchPeopleAsync(
+        IReadOnlyCollection<Guid> userIds, string? search, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var ids = userIds.ToArray(); // sent as one array parameter: WHERE id = ANY(@ids)
+        var people = db.Users.AsNoTracking().Where(u => ids.Contains(u.Id));
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{EscapeLike(search.Trim())}%";
+            people = people.Where(u =>
+                EF.Functions.ILike(u.FirstName + " " + u.LastName, pattern, @"\") || EF.Functions.ILike(u.Email, pattern, @"\")
+                || EF.Functions.ILike(u.PhoneNumber, pattern, @"\"));
+        }
+
+        var total = await people.CountAsync(cancellationToken);
+        var items = await people.OrderBy(u => u.LastName).ThenBy(u => u.FirstName).ThenBy(u => u.Id)
+            .Skip((Math.Max(1, page) - 1) * pageSize).Take(pageSize)
+            .Select(u => new PersonSummary(u.Id, u.FirstName, u.LastName, u.Email, u.PhoneNumber))
+            .ToListAsync(cancellationToken);
+        return new PeoplePage(items, total);
+    }
+
+    /// <summary>"%" and "_" typed by staff searching are letters, not wildcards; "\" escapes them.</summary>
+    private static string EscapeLike(string text) => text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+
+    public async Task<PersonProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return null;
+        }
+
+        var photo = user.ProfilePhotoBlob is null
+            ? null
+            : (await files.CreateReadLinkAsync(PhotoEndpoints.Container, user.ProfilePhotoBlob, TimeSpan.FromMinutes(10), cancellationToken)).Url;
+        return new PersonProfile(
+            user.Id, user.FirstName, user.LastName, user.Email, user.PhoneNumber, user.DateOfBirth, user.Gender.ToString(), user.PreferredLanguage,
+            user.EmergencyContactName, user.EmergencyContactPhone, photo);
+    }
+
     public Task<UserContact?> GetContactAsync(Guid userId, CancellationToken cancellationToken) =>
         db.Users.AsNoTracking()
             .Where(u => u.Id == userId)

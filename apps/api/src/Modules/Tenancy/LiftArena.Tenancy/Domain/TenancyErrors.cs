@@ -82,6 +82,13 @@ internal static class TenancyErrors
     public static readonly Error EmergencyContactRequired =
         Error.Conflict("tenancy.emergency_contact_required", "Add an emergency contact to your profile to join a gym.");
 
+    public static readonly Error MemberNotFound = Error.NotFound("tenancy.member_not_found", "No such member at this gym.");
+
+    /// <summary>Suspending from the member list is for members only; staff are handled on the Staff page.</summary>
+    public static readonly Error MemberIsStaff =
+        Error.Conflict("tenancy.member_is_staff", "This person is on the staff. Manage them on the Staff page.");
+
+    public const string MemberStatusInvalid = "tenancy.member_status_invalid";
     public const string RoleInvalid = "tenancy.role_invalid";
     public const string LocationsRequired = "tenancy.locations_required";
     public const string LocationInvalid = "tenancy.location_invalid";
