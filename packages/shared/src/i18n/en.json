@@ -595,6 +595,12 @@
       "joinHint": "Free to join. You can buy a membership in the app or at the reception.",
       "open": "Open",
       "addEmergencyContact": "Add emergency contact"
+    },
+    "membership": {
+      "title": "Your membership",
+      "none": "No active membership yet. You can buy one at the reception.",
+      "left_one": "{{count}} of {{total}} left",
+      "left_other": "{{count}} of {{total}} left"
     }
   },
   "errors": {

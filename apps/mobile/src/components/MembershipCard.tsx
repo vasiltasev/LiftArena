@@ -1,0 +1,57 @@
+import { CreditCard } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
+import { Text, View } from 'react-native';
+import { useGetMyPlans, type MemberPlanResponse } from '@liftarena/shared/api';
+import { formatDate, type Language } from '@liftarena/shared/format';
+import { ErrorMessage } from '@/components/ErrorMessage';
+import { useTheme } from '@/theme/ThemeProvider';
+
+/** Plans that still matter to the member: running, overdue or frozen (not expired or cancelled ones). */
+const current = (plan: MemberPlanResponse) => plan.status === 'Active' || plan.status === 'PastDue' || plan.status === 'Frozen';
+
+/**
+ * "Your membership" on Home (#32): what the member has, until when, and what's left. Read-only; buying, freezing and
+ * cancelling come with #35 / #36. Without a plan it says where to get one (the reception, until card payments exist).
+ */
+export function MembershipCard({ gymId }: { gymId: string }) {
+  const { t, i18n } = useTranslation();
+  const { palette } = useTheme();
+  const plans = useGetMyPlans(gymId, { query: { enabled: Boolean(gymId) } });
+  const language = i18n.language as Language;
+  const mine = (plans.data ?? []).filter(current);
+
+  return (
+    <View className="gap-3 rounded-xl border border-border bg-surface p-4">
+      <View className="flex-row items-center gap-2">
+        <CreditCard size={20} color={palette['--color-text-secondary']} />
+        <Text accessibilityRole="header" className="font-inter-semibold text-lg text-foreground">
+          {t('mobile.membership.title')}
+        </Text>
+      </View>
+      {plans.isError && <ErrorMessage error={plans.error} onRetry={() => void plans.refetch()} />}
+      {plans.data && mine.length === 0 && <Text className="font-inter text-base text-muted-foreground">{t('mobile.membership.none')}</Text>}
+      {mine.map((plan) => (
+        <View key={plan.id} className="gap-1">
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="font-inter-semibold text-base text-foreground">{plan.planName}</Text>
+            <Text
+              className={`rounded-full px-2 py-0.5 font-inter-medium text-xs ${plan.status === 'Active' ? 'bg-success-subtle text-success-text' : 'bg-warning-subtle text-warning-text'}`}
+            >
+              {t(`desk.statuses.${plan.status}`)}
+            </Text>
+          </View>
+          <Text className="font-inter text-sm text-muted-foreground">
+            {t('desk.validUntil', { date: formatDate(plan.currentPeriodEnd.slice(0, 10), language) })}
+          </Text>
+          {plan.allowances
+            .filter((a) => a.remaining !== null && a.remaining !== undefined)
+            .map((a) => (
+              <Text key={a.serviceId} className="font-inter text-sm text-foreground">
+                {a.serviceName}: {t('mobile.membership.left', { count: a.remaining ?? 0, total: a.quantity ?? 0 })}
+              </Text>
+            ))}
+        </View>
+      ))}
+    </View>
+  );
+}

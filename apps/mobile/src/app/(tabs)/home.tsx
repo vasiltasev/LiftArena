@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text } from 'react-native';
 import { useGetMyGyms, useGetPublicGym } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { MembershipCard } from '@/components/MembershipCard';
 import { Placeholder, Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
- * Home placeholder: the selected gym from the API, and the gym switcher at the top for people in several gyms
- * (design/screens.md). Occupancy, membership and the next booking come later.
+ * Home: the selected gym, the gym switcher for people in several gyms (design/screens.md) and the member's membership
+ * (#32). Occupancy and the next booking come later.
  */
 export default function Home() {
   const { t } = useTranslation();
@@ -34,6 +35,7 @@ export default function Home() {
       )}
       {gym.data?.tagline && <Text className="font-inter text-base text-muted-foreground">{gym.data.tagline}</Text>}
       {gym.isError && <ErrorMessage error={gym.error} onRetry={() => void gym.refetch()} />}
+      {selected && <MembershipCard gymId={selected.id} />}
       <Placeholder text={t('mobile.placeholder')} />
     </Screen>
   );
