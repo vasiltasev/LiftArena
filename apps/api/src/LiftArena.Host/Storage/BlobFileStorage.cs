@@ -38,7 +38,9 @@ public sealed class StorageOptions
 /// <summary>
 /// <see cref="IFileStorage"/> on Azure Blob Storage (Azurite locally). Signed links are SAS URLs: limited to one blob,
 /// minimal permissions (create/write for uploads, read for downloads), a few minutes long, HTTPS-only in Azure.
-/// Containers are private and created on first use.
+/// Containers are created on first use: private, except the public ones (<see cref="FileContainers.IsPublic"/>),
+/// which allow anonymous reads of single files but no listing. In Azure the storage account must allow that
+/// (Terraform, #12: allow_nested_items_to_be_public, container access type "blob").
 /// </summary>
 internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProvider clock) : IFileStorage
 {
@@ -80,7 +82,13 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
             BinaryData.FromBytes(content),
             new BlobUploadOptions
             {
-                HttpHeaders = new BlobHttpHeaders { ContentType = contentType, ContentDisposition = "inline" },
+                HttpHeaders = new BlobHttpHeaders
+                {
+                    ContentType = contentType,
+                    ContentDisposition = "inline",
+                    // Public files never change (new upload = new name): let browsers and CDNs keep them for a year.
+                    CacheControl = FileContainers.IsPublic(container) ? "public, max-age=31536000, immutable" : null,
+                },
                 Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All }, // never overwrite
             },
             cancellationToken);
@@ -122,13 +130,24 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
         await blob.DeleteIfExistsAsync(cancellationToken: cancellationToken);
     }
 
+    public Uri PublicUrl(string container, string fileName)
+    {
+        if (!FileContainers.IsPublic(container))
+        {
+            throw new InvalidOperationException($"Container '{container}' is private: use a signed read link.");
+        }
+
+        return Public(_service.Value.GetBlobContainerClient(container).GetBlobClient(fileName).Uri);
+    }
+
     private async Task<BlobClient> BlobAsync(string container, string fileName, CancellationToken cancellationToken) =>
         (await ContainerAsync(container, cancellationToken)).GetBlobClient(fileName);
 
     private async Task<BlobContainerClient> ContainerAsync(string container, CancellationToken cancellationToken)
     {
         var containerClient = _service.Value.GetBlobContainerClient(container);
-        await _ensured.GetOrAdd(container, _ => containerClient.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: cancellationToken));
+        var access = FileContainers.IsPublic(container) ? PublicAccessType.Blob : PublicAccessType.None;
+        await _ensured.GetOrAdd(container, _ => containerClient.CreateIfNotExistsAsync(access, cancellationToken: cancellationToken));
         return containerClient;
     }
 

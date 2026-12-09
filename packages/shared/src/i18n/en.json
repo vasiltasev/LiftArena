@@ -247,7 +247,17 @@
     "autoCheckoutHint": "Members only scan when they arrive. This sets how long they count towards the live occupancy.",
     "showOccupancy": "Show members how many people are in the gym",
     "rulesLater": "Booking, cancellation and no-show rules appear here once class scheduling is available.",
-    "number": "Enter a whole number."
+    "number": "Enter a whole number.",
+    "images": "Logo and photo",
+    "imagesHint": "Shown on your public page, in the app and in emails. PNG, JPEG or WebP.",
+    "logo": "Logo",
+    "logoHint": "A PNG with a transparent background works best. Shown about 40 px high.",
+    "hero": "Cover photo",
+    "heroHint": "A wide photo of your gym for the public page and the app's home screen.",
+    "noImage": "None yet",
+    "uploadImage": "Upload",
+    "replaceImage": "Replace",
+    "removeImage": "Remove"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -362,7 +372,9 @@
       "slug_reserved": "This address is reserved. Try another one.",
       "too_many_trial_gyms": "You already have two gyms on a free trial. Choose a plan for one of them first.",
       "language_invalid": "Choose Macedonian or English.",
-      "setting_invalid": "This value is outside the allowed range."
+      "setting_invalid": "This value is outside the allowed range.",
+      "image_invalid": "Choose a PNG, JPEG or WebP image.",
+      "image_too_large": "This image is too large. Logos can be up to 1 MB, cover photos up to 3 MB."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",

@@ -78,4 +78,28 @@ describe('branding', () => {
 
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Primary color' })).toHaveValue('#123456'));
   });
+
+  it('shows the logo and removes it at once; unsaved color changes survive the new version', async () => {
+    const user = userEvent.setup();
+    let removed = false;
+    await open(
+      http.get(api(`/api/v1/gyms/${gymId}/branding`), () =>
+        HttpResponse.json(removed ? brandingOf({ version: 8 }) : { ...brandingOf(), logoUrl: 'http://localhost:10000/devstoreaccount1/branding/g/logo-1.png' }),
+      ),
+      http.delete(api(`/api/v1/gyms/${gymId}/branding/logo`), () => {
+        removed = true;
+        return HttpResponse.json({ ...brandingOf({ version: 8 }), logoUrl: null, heroImageUrl: null });
+      }),
+    );
+
+    const primary = await screen.findByRole('textbox', { name: 'Primary color' });
+    await user.clear(primary);
+    await user.type(primary, '#0F766E');
+    expect(screen.getAllByRole('img', { name: 'Logo' })[0]).toHaveAttribute('src', expect.stringContaining('logo-1.png'));
+
+    await user.click(screen.getByRole('button', { name: 'Remove: Logo' }));
+
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'Logo' })).not.toBeInTheDocument());
+    expect(screen.getByRole('textbox', { name: 'Primary color' })).toHaveValue('#0F766E');
+  });
 });

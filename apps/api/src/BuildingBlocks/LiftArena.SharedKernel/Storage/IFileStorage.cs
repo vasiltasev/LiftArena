@@ -38,6 +38,12 @@ public interface IFileStorage
     Task<StoredFile?> GetAsync(string container, string fileName, CancellationToken cancellationToken);
 
     Task DeleteAsync(string container, string fileName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The permanent, unsigned address of a file in a public container (<see cref="FileContainers.IsPublic"/>), e.g. a
+    /// gym logo that emails embed. Only for public containers: private files need <see cref="CreateReadLinkAsync"/>.
+    /// </summary>
+    Uri PublicUrl(string container, string fileName);
 }
 
 public sealed record SignedLink(Uri Url, DateTimeOffset ExpiresAt);
@@ -46,6 +52,16 @@ public static class FileContainers
 {
     /// <summary>Where clients upload to. Nothing is served from here; files are checked and copied elsewhere, or deleted.</summary>
     public const string Uploads = "uploads";
+
+    /// <summary>
+    /// Gym logos and hero images: public, because they are public anyway (gym page, app theme) and emails embed the
+    /// logo, where a signed link would stop working after minutes. Anyone can read a file whose name they know, but
+    /// can't list the container; names are random. Files never change (a new upload gets a new name), so browsers
+    /// may cache them for a year.
+    /// </summary>
+    public const string Branding = "branding";
+
+    public static bool IsPublic(string container) => container == Branding;
 
     /// <summary>How long an unconfirmed upload may stay in <see cref="Uploads"/>.</summary>
     public static readonly TimeSpan UploadsKeptFor = TimeSpan.FromHours(1);

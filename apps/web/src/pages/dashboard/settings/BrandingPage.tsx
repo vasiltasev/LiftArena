@@ -1,9 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { CircleCheck, ImageOff, TriangleAlert, Upload } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { ApiError, getGetBrandingQueryKey, updateBranding, useGetBranding, type BrandingResponse } from '@liftarena/shared/api';
+import {
+  ApiError,
+  deleteBrandingHero,
+  deleteBrandingLogo,
+  getGetBrandingQueryKey,
+  updateBranding,
+  useGetBranding,
+  type BrandingResponse,
+} from '@liftarena/shared/api';
 import { errorKey } from '@liftarena/shared/i18n';
 import { checkBranding, headingFonts, toCssVariables, type ColorMode, type GymBrandingInput } from '@liftarena/shared/theme';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -12,6 +20,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { uploadBrandingImage, type BrandingImage } from '@/gym/brandingImages';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { ensureHeadingFont } from '@/theme/headingFont';
 
@@ -23,6 +32,8 @@ const hex = /^#[0-9A-Fa-f]{6}$/;
  * them in light and dark mode with the computed text colors. Low contrast only warns (saving stays allowed, as
  * DESIGN.md decides). Saving sends the version the page loaded as If-Match: if someone saved in between, the API
  * answers 412 and the page reloads their version instead of overwriting it.
+ * Logo and hero image are saved on their own (upload → the API checks and publishes, #23); that changes the version
+ * too, so the form always sends the latest version, and only resets when the saved colors themselves changed.
  */
 export default function BrandingPage() {
   const { t } = useTranslation();
@@ -39,10 +50,18 @@ export default function BrandingPage() {
       {!access.isPending && !access.gym && <p className="text-muted-foreground">{t('settings.noGym')}</p>}
       {branding.isError && <ErrorMessage error={branding.error} onRetry={() => void branding.refetch()} />}
       {branding.isPending && access.gym && <Skeleton className="h-80 w-full" />}
-      {branding.data && <BrandingForm key={branding.data.version} gymId={gymId} saved={branding.data} canEdit={access.can('Branding.Edit')} />}
+      {branding.data && (
+        <>
+          <BrandingForm key={colorsKey(branding.data)} gymId={gymId} saved={branding.data} canEdit={access.can('Branding.Edit')} />
+          <ImagesCard gymId={gymId} saved={branding.data} canEdit={access.can('Branding.Edit')} />
+        </>
+      )}
     </div>
   );
 }
+
+/** The form resets only when the saved look changed (someone else saved), not when an image upload bumped the version. */
+const colorsKey = (b: BrandingResponse) => [b.primaryColor, b.secondaryColor, b.accentColor, b.fontFamily].join('|');
 
 function BrandingForm({ gymId, saved, canEdit }: { gymId: string; saved: BrandingResponse; canEdit: boolean }) {
   const { t } = useTranslation();
@@ -159,5 +178,93 @@ function Preview({ mode, draft }: { mode: ColorMode; draft: Draft }) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+const imageTypes = 'image/png,image/jpeg,image/webp';
+
+/** Logo and hero image: upload, replace, remove. Each change is saved at once (no Save button). */
+function ImagesCard({ gymId, saved, canEdit }: { gymId: string; saved: BrandingResponse; canEdit: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Card>
+      <CardHeader className="space-y-1">
+        <CardTitle>
+          <h2 className="text-lg font-semibold">{t('settings.images')}</h2>
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">{t('settings.imagesHint')}</p>
+      </CardHeader>
+      <CardContent className="grid gap-6 sm:grid-cols-2">
+        <ImageSlot gymId={gymId} image="logo" url={saved.logoUrl ?? null} canEdit={canEdit} />
+        <ImageSlot gymId={gymId} image="hero" url={saved.heroImageUrl ?? null} canEdit={canEdit} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function ImageSlot({ gymId, image, url, canEdit }: { gymId: string; image: BrandingImage; url: string | null; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const label = t(image === 'logo' ? 'settings.logo' : 'settings.hero');
+
+  const onSaved = (updated: BrandingResponse) => {
+    queryClient.setQueryData(getGetBrandingQueryKey(gymId), updated);
+    toast.success(t('settings.saved'));
+  };
+  const upload = useMutation({ mutationFn: (file: Blob) => uploadBrandingImage(gymId, image, file), meta: { handlesErrors: true }, onSuccess: onSaved });
+  const remove = useMutation({
+    mutationFn: () => (image === 'logo' ? deleteBrandingLogo(gymId) : deleteBrandingHero(gymId)),
+    meta: { handlesErrors: true },
+    onSuccess: onSaved,
+  });
+  const busy = upload.isPending || remove.isPending;
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="font-medium">{label}</p>
+        <p className="text-sm text-muted-foreground">{t(image === 'logo' ? 'settings.logoHint' : 'settings.heroHint')}</p>
+      </div>
+      <div className={`flex items-center justify-center overflow-hidden rounded-lg border bg-muted ${image === 'logo' ? 'h-24' : 'aspect-[16/7]'}`}>
+        {url ? (
+          <img src={url} alt={label} className={image === 'logo' ? 'max-h-16 max-w-[80%] object-contain' : 'size-full object-cover'} />
+        ) : (
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <ImageOff aria-hidden className="size-4" />
+            {t('settings.noImage')}
+          </span>
+        )}
+      </div>
+      {(upload.isError || remove.isError) && <ErrorMessage error={upload.error ?? remove.error} />}
+      {canEdit && (
+        <div className="flex flex-wrap gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept={imageTypes}
+            className="sr-only"
+            aria-label={`${label}: ${t('settings.uploadImage')}`}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = ''; // choosing the same file again still triggers a change
+              if (file) {
+                upload.mutate(file);
+              }
+            }}
+          />
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
+            <Upload aria-hidden />
+            {url ? t('settings.replaceImage') : t('settings.uploadImage')}
+          </Button>
+          {url && (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => remove.mutate()}>
+              {t('settings.removeImage')}
+              <span className="sr-only">: {label}</span>
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

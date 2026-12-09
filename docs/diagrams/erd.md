@@ -143,12 +143,12 @@ erDiagram
     }
     GymBranding {
         uuid GymId PK, FK
-        text LogoUrl "not built yet: how files are served is open"
+        text LogoBlob "nullable: file in the public branding container"
         text PrimaryColor "#RRGGBB, stored upper-case"
         text SecondaryColor
         text AccentColor
         text FontFamily "preset, Cyrillic support required"
-        text HeroImageUrl "not built yet"
+        text HeroBlob "nullable: wide cover photo, public container"
         xid Version "xmin: ETag + theme version, changes on every save"
     }
     GymSettings {
