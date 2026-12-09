@@ -15,6 +15,10 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<Plan> Plans => Set<Plan>();
 
+    public DbSet<MemberPlan> MemberPlans => Set<MemberPlan>();
+
+    public DbSet<EntitlementUsage> Usages => Set<EntitlementUsage>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -53,6 +57,33 @@ internal sealed class PlanEntitlementConfiguration : IEntityTypeConfiguration<Pl
         builder.HasOne<Service>().WithMany().HasForeignKey(e => e.ServiceId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(e => e.AllowanceType).HasMaxLength(20);
         builder.Property(e => e.Period).HasMaxLength(10);
+    }
+}
+
+internal sealed class MemberPlanConfiguration : IEntityTypeConfiguration<MemberPlan>
+{
+    public void Configure(EntityTypeBuilder<MemberPlan> builder)
+    {
+        builder.ToTable("member_plans");
+        builder.HasOne<Plan>().WithMany().HasForeignKey(m => m.PlanId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(m => m.GymUserId); // "this person's plans": every CanUse
+        builder.Property(m => m.Provider).HasMaxLength(20);
+        builder.Property(m => m.Status).HasMaxLength(20);
+        builder.Property(m => m.CancellationReason).HasMaxLength(500);
+    }
+}
+
+internal sealed class EntitlementUsageConfiguration : IEntityTypeConfiguration<EntitlementUsage>
+{
+    public void Configure(EntityTypeBuilder<EntitlementUsage> builder)
+    {
+        builder.ToTable("entitlement_usages");
+        builder.HasOne<MemberPlan>().WithMany().HasForeignKey(u => u.MemberPlanId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Service>().WithMany().HasForeignKey(u => u.ServiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(u => u.ReferenceType).HasMaxLength(40);
+
+        // One use and at most one refund per thing that caused it: retries can't count twice.
+        builder.HasIndex(u => new { u.MemberPlanId, u.ServiceId, u.ReferenceType, u.ReferenceId, u.Delta }).IsUnique();
     }
 }
 

@@ -33,3 +33,20 @@ Gyms configure their own catalog from building blocks; the code provides a fixed
 - Adding a genuinely new behavior (a sixth service kind) still requires code, deliberately.
 - `CanUse` must be fast and thoroughly tested, since check-in, booking and appointments all depend on it.
 - The admin UI for building offers must stay simple even though the model is flexible; templates help.
+
+## How CanUse decides (#32)
+
+- Candidates: the person's plans that include the service and have started; a plan whose period ran out counts as
+  expired at once (no background job needed).
+- Usable: Active; PastDue during the gym's grace period (`GymSettings.PaymentGracePeriodDays`, counted from
+  `PastDueSince`); not Frozen, Cancelled or Expired; valid at the location; allowance left.
+- "N per day / week / month" uses **calendar periods in the location's time zone** (weeks Monday to Sunday), so
+  "4 per month" resets on the 1st for everyone. Local midnight is looked up per date, so daylight-saving days work.
+- Several usable plans: unlimited first, then per period, then in total; among equals the one ending soonest.
+- Nothing usable: the reason the desk can act on first (payment overdue, frozen, wrong location, used up), otherwise
+  "no active membership".
+- Recording a use locks the person's plans (`SELECT … FOR UPDATE`) inside a transaction, so two scans at the same
+  moment can't both spend the last visit (tested; the test fails without the lock). One use and one refund per
+  reference (unique index), so retries never count twice.
+- The rules are a pure function (`UsageRules`), unit-tested without a database (`LiftArena.Billing.Tests`).
+

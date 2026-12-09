@@ -649,7 +649,8 @@
       "locations_required": "Изберете барем една локација.",
       "location_invalid": "Изберете отворени локации на оваа теретана.",
       "commitment_invalid": "Внесете од 0 до 36 месеци.",
-      "freeze_invalid": "Внесете од 0 до 365 денови."
+      "freeze_invalid": "Внесете од 0 до 365 денови.",
+      "member_plan_not_found": "Овој план не постои."
     }
   }
 }

@@ -1696,6 +1696,112 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/me/plans": {
+      "get": {
+        "tags": [
+          "Memberships"
+        ],
+        "summary": "My plans at this gym, newest first, with what's left of each service",
+        "operationId": "GetMyPlans",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberPlanResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/member-plans/{id}": {
+      "get": {
+        "tags": [
+          "Memberships"
+        ],
+        "summary": "One plan with its allowances (its owner, or desk staff)",
+        "operationId": "GetMemberPlan",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPlanResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/staff": {
       "get": {
         "tags": [
@@ -3691,6 +3797,70 @@
           null
         ]
       },
+      "AllowanceResponse": {
+        "required": [
+          "serviceId",
+          "serviceName",
+          "serviceKind",
+          "allowanceType",
+          "quantity",
+          "period",
+          "used",
+          "remaining",
+          "resetsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "serviceKind": {
+            "$ref": "#/components/schemas/ServiceKind"
+          },
+          "allowanceType": {
+            "$ref": "#/components/schemas/AllowanceType"
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "period": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AllowancePeriod"
+              }
+            ]
+          },
+          "used": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remaining": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "resetsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "AllowanceType": {
         "enum": [
           "Unlimited",
@@ -4656,6 +4826,102 @@
           }
         }
       },
+      "MemberPlanResponse": {
+        "required": [
+          "id",
+          "gymUserId",
+          "planId",
+          "planName",
+          "billingType",
+          "interval",
+          "price",
+          "status",
+          "provider",
+          "startedAt",
+          "currentPeriodStart",
+          "currentPeriodEnd",
+          "commitmentEndsAt",
+          "cancelAtPeriodEnd",
+          "allowances"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gymUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "billingType": {
+            "$ref": "#/components/schemas/BillingType"
+          },
+          "interval": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BillingInterval"
+              }
+            ]
+          },
+          "price": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MemberPlanStatus"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PaymentProviderKind"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currentPeriodStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currentPeriodEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "commitmentEndsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cancelAtPeriodEnd": {
+            "type": "boolean"
+          },
+          "allowances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllowanceResponse"
+            }
+          }
+        }
+      },
+      "MemberPlanStatus": {
+        "enum": [
+          "Active",
+          "PastDue",
+          "Frozen",
+          "Cancelled",
+          "Expired"
+        ]
+      },
       "MeResponse": {
         "required": [
           "id",
@@ -4867,6 +5133,12 @@
           "Done",
           "Todo",
           "ComingSoon"
+        ]
+      },
+      "PaymentProviderKind": {
+        "enum": [
+          "Manual",
+          "Stripe"
         ]
       },
       "PersonProfile": {
@@ -5960,6 +6232,9 @@
     },
     {
       "name": "Catalog"
+    },
+    {
+      "name": "Memberships"
     },
     {
       "name": "Staff"

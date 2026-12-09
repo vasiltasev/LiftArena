@@ -16,6 +16,8 @@ internal static class BillingErrors
     public static readonly Error CatalogNotEmpty =
         Error.Conflict("billing.catalog_not_empty", "The starter template is only for a gym without services.");
 
+    public static readonly Error MemberPlanNotFound = Error.NotFound("billing.member_plan_not_found", "No such plan.");
+
     public const string KindInvalid = "billing.kind_invalid";
     public const string DurationInvalid = "billing.duration_invalid";
     public const string PriceInvalid = "billing.price_invalid";

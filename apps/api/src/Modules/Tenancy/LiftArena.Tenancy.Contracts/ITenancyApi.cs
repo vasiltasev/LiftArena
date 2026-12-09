@@ -16,6 +16,12 @@ public interface ITenancyApi
     /// <summary>The gym's ID if its public page is visible (operating), else null, e.g. for its public offers.</summary>
     Task<Guid?> GetPublicGymIdAsync(string slug, CancellationToken cancellationToken);
 
+    /// <summary>A location's IANA time zone (allowance periods are calendar days / weeks / months there), or null if unknown.</summary>
+    Task<string?> GetLocationTimeZoneAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken);
+
+    /// <summary>Days a member with an overdue payment may still use the gym (GymSettings; defaults if never saved).</summary>
+    Task<int> GetPaymentGracePeriodDaysAsync(Guid gymId, CancellationToken cancellationToken);
+
     /// <summary>IDs of the gym's open locations (e.g. to check the locations an offer is limited to).</summary>
     Task<IReadOnlyList<Guid>> GetActiveLocationIdsAsync(Guid gymId, CancellationToken cancellationToken);
 
@@ -25,7 +31,8 @@ public interface ITenancyApi
 
 /// <param name="Currency">ISO 4217: every price at this gym is in it.</param>
 /// <param name="DefaultLanguage">"mk" or "en", e.g. for names in the starter template.</param>
-public sealed record GymSummary(Guid Id, string Slug, string Name, GymStatus Status, string Currency, string DefaultLanguage);
+/// <param name="DefaultTimeZone">IANA zone of the gym (each location also has its own).</param>
+public sealed record GymSummary(Guid Id, string Slug, string Name, GymStatus Status, string Currency, string DefaultLanguage, string DefaultTimeZone);
 
 /// <param name="LogoUrl">Permanent public address (emails embed it), or null.</param>
 public sealed record GymBrandingSummary(string Name, string PrimaryColor, Uri? LogoUrl);

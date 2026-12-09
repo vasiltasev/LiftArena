@@ -1,0 +1,90 @@
+using LiftArena.Billing.Domain;
+using LiftArena.Billing.Persistence;
+using LiftArena.SharedKernel.Authorization;
+using LiftArena.SharedKernel.Domain;
+using LiftArena.SharedKernel.Tenancy;
+using LiftArena.SharedKernel.Web;
+using LiftArena.Tenancy.Contracts;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+
+namespace LiftArena.Billing.Features;
+
+/// <param name="Remaining">Null = unlimited.</param>
+/// <param name="ResetsAt">When a per-period allowance starts again.</param>
+internal sealed record AllowanceResponse(
+    Guid ServiceId, string ServiceName, ServiceKind ServiceKind, AllowanceType AllowanceType, int? Quantity, AllowancePeriod? Period,
+    int Used, int? Remaining, DateTimeOffset? ResetsAt);
+
+/// <param name="Status">What the plan is right now (a plan whose period ran out shows Expired at once).</param>
+internal sealed record MemberPlanResponse(
+    Guid Id, Guid GymUserId, Guid PlanId, string PlanName, BillingType BillingType, BillingInterval? Interval, Money Price, MemberPlanStatus Status,
+    PaymentProviderKind Provider, DateTimeOffset StartedAt, DateTimeOffset CurrentPeriodStart, DateTimeOffset CurrentPeriodEnd,
+    DateTimeOffset? CommitmentEndsAt, bool CancelAtPeriodEnd, IReadOnlyList<AllowanceResponse> Allowances);
+
+/// <summary>
+/// A member's plans and what's left of them (#32): the member's own (GET /me/plans, in the gym), and one plan for its
+/// owner or the desk. Per-period allowances are counted in the gym's time zone here (a member's overview); CanUse counts
+/// in the location's.
+/// </summary>
+internal static class MemberPlanEndpoints
+{
+    public static void Map(RouteGroupBuilder gym)
+    {
+        gym.MapGet("/me/plans", MineAsync).WithName("GetMyPlans").WithTags("Memberships")
+            .WithSummary("My plans at this gym, newest first, with what's left of each service").RequirePermission(Permissions.OwnPlansRead);
+
+        gym.MapGet("/member-plans/{id:guid}", GetAsync).WithName("GetMemberPlan").WithTags("Memberships")
+            .WithSummary("One plan with its allowances (its owner, or desk staff)").RequirePermission(Permissions.OwnPlansRead)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static async Task<Ok<List<MemberPlanResponse>>> MineAsync(
+        ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await ForMemberAsync(db, tenancy, tenant.GymId!.Value, tenant.GymUserId!.Value, clock.GetUtcNow(), cancellationToken));
+
+    private static async Task<Results<Ok<MemberPlanResponse>, ProblemHttpResult>> GetAsync(
+        Guid id, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var plan = await db.MemberPlans.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+        // Someone else's plan looks exactly like a missing one, unless the caller works at the desk.
+        if (plan is null || (plan.GymUserId != tenant.GymUserId && !tenant.HasPermission(Permissions.MembersRead)))
+        {
+            return BillingErrors.MemberPlanNotFound.ToProblem();
+        }
+
+        var all = await ForMemberAsync(db, tenancy, tenant.GymId!.Value, plan.GymUserId, clock.GetUtcNow(), cancellationToken);
+        return TypedResults.Ok(all.Single(p => p.Id == id));
+    }
+
+    /// <summary>All plans of one member with their allowances now (also used by the desk's member detail).</summary>
+    internal static async Task<List<MemberPlanResponse>> ForMemberAsync(
+        BillingDbContext db, ITenancyApi tenancy, Guid gymId, Guid gymUserId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var memberPlans = await db.MemberPlans.AsNoTracking().Where(m => m.GymUserId == gymUserId).OrderByDescending(m => m.StartedAt).ToListAsync(cancellationToken);
+        var planIds = memberPlans.Select(m => m.PlanId).Distinct().ToList();
+        var offers = await db.Plans.AsNoTracking().Include(p => p.Entitlements).Where(p => planIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+        var services = await db.Services.AsNoTracking().ToDictionaryAsync(s => s.Id, cancellationToken);
+        var ids = memberPlans.Select(m => m.Id).ToList();
+        var usages = await db.Usages.AsNoTracking().Where(u => ids.Contains(u.MemberPlanId)).ToListAsync(cancellationToken);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById((await tenancy.GetGymByIdAsync(gymId, cancellationToken))?.DefaultTimeZone ?? "Europe/Skopje");
+
+        return [.. memberPlans.Select(m =>
+        {
+            var offer = offers[m.PlanId];
+            var allowances = offer.Entitlements.Select(e =>
+            {
+                var a = UsageRules.AllowanceOf(e, usages.Where(u => u.MemberPlanId == m.Id), now, zone);
+                var service = services.GetValueOrDefault(e.ServiceId);
+                return new AllowanceResponse(e.ServiceId, service?.Name ?? "", service?.Kind ?? ServiceKind.Access, a.Type, a.Quantity, a.Period, a.Used, a.Remaining, a.PeriodEndsAt);
+            }).OrderBy(a => a.ServiceKind).ThenBy(a => a.ServiceName).ToList();
+            return new MemberPlanResponse(
+                m.Id, m.GymUserId, m.PlanId, offer.Name, offer.BillingType, offer.Interval, m.Price, m.EffectiveStatus(now) ?? m.Status, m.Provider,
+                m.StartedAt, m.CurrentPeriodStart, m.CurrentPeriodEnd, m.CommitmentEndsAt, m.CancelAtPeriodEnd, allowances);
+        })];
+    }
+}

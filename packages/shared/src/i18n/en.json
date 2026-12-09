@@ -649,7 +649,8 @@
       "locations_required": "Choose at least one location.",
       "location_invalid": "Choose open locations of this gym.",
       "commitment_invalid": "Enter 0 to 36 months.",
-      "freeze_invalid": "Enter 0 to 365 days."
+      "freeze_invalid": "Enter 0 to 365 days.",
+      "member_plan_not_found": "This plan doesn't exist."
     }
   }
 }
