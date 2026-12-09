@@ -1,54 +1,27 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Building2, ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { z } from 'zod';
-import { getGetPublicGymQueryOptions, useGetMyGyms, type MyGymResponse } from '@liftarena/shared/api';
-import { slugSchema } from '@liftarena/shared/validation';
+import { useGetMyGyms, type MyGymResponse } from '@liftarena/shared/api';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
-import { TextField } from '@/components/TextField';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Gym picker, also the gym switcher for people in several gyms (design/screens.md). Top: the gyms this person belongs
- * to, with their roles (GET /me/gyms). Below: open any gym by its address (slug) or a demo gym; real discovery (QR
- * poster deep link, search by name / city) and joining come in #27. Shown in LiftArena's neutral brand.
+ * to, with their roles (GET /me/gyms). Below: find another gym by name or city, or scan its QR poster at the reception
+ * (#27); both lead to the gym's preview, where the person joins. The demo gyms are one tap away for demos. Shown in
+ * LiftArena's neutral brand.
  */
-const formSchema = z.object({ slug: slugSchema });
 const demoGyms = ['iron-peak', 'zen-flow'] as const;
 
 export default function ChooseGym() {
   const { t } = useTranslation();
   const { palette } = useTheme();
   const { gym: current, selectGym } = useSelectedGym();
-  const queryClient = useQueryClient();
   const myGyms = useGetMyGyms();
-  const [lookupError, setLookupError] = useState<unknown>(null);
-
-  const {
-    control,
-    handleSubmit,
-    setValue,
-    formState: { isSubmitting },
-  } = useForm<z.infer<typeof formSchema>>({ resolver: zodResolver(formSchema), defaultValues: { slug: '' } });
-
-  const open = handleSubmit(async ({ slug }) => {
-    setLookupError(null);
-    try {
-      const gym = await queryClient.fetchQuery(getGetPublicGymQueryOptions(slug));
-      await selectGym({ id: gym.id, slug: gym.slug, name: gym.name });
-      router.replace('/home');
-    } catch (error) {
-      setLookupError(error);
-    }
-  });
 
   const choose = async (gym: MyGymResponse) => {
     await selectGym({ id: gym.gymId, slug: gym.slug, name: gym.name });
@@ -93,33 +66,17 @@ export default function ChooseGym() {
       )}
 
       <Text className="font-inter text-base text-muted-foreground">{t('mobile.chooseGym.hint')}</Text>
-      <TextField
-        control={control}
-        name="slug"
-        label={t('mobile.chooseGym.slugLabel')}
-        placeholder="iron-peak"
-        autoCapitalize="none"
-        autoCorrect={false}
-        onSubmitEditing={() => void open()}
-      />
-
-      {lookupError !== null && <ErrorMessage error={lookupError} />}
-
-      <Button onPress={() => void open()} loading={isSubmitting}>
-        {t('mobile.chooseGym.open')}
+      <Button onPress={() => router.push('/find-gym')}>
+        {t('mobile.chooseGym.find')}
+      </Button>
+      <Button variant="outline" onPress={() => router.push('/scan-gym')}>
+        {t('mobile.chooseGym.scan')}
       </Button>
 
       <View className="gap-2">
         <Text className="font-inter-medium text-sm text-muted-foreground">{t('mobile.chooseGym.demo')}</Text>
         {demoGyms.map((slug) => (
-          <Button
-            key={slug}
-            variant="outline"
-            onPress={() => {
-              setValue('slug', slug);
-              void open();
-            }}
-          >
+          <Button key={slug} variant="outline" onPress={() => router.push(`/g/${slug}`)}>
             {slug}
           </Button>
         ))}

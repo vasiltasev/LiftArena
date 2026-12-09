@@ -12,29 +12,17 @@ beforeAll(setupApi);
 afterEach(() => jest.clearAllMocks());
 
 describe('choose gym screen', () => {
-  it('checks the address with the shared Zod schema, in Macedonian', async () => {
+  it('offers finding a gym, scanning its poster, and the demo gyms', async () => {
     await i18n.changeLanguage('mk');
     fakeApi(on('GET', '/api/v1/me/gyms', { status: 200, body: [] }));
     await renderScreen(<ChooseGym />);
 
-    await fireEvent.changeText(await screen.findByPlaceholderText('iron-peak'), 'Iron Peak!');
-    await fireEvent.press(screen.getByText('Отвори теретана'));
-
-    expect(await screen.findByText('Користете 3–50 мали латинични букви, бројки и цртички, на пр. iron-peak.')).toBeOnTheScreen();
-  });
-
-  it('shows the translated API error for an unknown gym', async () => {
-    await i18n.changeLanguage('en');
-    fakeApi(
-      on('GET', '/api/v1/me/gyms', { status: 200, body: [] }),
-      on('GET', /\/public\/gyms\//, { status: 404, body: { status: 404, code: 'tenancy.gym_not_found', traceId: 't-1' } }),
-    );
-    await renderScreen(<ChooseGym />);
-
-    await fireEvent.changeText(await screen.findByPlaceholderText('iron-peak'), 'no-such-gym');
-    await fireEvent.press(screen.getByText('Open gym'));
-
-    expect(await screen.findByText("This gym doesn't exist or isn't available.")).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByText('Најди теретана'));
+    expect(router.push).toHaveBeenCalledWith('/find-gym');
+    await fireEvent.press(screen.getByText('Скенирај постер'));
+    expect(router.push).toHaveBeenCalledWith('/scan-gym');
+    await fireEvent.press(screen.getByText('zen-flow'));
+    expect(router.push).toHaveBeenCalledWith('/g/zen-flow');
   });
 
   it('lists my gyms with my roles and opens the one I pick', async () => {
