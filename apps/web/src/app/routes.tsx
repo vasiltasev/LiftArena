@@ -29,6 +29,8 @@ export const routes: RouteObject[] = [
           { path: 'confirm-email', lazy: page(() => import('@/pages/auth/ConfirmEmailPage')) },
           { path: 'forgot-password', lazy: page(() => import('@/pages/auth/ForgotPasswordPage')) },
           { path: 'reset-password', lazy: page(() => import('@/pages/auth/ResetPasswordPage')) },
+          // The link in staff invitation emails (#26).
+          { path: 'invitations/accept', lazy: page(() => import('@/pages/InvitationPage')) },
         ],
       },
       {
@@ -50,6 +52,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, lazy: page(() => import('@/pages/dashboard/DashboardHome')) },
               { path: 'account', lazy: page(() => import('@/pages/dashboard/account/AccountPage')) },
+              { path: 'staff', lazy: page(() => import('@/pages/dashboard/staff/StaffPage')) },
               {
                 path: 'settings',
                 lazy: page(() => import('@/pages/dashboard/settings/SettingsLayout')),
