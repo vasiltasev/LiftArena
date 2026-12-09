@@ -1,4 +1,5 @@
 using LiftArena.Billing.Contracts;
+using LiftArena.Waivers.Contracts;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Domain;
@@ -52,8 +53,10 @@ internal static class OnboardingEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Ok<OnboardingResponse>> GetAsync(ITenantContext tenant, TenancyDbContext db, IBillingApi billing, CancellationToken cancellationToken)
+    private static async Task<Ok<OnboardingResponse>> GetAsync(
+        ITenantContext tenant, TenancyDbContext db, IBillingApi billing, IWaiversApi waivers, CancellationToken cancellationToken)
     {
+        var hasWaiver = await waivers.HasPublishedAsync(tenant.GymId!.Value, cancellationToken);
         var hasOffers = await billing.HasActiveOffersAsync(tenant.GymId!.Value, cancellationToken);
         var brandingSaved = await db.Brandings.AnyAsync(cancellationToken);
         var hasLocation = await db.Locations.AnyAsync(l => l.IsActive, cancellationToken);
@@ -70,7 +73,7 @@ internal static class OnboardingEndpoints
             new("location", hasLocation ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
             new("catalog", hasOffers ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
             new("payments", OnboardingStepStatus.ComingSoon), // Stripe or manual only: #33, #34
-            new("waiver", OnboardingStepStatus.ComingSoon),   // #39
+            new("waiver", hasWaiver ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
             new("staff", staffDone ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
         ];
 

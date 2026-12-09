@@ -700,6 +700,15 @@
       "cant_renew": "This plan can't be renewed at the desk. Sell the offer again.",
       "method_invalid": "Choose cash or bank transfer.",
       "start_invalid": "Choose a start date from today up to 60 days ahead."
+    },
+    "waivers": {
+      "no_waiver": "This gym has no waiver to sign.",
+      "waiver_changed": "The waiver changed. Read the new version and sign again.",
+      "no_draft": "There is no draft to publish.",
+      "already_signed": "You already signed this version.",
+      "guardian_required": "People under 18 need a parent or guardian to sign too. Enter their name.",
+      "guardian_signature_required": "The parent or guardian needs to sign too.",
+      "signature_invalid": "Draw the signature again."
     }
   }
 }
