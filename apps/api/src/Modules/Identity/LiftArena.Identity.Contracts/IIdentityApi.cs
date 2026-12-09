@@ -10,7 +10,35 @@ public interface IIdentityApi
 
     /// <summary>The account with this email (any capitalisation), or null. E.g. linking demo people to demo gyms.</summary>
     Task<Guid?> FindUserIdByEmailAsync(string email, CancellationToken cancellationToken);
+
+    /// <summary>Contacts of several people at once (e.g. the staff list). Unknown IDs are left out.</summary>
+    Task<IReadOnlyList<UserContact>> GetContactsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The registration rules applied to an account another module is about to create (e.g. accepting a staff
+    /// invitation). Field name (camelCase) → error codes; empty when valid. One set of rules, owned by Identity.
+    /// </summary>
+    IReadOnlyDictionary<string, string[]> ValidateNewAccount(NewAccount account);
+
+    /// <summary>
+    /// Creates an account whose email is already confirmed, because the caller has proof the person owns the inbox
+    /// (they opened a link sent there). Returns null if the email already has an account. Validate first.
+    /// </summary>
+    Task<Guid?> CreateConfirmedAccountAsync(NewAccount account, CancellationToken cancellationToken);
 }
+
+/// <summary>The registration fields (same rules as POST /auth/register).</summary>
+public sealed record NewAccount(
+    string Email,
+    string Password,
+    string FirstName,
+    string LastName,
+    string PhoneNumber,
+    DateOnly DateOfBirth,
+    string Gender,
+    string PreferredLanguage,
+    string? EmergencyContactName,
+    string? EmergencyContactPhone);
 
 public sealed record UserContact(Guid UserId, string Email, string FirstName, string LastName, string PreferredLanguage);
 

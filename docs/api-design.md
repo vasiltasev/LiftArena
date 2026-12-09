@@ -155,7 +155,9 @@ GET    /me/notification-preferences
 PUT    /me/notification-preferences
 GET    /me/calendar-feed                my private .ics URL
 GET    /calendar/{token}.ics            the feed (token in URL, for calendar apps)
-POST   /invitations/accept              accept a staff invitation token
+POST   /invitations/preview             gym, role, email, locations, accountExists for a token (20/min/IP)
+POST   /invitations/accept              accept: signed in with the invited email, or with new-account fields
+                                        (account created already confirmed: the link proved the inbox)
 ```
 
 ### Public
@@ -198,10 +200,12 @@ GET    /members?search=&status=&page=        member list                        
 GET    /members/{gymUserId}                  profile, plans, check-ins, waiver      👑🧑‍💼🛎️
 PATCH  /members/{gymUserId}                  notes, status                          👑🧑‍💼
 GET    /staff                                                                       👑🧑‍💼
-DELETE /staff/{id}                           remove from gym                        👑🧑‍💼
-GET    /staff/invitations                                                           👑🧑‍💼
-POST   /staff/invitations                                                           👑🧑‍💼
+DELETE /staff/{id}                           remove staff roles (a member stays a member) 👑🧑‍💼 (Manager: desk/trainer/specialist at own locations)
+GET    /staff/invitations                    open invitations                       👑🧑‍💼
+POST   /staff/invitations                    email, one role, locations             👑🧑‍💼 (Manager: desk/trainer/specialist, own locations)
+POST   /staff/invitations/{id}/resend        new link, old one stops working        👑🧑‍💼
 DELETE /staff/invitations/{id}                                                      👑🧑‍💼
+POST   /onboarding/staff/skip                "no staff to invite"                   👑
 PUT    /staff/{id}/roles                                                            👑
 PUT    /staff/{id}/locations                                                        👑
 GET    /staff/{id}/profile                                                          all

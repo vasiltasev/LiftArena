@@ -374,7 +374,20 @@
       "language_invalid": "Choose Macedonian or English.",
       "setting_invalid": "This value is outside the allowed range.",
       "image_invalid": "Choose a PNG, JPEG or WebP image.",
-      "image_too_large": "This image is too large. Logos can be up to 1 MB, cover photos up to 3 MB."
+      "image_too_large": "This image is too large. Logos can be up to 1 MB, cover photos up to 3 MB.",
+      "invitation_invalid": "This invitation link is invalid, was replaced by a newer one, or was cancelled.",
+      "invitation_expired": "This invitation has expired. Ask the gym to send a new one.",
+      "invitation_used": "This invitation was already accepted.",
+      "invitation_other_email": "This invitation is for another email address. Sign out and sign in with that address.",
+      "invitation_account_exists": "This email already has an account. Sign in to accept the invitation.",
+      "already_staff": "This person is already on the staff with this role.",
+      "invitation_not_found": "This invitation no longer exists.",
+      "staff_not_found": "This person is not on the staff.",
+      "last_owner": "The gym needs at least one owner.",
+      "staff_action_not_allowed": "You can't do this for this role or these locations.",
+      "role_invalid": "Choose a role from the list.",
+      "locations_required": "Choose at least one location.",
+      "location_invalid": "Choose locations of this gym."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",

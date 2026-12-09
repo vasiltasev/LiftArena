@@ -2,6 +2,7 @@ using System.Text.Json;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LiftArena.SharedKernel.Web;
@@ -35,11 +36,18 @@ public sealed class ValidationFilter<TRequest> : IEndpointFilter
             .GroupBy(e => JsonNamingPolicy.CamelCase.ConvertName(e.PropertyName))
             .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorCode).Distinct().ToArray());
 
-        return TypedResults.ValidationProblem(
+        return ValidationProblems.Of(errors);
+    }
+}
+
+public static class ValidationProblems
+{
+    /// <summary>The 400 every validation failure answers with: field → error codes, <c>code: common.validation_failed</c>.</summary>
+    public static ValidationProblem Of(IDictionary<string, string[]> errors) =>
+        TypedResults.ValidationProblem(
             errors,
             title: "One or more fields are invalid.",
             extensions: new Dictionary<string, object?> { ["code"] = "common.validation_failed" });
-    }
 }
 
 public static class ValidationFilterExtensions

@@ -7,7 +7,9 @@ using LiftArena.SharedKernel.Web;
 using LiftArena.Tenancy.Contracts;
 using LiftArena.Tenancy.Features;
 using LiftArena.Tenancy.Features.GetMyGymAccess;
+using LiftArena.Tenancy.Domain;
 using LiftArena.Tenancy.Features.GetPublicGym;
+using LiftArena.Tenancy.Features.Staff;
 using LiftArena.Tenancy.Features.TenantResolution;
 using LiftArena.Tenancy.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +29,9 @@ public static class TenancyModule
         services.AddScoped<ITenancyApi, TenancyApi>();
         services.AddScoped<GetPublicGymHandler>();
         services.AddDomainEventHandler<UserDeleted, LeaveGymsOfDeletedUser>();
+        services.AddDomainEventHandler<StaffInvited, SendStaffInvitationEmail>();
+        services.AddSingleton<InvitationTokens>();
+        services.AddOptions<WebLinkOptions>().BindConfiguration("Auth"); // shares Auth:WebBaseUrl with Identity
         services.AddMemoryCache();
         services.AddSingleton<TenantAccessCache>();
         services.AddValidatorsFromAssembly(typeof(TenancyModule).Assembly, includeInternalTypes: true);
@@ -46,6 +51,9 @@ public static class TenancyModule
         GymDetailsEndpoints.Map(groups.Gym);
         OnboardingEndpoints.Map(groups.Gym);
         SettingsEndpoints.Map(groups.Gym);
+        StaffEndpoints.Map(groups.Gym);
+        InvitationEndpoints.Map(groups.Gym);
+        AcceptInvitationEndpoints.Map(groups.Invitations);
         GetMyGymAccessEndpoint.Map(groups.Gym);
         LocationEndpoints.Map(groups.Gym);
         BrandingEndpoints.Map(groups.Gym);

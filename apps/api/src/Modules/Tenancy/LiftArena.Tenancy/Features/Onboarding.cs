@@ -1,4 +1,6 @@
 using LiftArena.SharedKernel.Authorization;
+using LiftArena.SharedKernel.Tenancy;
+using LiftArena.Tenancy.Domain;
 using LiftArena.Tenancy.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -32,14 +34,32 @@ internal sealed record OnboardingResponse(IReadOnlyList<OnboardingStep> Steps, b
 /// </summary>
 internal static class OnboardingEndpoints
 {
-    public static void Map(RouteGroupBuilder gym) =>
+    public static void Map(RouteGroupBuilder gym)
+    {
         gym.MapGet("/onboarding", GetAsync).WithName("GetOnboarding").WithSummary("Setup checklist").WithTags("Gym")
             .RequirePermission(Permissions.OnboardingRead);
 
-    private static async Task<Ok<OnboardingResponse>> GetAsync(TenancyDbContext db, CancellationToken cancellationToken)
+        gym.MapPost("/onboarding/staff/skip", SkipStaffAsync).WithName("SkipStaffStep")
+            .WithSummary("\"No staff to invite\": completes the checklist's staff step").WithTags("Gym").RequirePermission(Permissions.GymEdit);
+    }
+
+    private static async Task<NoContent> SkipStaffAsync(ITenantContext tenant, TenancyDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var gym = await db.Gyms.SingleAsync(g => g.Id == tenant.GymId, cancellationToken);
+        gym.SkipStaffStep(clock.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Ok<OnboardingResponse>> GetAsync(ITenantContext tenant, TenancyDbContext db, CancellationToken cancellationToken)
     {
         var brandingSaved = await db.Brandings.AnyAsync(cancellationToken);
         var hasLocation = await db.Locations.AnyAsync(l => l.IsActive, cancellationToken);
+
+        // Done once anyone was invited, someone besides the owners is on the staff, or the owner skipped it (solo gym).
+        var staffDone = await db.Gyms.AnyAsync(g => g.Id == tenant.GymId && g.StaffStepSkippedAt != null, cancellationToken)
+            || await db.StaffInvitations.AnyAsync(cancellationToken)
+            || await db.GymUsers.AnyAsync(g => g.Roles.Any(r => r.Role != GymRole.Owner && r.Role != GymRole.Member), cancellationToken);
 
         OnboardingStep[] steps =
         [
@@ -49,7 +69,7 @@ internal static class OnboardingEndpoints
             new("catalog", OnboardingStepStatus.ComingSoon),  // services, offers, starter template: #30, #31
             new("payments", OnboardingStepStatus.ComingSoon), // Stripe or manual only: #33, #34
             new("waiver", OnboardingStepStatus.ComingSoon),   // #39
-            new("staff", OnboardingStepStatus.ComingSoon),    // invitations, and "skip": #26
+            new("staff", staffDone ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
         ];
 
         return TypedResults.Ok(new OnboardingResponse(steps, steps.All(s => s.Status != OnboardingStepStatus.Todo)));

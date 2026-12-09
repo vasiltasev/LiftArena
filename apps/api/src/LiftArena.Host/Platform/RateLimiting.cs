@@ -19,6 +19,7 @@ public static class RateLimiting
         (RateLimitPolicies.AccountEmail, 5, TimeSpan.FromMinutes(1)),
         (RateLimitPolicies.Uploads, 10, TimeSpan.FromMinutes(1)),
         (RateLimitPolicies.CreateGym, 5, TimeSpan.FromHours(1)),
+        (RateLimitPolicies.Invitations, 20, TimeSpan.FromMinutes(1)),
     ];
 
     public static IServiceCollection AddRateLimitingPlatform(this IServiceCollection services, IConfiguration configuration)
