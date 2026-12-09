@@ -17,14 +17,14 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         // Project straight to the DTO: only the needed columns are read, and nothing is tracked.
         return await db.Gyms
             .Where(g => g.Slug == slug)
-            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status))
+            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status, g.Currency, g.DefaultLanguage))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<GymSummary?> GetGymByIdAsync(Guid gymId, CancellationToken cancellationToken) =>
         await db.Gyms
             .Where(g => g.Id == gymId)
-            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status))
+            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status, g.Currency, g.DefaultLanguage))
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<GymSummary>> GetGymsWhereSoleOwnerAsync(Guid userId, CancellationToken cancellationToken)
@@ -51,6 +51,15 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         }
 
         return soleOwner;
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetActiveLocationIdsAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        // Locations are tenant data under RLS: read them with this gym selected, whatever the caller's context is.
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        return await gymDb.Locations.Where(l => l.IsActive).Select(l => l.Id).ToListAsync(cancellationToken);
     }
 
     public async Task<GymBrandingSummary?> GetBrandingAsync(Guid gymId, CancellationToken cancellationToken)

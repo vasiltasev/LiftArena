@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <!-- One image, three modes: "mode api" (default) serves HTTP; "mode worker" runs due background work and exits;
        "mode migrate" applies all module migrations and exits. -->
@@ -35,6 +35,8 @@
     <ProjectReference Include="..\Modules\Notifications\LiftArena.Notifications\LiftArena.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Notifications\LiftArena.Notifications.Contracts\LiftArena.Notifications.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Tenancy\LiftArena.Tenancy\LiftArena.Tenancy.csproj" />
+    <ProjectReference Include="..\Modules\Billing\LiftArena.Billing\LiftArena.Billing.csproj" />
+    <ProjectReference Include="..\Modules\Billing\LiftArena.Billing.Contracts\LiftArena.Billing.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
   </ItemGroup>
 

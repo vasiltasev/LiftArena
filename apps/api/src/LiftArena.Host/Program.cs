@@ -4,6 +4,7 @@ using LiftArena.Host.Storage;
 using LiftArena.Host.Persistence;
 using LiftArena.Host.Worker;
 using LiftArena.Identity;
+using LiftArena.Billing;
 using LiftArena.Notifications;
 using LiftArena.Tenancy;
 using Serilog;
@@ -30,6 +31,7 @@ try
     builder.Services.AddIdentityModule();
     builder.Services.AddTenancyModule();
     builder.Services.AddNotificationsModule();
+    builder.Services.AddBillingModule();
 
     var app = builder.Build();
 
@@ -50,7 +52,8 @@ try
     // Modules: each adds its endpoints to the shared route groups.
     app.MapApiGroups()
         .MapIdentityEndpoints()
-        .MapTenancyEndpoints();
+        .MapTenancyEndpoints()
+        .MapBillingEndpoints();
 
     app.MapJobsDashboard();
 

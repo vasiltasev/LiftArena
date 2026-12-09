@@ -441,6 +441,25 @@
       "wrong_password": "The current password is wrong.",
       "sole_owner": "You're the only owner of a gym. Add another owner before deleting your account.",
       "photo_invalid": "Upload a JPEG, PNG or WebP image up to 2 MB."
+    },
+    "billing": {
+      "service_not_found": "This service doesn't exist.",
+      "plan_not_found": "This offer doesn't exist.",
+      "service_in_use": "Active offers include this service. Archive or change them first.",
+      "catalog_not_empty": "The starter template is only for a gym without services.",
+      "kind_invalid": "Choose a kind of service.",
+      "duration_invalid": "Enter a length between 5 and 480 minutes.",
+      "price_invalid": "Enter a price of 0 or more.",
+      "currency_invalid": "Prices are in the gym's currency.",
+      "interval_required": "Choose monthly or yearly.",
+      "validity_invalid": "Enter how many days it's valid (1–730).",
+      "entitlements_required": "Add at least one service.",
+      "entitlement_invalid": "Check the limits: a number from 1 to 1000, and a period for \"per period\". Each service once.",
+      "service_invalid": "Use active services of this gym.",
+      "locations_required": "Choose at least one location.",
+      "location_invalid": "Choose open locations of this gym.",
+      "commitment_invalid": "Enter 0 to 36 months.",
+      "freeze_invalid": "Enter 0 to 365 days."
     }
   }
 }

@@ -223,15 +223,16 @@ POST   /subscription/checkout                Stripe Checkout for a platform plan
 POST   /subscription/portal                  Stripe billing portal                  👑
 POST   /payments/connect                     Stripe Connect onboarding link         👑
 GET    /payments/account                     Connect status                         👑
-GET    /services                                                                    all
-POST   /services                                                                    👑🧑‍💼
-PATCH  /services/{id}                                                               👑🧑‍💼
-DELETE /services/{id}                                                               👑🧑‍💼
-GET    /plans                                offers (members see active only)       all
+GET    /services?includeArchived=                                                   staff
+POST   /services                             kind fixed at creation                 👑🧑‍💼
+PUT    /services/{id}                        name, description, kind settings       👑🧑‍💼
+DELETE /services/{id}                        archive; 409 if an active offer uses it 👑🧑‍💼
+GET    /plans?includeArchived=               offers (members: public offers, #27)   staff
 POST   /plans                                with entitlements                      👑🧑‍💼
-GET    /plans/{id}                                                                  all
-PUT    /plans/{id}                           with entitlements (ETag)               👑🧑‍💼
-POST   /plans/{id}/archive                                                          👑🧑‍💼
+GET    /plans/{id}                           (ETag)                                 staff
+PUT    /plans/{id}                           with entitlements (If-Match)           👑🧑‍💼
+POST   /plans/{id}/archive | /restore                                               👑🧑‍💼
+POST   /catalog/starter-template             "Typical gym", only into an empty catalog 👑🧑‍💼
 GET    /trainers?availableOn=                trainers with semi-personal room       🙋 staff
 POST   /plans/{planId}/purchase              buy by card → Payment Sheet data       🙋 (idempotent)
 POST   /members/{gymUserId}/plans            sell at the desk: Cash / BankTransfer  🛎️🧑‍💼👑 (idempotent)

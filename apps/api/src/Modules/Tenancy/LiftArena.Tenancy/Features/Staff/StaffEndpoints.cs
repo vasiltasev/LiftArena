@@ -107,7 +107,7 @@ internal static class StaffEndpoints
 
         if (!await StaffRules.AreActiveLocationsAsync(db, request.LocationIds, cancellationToken))
         {
-            return ValidationProblem("locationIds", TenancyErrors.LocationInvalid);
+            return ValidationProblems.Field("locationIds", TenancyErrors.LocationInvalid);
         }
 
         member.SetLocations(request.LocationIds);
@@ -138,13 +138,6 @@ internal static class StaffEndpoints
         return TypedResults.NoContent();
     }
 
-    internal static ProblemHttpResult ValidationProblem(string field, string code) =>
-        TypedResults.Problem(new Microsoft.AspNetCore.Mvc.ValidationProblemDetails(new Dictionary<string, string[]> { [field] = [code] })
-        {
-            Status = StatusCodes.Status400BadRequest,
-            Title = "One or more fields are invalid.",
-            Extensions = { ["code"] = "common.validation_failed" },
-        });
 
     private static StaffMemberResponse ToResponse(GymUser s, UserContact? contact) => new(
         s.Id, s.UserId, contact?.FirstName ?? "", contact?.LastName ?? "", contact?.Email ?? "", s.Status.ToString(),

@@ -20,6 +20,8 @@ COPY src/Modules/Identity/LiftArena.Identity/LiftArena.Identity.csproj src/Modul
 COPY src/Modules/Identity/LiftArena.Identity.Contracts/LiftArena.Identity.Contracts.csproj src/Modules/Identity/LiftArena.Identity.Contracts/
 COPY src/Modules/Notifications/LiftArena.Notifications/LiftArena.Notifications.csproj src/Modules/Notifications/LiftArena.Notifications/
 COPY src/Modules/Notifications/LiftArena.Notifications.Contracts/LiftArena.Notifications.Contracts.csproj src/Modules/Notifications/LiftArena.Notifications.Contracts/
+COPY src/Modules/Billing/LiftArena.Billing/LiftArena.Billing.csproj src/Modules/Billing/LiftArena.Billing/
+COPY src/Modules/Billing/LiftArena.Billing.Contracts/LiftArena.Billing.Contracts.csproj src/Modules/Billing/LiftArena.Billing.Contracts/
 RUN dotnet restore src/LiftArena.Host/LiftArena.Host.csproj
 
 COPY src/ src/
