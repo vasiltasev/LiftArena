@@ -36,6 +36,8 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth />,
         children: [
+          // The reception's QR poster (#28): a bare A4 page for printing, no dashboard around it.
+          { path: 'print/poster', lazy: page(() => import('@/pages/PosterPage')) },
           {
             // Onboarding wizard (#22): its own plain frame, outside the dashboard.
             path: 'setup',

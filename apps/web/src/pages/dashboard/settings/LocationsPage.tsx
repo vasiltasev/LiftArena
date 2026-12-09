@@ -19,7 +19,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGymAccess } from '@/gym/useGymAccess';
-import { endsNextDay, HoursEditor, isAllDay } from './HoursEditor';
+import { WeekHours } from '@/components/WeekHours';
+import { HoursEditor } from './HoursEditor';
 import { LocationForm, toFormValues, type LocationFormValues } from './LocationForm';
 
 const toRequest = (values: LocationFormValues) => ({
@@ -169,25 +170,7 @@ function LocationCard({ gymId, location, canManage, canEditHours }: { gymId: str
             </dl>
             <div className="space-y-1">
               <h3 className="text-sm font-medium">{t('settings.hours')}</h3>
-              <ul className="grid gap-x-6 text-sm sm:grid-cols-2">
-                {(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const).map((day) => {
-                  const intervals = location.hours.find((x) => x.dayOfWeek === day)?.intervals ?? [];
-                  const text =
-                    intervals.length === 0
-                      ? t('settings.closedDay')
-                      : isAllDay(intervals)
-                        ? t('settings.allDay')
-                        : intervals
-                            .map((i) => `${i.opensTimeLocal}–${i.closesTimeLocal}${endsNextDay(i) ? ` (${t('settings.nextDay')})` : ''}`)
-                            .join(', ');
-                  return (
-                    <li key={day} className="flex justify-between gap-4 border-b py-1 last:border-0">
-                      <span>{t(`settings.days.${day}`)}</span>
-                      <span className={intervals.length > 0 ? 'text-right tabular-nums' : 'text-muted-foreground'}>{text}</span>
-                    </li>
-                  );
-                })}
-              </ul>
+              <WeekHours hours={location.hours} />
             </div>
             <div className="flex flex-wrap gap-2">
               {canEditHours && (

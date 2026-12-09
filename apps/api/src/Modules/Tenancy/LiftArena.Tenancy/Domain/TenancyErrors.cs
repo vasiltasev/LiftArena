@@ -78,6 +78,10 @@ internal static class TenancyErrors
     public static readonly Error StaffActionNotAllowed =
         Error.Forbidden("tenancy.staff_action_not_allowed", "You can't do this for this role or these locations.");
 
+    /// <summary>Joining as a member needs an emergency contact in the profile; the app asks for it and tries again.</summary>
+    public static readonly Error EmergencyContactRequired =
+        Error.Conflict("tenancy.emergency_contact_required", "Add an emergency contact to your profile to join a gym.");
+
     public const string RoleInvalid = "tenancy.role_invalid";
     public const string LocationsRequired = "tenancy.locations_required";
     public const string LocationInvalid = "tenancy.location_invalid";

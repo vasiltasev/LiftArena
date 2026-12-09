@@ -10,7 +10,7 @@ using LiftArena.Tenancy.Persistence;
 namespace LiftArena.Tenancy;
 
 /// <summary>Implements the public contract for other modules on top of Tenancy's own storage.</summary>
-internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scopes, IFileStorage files) : ITenancyApi
+internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scopes, IFileStorage files, TimeProvider clock) : ITenancyApi
 {
     public async Task<GymSummary?> GetGymBySlugAsync(string slug, CancellationToken cancellationToken)
     {
@@ -51,6 +51,12 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         }
 
         return soleOwner;
+    }
+
+    public async Task<Guid?> GetPublicGymIdAsync(string slug, CancellationToken cancellationToken)
+    {
+        var gym = await db.Gyms.AsNoTracking().FirstOrDefaultAsync(g => g.Slug == slug, cancellationToken);
+        return gym is not null && gym.IsPubliclyVisible(clock.GetUtcNow()) ? gym.Id : null;
     }
 
     public async Task<IReadOnlyList<Guid>> GetActiveLocationIdsAsync(Guid gymId, CancellationToken cancellationToken)

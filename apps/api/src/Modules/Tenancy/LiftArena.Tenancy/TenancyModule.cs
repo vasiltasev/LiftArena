@@ -48,6 +48,8 @@ public static class TenancyModule
 
         GetPublicGymEndpoint.Map(groups.Public);
         CreateGymEndpoints.Map(groups.Gyms);
+        JoinGymEndpoint.Map(groups.Gyms);
+        DiscoveryEndpoint.Map(groups.Public);
         GymDetailsEndpoints.Map(groups.Gym);
         OnboardingEndpoints.Map(groups.Gym);
         SettingsEndpoints.Map(groups.Gym);
