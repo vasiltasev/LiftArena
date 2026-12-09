@@ -15,6 +15,8 @@ export function useGymAccess() {
 
   return {
     gym,
+    /** The caller's own presence at this gym (e.g. a Manager can't remove themselves). */
+    gymUserId: access.data?.gymUserId,
     isPending: gyms.isPending || (Boolean(gym) && access.isPending),
     error: gyms.error ?? access.error,
     /** Suspended, cancelled or trial ended: everything readable, changes refused by the API (#77). */

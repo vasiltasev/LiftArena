@@ -2,7 +2,8 @@ import { Check, Circle, Clock, Hourglass } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
-import { useGetOnboarding, type OnboardingStepStatus } from '@liftarena/shared/api';
+import { useMutation } from '@tanstack/react-query';
+import { skipStaffStep, useGetOnboarding, type OnboardingStepStatus } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Notice } from '@/components/form';
 import { Skeleton } from '@/components/Skeleton';
@@ -14,6 +15,7 @@ import { useGymBranding } from '@/gym/useGymBranding';
 import BrandingPage from '@/pages/dashboard/settings/BrandingPage';
 import { GymDetails } from '@/pages/dashboard/settings/GeneralPage';
 import LocationsPage from '@/pages/dashboard/settings/LocationsPage';
+import { InviteForm, PendingInvitations } from '@/pages/dashboard/staff/InviteStaff';
 import { cn } from 'cn';
 import { isSetupStep, setupPath, setupSteps, statusOf, type SetupStep } from './steps';
 
@@ -91,7 +93,7 @@ export default function SetupWizard() {
       </nav>
 
       <div className="min-w-0 space-y-6">
-        <StepContent step={step} gymName={access.gym.name} onSaved={goNext} />
+        <StepContent step={step} gymId={gymId} gymName={access.gym.name} onSaved={goNext} />
         {step !== 'details' && (
           <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
             <Button variant="ghost" onClick={() => previous && void navigate(setupPath(gymId, previous))}>
@@ -105,9 +107,11 @@ export default function SetupWizard() {
   );
 }
 
-function StepContent({ step, gymName, onSaved }: { step: SetupStep; gymName: string; onSaved: () => void }) {
+function StepContent({ step, gymId, gymName, onSaved }: { step: SetupStep; gymId: string; gymName: string; onSaved: () => void }) {
   const { t } = useTranslation();
   switch (step) {
+    case 'staff':
+      return <StaffStep gymId={gymId} onSkipped={onSaved} />;
     case 'details':
       return (
         <div className="space-y-4">
@@ -137,6 +141,31 @@ function StepContent({ step, gymName, onSaved }: { step: SetupStep; gymName: str
         </Card>
       );
   }
+}
+
+/** Step 7 (#26): invite people now, or say "no staff to invite" (remembered, so a solo gym's checklist can finish). */
+function StaffStep({ gymId, onSkipped }: { gymId: string; onSkipped: () => void }) {
+  const { t } = useTranslation();
+  const skip = useMutation({ mutationFn: () => skipStaffStep(gymId), onSuccess: onSkipped });
+  return (
+    <Card>
+      <CardHeader className="space-y-1">
+        <CardTitle>
+          <h1 className="font-heading text-2xl font-bold">{t('setup.steps.staff')}</h1>
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">{t('setup.staffHint')}</p>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <InviteForm />
+        <PendingInvitations />
+        <div className="border-t pt-4">
+          <Button variant="outline" disabled={skip.isPending} onClick={() => skip.mutate()}>
+            {t('setup.noStaff')}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 /** Status as an icon plus (for screen readers) text: never colour alone. */
