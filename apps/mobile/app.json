@@ -22,6 +22,14 @@
       "expo-font",
       "expo-status-bar",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "LiftArena uses the camera to scan your gym's QR poster.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "LiftArena uses your photos to set your profile picture.",

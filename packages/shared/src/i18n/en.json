@@ -498,13 +498,33 @@
     },
     "chooseGym": {
       "title": "Choose your gym",
-      "hint": "Enter your gym's address, the part after /g/ on its page.",
-      "slugLabel": "Gym address",
-      "open": "Open gym",
+      "hint": "Find your gym by name or city, or scan the QR poster at its reception.",
+      "find": "Find a gym",
+      "scan": "Scan the gym's poster",
       "demo": "Demo gyms"
     },
     "placeholder": "This screen is being built.",
-    "switchGym": "Switch gym"
+    "switchGym": "Switch gym",
+    "findGym": {
+      "title": "Find a gym",
+      "searchLabel": "Gym name or city",
+      "placeholder": "Name or city",
+      "none": "No gyms found. Try another name or city."
+    },
+    "scanGym": {
+      "title": "Scan the poster",
+      "hint": "Point the camera at the QR code at your gym's reception.",
+      "permission": "LiftArena needs the camera to scan your gym's QR poster.",
+      "allow": "Allow camera",
+      "permissionSettings": "Camera access is off. Turn it on for LiftArena in your phone's settings.",
+      "notAGym": "This isn't a LiftArena gym poster. Try the code at your gym's reception."
+    },
+    "gymPreview": {
+      "join": "Join this gym",
+      "joinHint": "Free to join. You can buy a membership in the app or at the reception.",
+      "open": "Open",
+      "addEmergencyContact": "Add emergency contact"
+    }
   },
   "errors": {
     "common": {
