@@ -70,6 +70,7 @@ describe('member detail', () => {
     server.use(
       access(manager),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1`), () => HttpResponse.json(detail())),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json([])),
       http.patch(api(`/api/v1/gyms/${gymId}/members/gu-1`), async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(detail({ notes: 'Knee injury' }));
@@ -93,6 +94,7 @@ describe('member detail', () => {
     server.use(
       access(manager),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1`), () => HttpResponse.json(detail())),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json([])),
       http.patch(api(`/api/v1/gyms/${gymId}/members/gu-1`), async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(detail({ status: 'Suspended' }));
@@ -114,6 +116,7 @@ describe('member detail', () => {
     server.use(
       access(['Members.Read', 'CheckIns.Scan'], ['FrontDesk']),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1`), () => HttpResponse.json(detail({ notes: 'Knee injury' }))),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json([])),
       ...accountApi(),
     );
     await renderRoute('/dashboard/members/gu-1');
@@ -121,7 +124,9 @@ describe('member detail', () => {
     expect(await screen.findByText('Knee injury')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Staff notes' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
-    const later = screen.getByText('Memberships').closest('div')!;
+    expect(await screen.findByText('No memberships yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sell offer' })).not.toBeInTheDocument(); // no Payments.Record here
+    const later = screen.getByText('Waiver').closest('div')!;
     expect(within(later.parentElement!).getByText('Coming soon')).toBeInTheDocument();
   });
 });
