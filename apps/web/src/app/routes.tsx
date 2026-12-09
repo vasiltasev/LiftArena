@@ -53,6 +53,7 @@ export const routes: RouteObject[] = [
               { index: true, lazy: page(() => import('@/pages/dashboard/DashboardHome')) },
               { path: 'account', lazy: page(() => import('@/pages/dashboard/account/AccountPage')) },
               { path: 'staff', lazy: page(() => import('@/pages/dashboard/staff/StaffPage')) },
+              { path: 'catalog', lazy: page(() => import('@/pages/dashboard/catalog/CatalogPage')) },
               {
                 path: 'settings',
                 lazy: page(() => import('@/pages/dashboard/settings/SettingsLayout')),

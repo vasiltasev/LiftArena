@@ -1,9 +1,18 @@
 import { Check, Circle, Clock, Hourglass } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
-import { useMutation } from '@tanstack/react-query';
-import { skipStaffStep, useGetOnboarding, type OnboardingStepStatus } from '@liftarena/shared/api';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  applyStarterTemplate,
+  getGetPlansQueryKey,
+  getGetServicesQueryKey,
+  skipStaffStep,
+  useGetGym,
+  useGetOnboarding,
+  useGetServices,
+  type OnboardingStepStatus,
+} from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Notice } from '@/components/form';
 import { Skeleton } from '@/components/Skeleton';
@@ -15,6 +24,7 @@ import { useGymBranding } from '@/gym/useGymBranding';
 import BrandingPage from '@/pages/dashboard/settings/BrandingPage';
 import { GymDetails } from '@/pages/dashboard/settings/GeneralPage';
 import LocationsPage from '@/pages/dashboard/settings/LocationsPage';
+import { OffersPanel } from '@/pages/dashboard/catalog/OffersPanel';
 import { InviteForm, PendingInvitations } from '@/pages/dashboard/staff/InviteStaff';
 import { cn } from 'cn';
 import { isSetupStep, setupPath, setupSteps, statusOf, type SetupStep } from './steps';
@@ -112,6 +122,8 @@ function StepContent({ step, gymId, gymName, onSaved }: { step: SetupStep; gymId
   switch (step) {
     case 'staff':
       return <StaffStep gymId={gymId} onSkipped={onSaved} />;
+    case 'catalog':
+      return <CatalogStep gymId={gymId} />;
     case 'details':
       return (
         <div className="space-y-4">
@@ -141,6 +153,76 @@ function StepContent({ step, gymId, gymName, onSaved }: { step: SetupStep; gymId
         </Card>
       );
   }
+}
+
+/**
+ * Step 4 (#31): start from the "Typical gym" template (one click, everything editable afterwards) or build the offers
+ * from scratch. Once the gym has services, the step shows the offers to adjust right here.
+ */
+function CatalogStep({ gymId }: { gymId: string }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const services = useGetServices(gymId, undefined, { query: { enabled: Boolean(gymId) } });
+  const gym = useGetGym(gymId, { query: { enabled: Boolean(gymId) } });
+  const [scratch, setScratch] = useState(false);
+  const template = useMutation({
+    mutationFn: () => applyStarterTemplate(gymId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: getGetServicesQueryKey(gymId) });
+      void queryClient.invalidateQueries({ queryKey: getGetPlansQueryKey(gymId) });
+    },
+  });
+
+  if (services.isPending) {
+    return <Skeleton className="h-64 w-full" />;
+  }
+  const empty = services.data?.length === 0;
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <h1 className="font-heading text-2xl font-bold">{t('setup.steps.catalog')}</h1>
+        <p className="text-sm text-muted-foreground">{t('setup.catalogHint')}</p>
+      </div>
+      {empty && !scratch ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2 className="text-lg font-semibold">{t('setup.templateTitle')}</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm">{t('setup.templateBody')}</p>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+              {(['monthly', 'withTrainer', 'pt12', 'dayPass'] as const).map((key) => (
+                <li key={key}>{t(`setup.templateOffers.${key}`)}</li>
+              ))}
+            </ul>
+            {template.isError && <ErrorMessage error={template.error} />}
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={template.isPending} onClick={() => template.mutate()}>
+                {t('setup.useTemplate')}
+              </Button>
+              <Button variant="outline" onClick={() => setScratch(true)}>
+                {t('setup.fromScratch')}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {empty && (
+            <p className="text-sm">
+              {t('setup.servicesFirst')}{' '}
+              <Link to="/dashboard/catalog?tab=services" className="underline underline-offset-2">
+                {t('catalog.tabs.services')}
+              </Link>
+            </p>
+          )}
+          {gym.data && <OffersPanel gymId={gymId} canManage />}
+        </>
+      )}
+    </div>
+  );
 }
 
 /** Step 7 (#26): invite people now, or say "no staff to invite" (remembered, so a solo gym's checklist can finish). */
