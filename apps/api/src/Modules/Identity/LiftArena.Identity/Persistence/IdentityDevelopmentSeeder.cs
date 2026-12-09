@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Identity;
 namespace LiftArena.Identity.Persistence;
 
 /// <summary>
-/// Development only ("--mode migrate"): confirmed demo accounts so you can log in at once. Linking them to gyms comes
-/// with onboarding (#22) and the demo data (Phase 5).
+/// Development only ("--mode migrate"): confirmed demo accounts so you can log in at once. The Tenancy seeder puts
+/// them into the demo gyms (#22); the full demo data comes in Phase 5.
 /// </summary>
 internal sealed class IdentityDevelopmentSeeder(UserManager<User> users) : IDevelopmentSeeder
 {
@@ -16,6 +16,7 @@ internal sealed class IdentityDevelopmentSeeder(UserManager<User> users) : IDeve
     {
         await EnsureAsync(User.CreateConfirmed("admin@liftarena.local", "Platform", "Admin", isPlatformAdmin: true));
         await EnsureAsync(User.CreateConfirmed("owner@ironpeak.local", "Ana", "Petrovska", isPlatformAdmin: false));
+        await EnsureAsync(User.CreateConfirmed("owner@zenflow.local", "Elena", "Stojanovska", isPlatformAdmin: false));
     }
 
     private async Task EnsureAsync(User user)

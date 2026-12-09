@@ -103,6 +103,7 @@ public static class ApiPlatform
             Auth: api.MapGroup("/auth").WithTags("Auth"),
             Public: api.MapGroup("/public").WithTags("Public"),
             Me: api.MapGroup("/me").WithTags("Me"),
+            Gyms: api.MapGroup("/gyms").WithTags("Gym").RequireAuthorization(),
             Gym: api.MapGroup("/gyms/{gymId:guid}").WithTags("Gym").RequireAuthorization(),
             Kiosk: api.MapGroup("/kiosk").WithTags("Kiosk"),
             Admin: api.MapGroup("/admin").WithTags("Admin").RequireAuthorization(AuthorizationPolicies.PlatformAdmin));

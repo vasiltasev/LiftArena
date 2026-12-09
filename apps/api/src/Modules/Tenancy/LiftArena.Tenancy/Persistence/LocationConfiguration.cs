@@ -43,3 +43,13 @@ internal sealed class GymBrandingConfiguration : IEntityTypeConfiguration<GymBra
         builder.Property(b => b.FontFamily).HasMaxLength(40);
     }
 }
+
+internal sealed class GymSettingsConfiguration : IEntityTypeConfiguration<GymSettings>
+{
+    public void Configure(EntityTypeBuilder<GymSettings> builder)
+    {
+        builder.ToTable("gym_settings");
+        builder.HasKey(s => s.GymId); // 1:1 with the gym
+        builder.HasOne<Gym>().WithOne().HasForeignKey<GymSettings>(s => s.GymId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

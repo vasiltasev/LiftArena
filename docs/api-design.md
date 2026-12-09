@@ -172,11 +172,13 @@ GET /public/platform-plans                  LiftArena pricing
 ### Tenancy
 
 ```
-POST   /api/v1/gyms                          create a gym (onboarding)              any user
+POST   /api/v1/gyms                          create a gym (onboarding): 14-day trial, caller = Owner,
+                                             default settings; max 2 trial gyms per owner, 5/h/user   any user
+GET    /api/v1/gyms/slug-availability?slug=  { available, reason: invalid|reserved|taken }            any user
 GET    /                                     gym details                            staff
 GET    /me                                   my roles, locations + permissions here any role here
-PATCH  /                                     name, time zone, language              👑
-GET    /onboarding                           setup checklist                        👑
+PATCH  /                                     name, tagline, time zone, language (slug never changes)  👑
+GET    /onboarding                           setup checklist: steps Done|Todo|ComingSoon, computed    👑
 GET    /branding                                                                    staff
 PUT    /branding                             (ETag)                                 👑
 POST   /branding/upload-url                                                         👑

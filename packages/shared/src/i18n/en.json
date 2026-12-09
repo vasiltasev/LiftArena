@@ -294,7 +294,12 @@
       "hours_overlap": "Two opening times overlap. A closing time before the opening time means the next day.",
       "hours_too_many_intervals": "At most 4 opening times per day.",
       "membership_suspended": "Your access to this gym is suspended. Please contact the gym.",
-      "gym_read_only": "This gym is read-only until its subscription is active again."
+      "gym_read_only": "This gym is read-only until its subscription is active again.",
+      "slug_taken": "Another gym already uses this address. Try another one.",
+      "slug_reserved": "This address is reserved. Try another one.",
+      "too_many_trial_gyms": "You already have two gyms on a free trial. Choose a plan for one of them first.",
+      "language_invalid": "Choose Macedonian or English.",
+      "setting_invalid": "This value is outside the allowed range."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",

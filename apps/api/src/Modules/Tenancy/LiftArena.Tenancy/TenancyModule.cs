@@ -42,6 +42,10 @@ public static class TenancyModule
         groups.Gym.AddEndpointFilter<TenantResolutionFilter>();
 
         GetPublicGymEndpoint.Map(groups.Public);
+        CreateGymEndpoints.Map(groups.Gyms);
+        GymDetailsEndpoints.Map(groups.Gym);
+        OnboardingEndpoints.Map(groups.Gym);
+        SettingsEndpoints.Map(groups.Gym);
         GetMyGymAccessEndpoint.Map(groups.Gym);
         LocationEndpoints.Map(groups.Gym);
         BrandingEndpoints.Map(groups.Gym);
