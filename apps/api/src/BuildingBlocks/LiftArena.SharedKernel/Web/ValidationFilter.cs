@@ -48,6 +48,18 @@ public static class ValidationProblems
             errors,
             title: "One or more fields are invalid.",
             extensions: new Dictionary<string, object?> { ["code"] = "common.validation_failed" });
+
+    /// <summary>
+    /// The same 400 for one field, as a <see cref="ProblemHttpResult"/>, for rules only the handler can check (does this
+    /// location exist at this gym?), so handlers can keep <c>Results&lt;..., ProblemHttpResult&gt;</c>.
+    /// </summary>
+    public static ProblemHttpResult Field(string field, string code) =>
+        TypedResults.Problem(new Microsoft.AspNetCore.Mvc.ValidationProblemDetails(new Dictionary<string, string[]> { [field] = [code] })
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "One or more fields are invalid.",
+            Extensions = { ["code"] = "common.validation_failed" },
+        });
 }
 
 public static class ValidationFilterExtensions

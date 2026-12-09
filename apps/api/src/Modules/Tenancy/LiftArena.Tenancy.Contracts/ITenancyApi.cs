@@ -13,11 +13,16 @@ public interface ITenancyApi
     /// </summary>
     Task<IReadOnlyList<GymSummary>> GetGymsWhereSoleOwnerAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>IDs of the gym's open locations (e.g. to check the locations an offer is limited to).</summary>
+    Task<IReadOnlyList<Guid>> GetActiveLocationIdsAsync(Guid gymId, CancellationToken cancellationToken);
+
     /// <summary>The gym's look for emails: name, primary colour and public logo address. Null if the gym doesn't exist.</summary>
     Task<GymBrandingSummary?> GetBrandingAsync(Guid gymId, CancellationToken cancellationToken);
 }
 
-public sealed record GymSummary(Guid Id, string Slug, string Name, GymStatus Status);
+/// <param name="Currency">ISO 4217: every price at this gym is in it.</param>
+/// <param name="DefaultLanguage">"mk" or "en", e.g. for names in the starter template.</param>
+public sealed record GymSummary(Guid Id, string Slug, string Name, GymStatus Status, string Currency, string DefaultLanguage);
 
 /// <param name="LogoUrl">Permanent public address (emails embed it), or null.</param>
 public sealed record GymBrandingSummary(string Name, string PrimaryColor, Uri? LogoUrl);

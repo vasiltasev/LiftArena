@@ -1,0 +1,32 @@
+using LiftArena.SharedKernel.Domain;
+
+namespace LiftArena.Billing.Domain;
+
+/// <summary>Error codes of the Billing module. The apps translate them (packages/shared translations).</summary>
+internal static class BillingErrors
+{
+    public static readonly Error ServiceNotFound = Error.NotFound("billing.service_not_found", "No such service at this gym.");
+
+    public static readonly Error PlanNotFound = Error.NotFound("billing.plan_not_found", "No such offer at this gym.");
+
+    /// <summary>Archiving a service that an active offer still includes: archive or change those offers first.</summary>
+    public static readonly Error ServiceInUse =
+        Error.Conflict("billing.service_in_use", "Active offers include this service. Archive or change them first.");
+
+    public static readonly Error CatalogNotEmpty =
+        Error.Conflict("billing.catalog_not_empty", "The starter template is only for a gym without services.");
+
+    public const string KindInvalid = "billing.kind_invalid";
+    public const string DurationInvalid = "billing.duration_invalid";
+    public const string PriceInvalid = "billing.price_invalid";
+    public const string CurrencyInvalid = "billing.currency_invalid";
+    public const string IntervalRequired = "billing.interval_required";
+    public const string ValidityInvalid = "billing.validity_invalid";
+    public const string EntitlementsRequired = "billing.entitlements_required";
+    public const string EntitlementInvalid = "billing.entitlement_invalid";
+    public const string ServiceInvalid = "billing.service_invalid";
+    public const string LocationsRequired = "billing.locations_required";
+    public const string LocationInvalid = "billing.location_invalid";
+    public const string CommitmentInvalid = "billing.commitment_invalid";
+    public const string FreezeInvalid = "billing.freeze_invalid";
+}

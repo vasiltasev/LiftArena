@@ -40,9 +40,9 @@ public class PermissionTests
     [Theory]
     [InlineData(GymRole.Trainer)]
     [InlineData(GymRole.Specialist)]
-    public void Trainers_and_specialists_only_read_the_gym_and_its_locations(GymRole role)
+    public void Trainers_and_specialists_only_read_the_gym_its_locations_and_its_catalog(GymRole role)
     {
-        RolePermissions.For([role]).ShouldBe([Permissions.GymRead, Permissions.LocationsRead]);
+        RolePermissions.For([role]).ShouldBe([Permissions.CatalogRead, Permissions.GymRead, Permissions.LocationsRead]);
     }
 
     [Fact]

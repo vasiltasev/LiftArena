@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace LiftArena.SharedKernel.Domain;
 
 /// <summary>
@@ -6,6 +8,11 @@ namespace LiftArena.SharedKernel.Domain;
 /// </summary>
 public readonly record struct Money
 {
+    /// <summary>
+    /// Also the JSON constructor: a struct always has a hidden parameterless constructor, which System.Text.Json would
+    /// otherwise use, leaving Amount and Currency (no setters) empty when money arrives in a request.
+    /// </summary>
+    [JsonConstructor]
     public Money(long amount, string currency)
     {
         if (currency is not { Length: 3 } || !currency.All(char.IsAsciiLetterUpper))

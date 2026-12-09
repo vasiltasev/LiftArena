@@ -84,7 +84,7 @@ internal static class InvitationEndpoints
 
         if (!await StaffRules.AreActiveLocationsAsync(db, locationIds, cancellationToken))
         {
-            return StaffEndpoints.ValidationProblem("locationIds", TenancyErrors.LocationInvalid);
+            return ValidationProblems.Field("locationIds", TenancyErrors.LocationInvalid);
         }
 
         // Already here with this role? Then there's nothing to invite them to.
