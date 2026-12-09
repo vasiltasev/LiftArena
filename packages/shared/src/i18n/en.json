@@ -631,6 +631,14 @@
       "none": "No active membership yet. You can buy one at the reception.",
       "left_one": "{{count}} of {{total}} left",
       "left_other": "{{count}} of {{total}} left"
+    },
+    "waiver": {
+      "bannerTitle": "Sign the gym's waiver",
+      "bannerBody": "Needed before your first visit. It takes a minute.",
+      "yourSignature": "Your signature",
+      "guardianSignature": "Parent or guardian's signature",
+      "drawHint": "Sign here with your finger",
+      "clear": "Clear"
     }
   },
   "errors": {

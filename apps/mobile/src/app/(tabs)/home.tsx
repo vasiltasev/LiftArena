@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { ArrowLeftRight } from 'lucide-react-native';
+import { ArrowLeftRight, FileSignature } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text } from 'react-native';
-import { useGetMyGyms, useGetPublicGym } from '@liftarena/shared/api';
+import { Pressable, Text, View } from 'react-native';
+import { useGetMyGyms, useGetMyWaiver, useGetPublicGym } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { MembershipCard } from '@/components/MembershipCard';
 import { Placeholder, Screen } from '@/components/Screen';
@@ -20,6 +20,7 @@ export default function Home() {
   const gym = useGetPublicGym(selected?.slug ?? '', { query: { enabled: Boolean(selected) } });
   const myGyms = useGetMyGyms();
   const severalGyms = (myGyms.data?.length ?? 0) > 1;
+  const waiver = useGetMyWaiver(selected?.id ?? '', { query: { enabled: Boolean(selected) } });
 
   return (
     <Screen title={gym.data?.name ?? selected?.name}>
@@ -35,6 +36,19 @@ export default function Home() {
       )}
       {gym.data?.tagline && <Text className="font-inter text-base text-muted-foreground">{gym.data.tagline}</Text>}
       {gym.isError && <ErrorMessage error={gym.error} onRetry={() => void gym.refetch()} />}
+      {waiver.data?.needsSignature && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/waiver')}
+          className="flex-row items-center gap-3 rounded-xl border border-warning bg-warning-subtle p-4"
+        >
+          <FileSignature size={22} color={palette['--color-status-warning-text']} />
+          <View className="flex-1">
+            <Text className="font-inter-semibold text-base text-warning-text">{t('mobile.waiver.bannerTitle')}</Text>
+            <Text className="font-inter text-sm text-warning-text">{t('mobile.waiver.bannerBody')}</Text>
+          </View>
+        </Pressable>
+      )}
       {selected && <MembershipCard gymId={selected.id} />}
       <Placeholder text={t('mobile.placeholder')} />
     </Screen>
