@@ -16,4 +16,9 @@
     <ProjectReference Include="..\..\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiftArena.Billing.Tests" />
+    <InternalsVisibleTo Include="LiftArena.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

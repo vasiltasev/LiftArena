@@ -236,7 +236,7 @@ POST   /catalog/starter-template             "Typical gym", only into an empty c
 GET    /trainers?availableOn=                trainers with semi-personal room       🙋 staff
 POST   /plans/{planId}/purchase              buy by card → Payment Sheet data       🙋 (idempotent)
 POST   /members/{gymUserId}/plans            sell at the desk: Cash / BankTransfer  🛎️🧑‍💼👑 (idempotent)
-GET    /me/plans                             my plans here + remaining allowance    🙋
+GET    /me/plans                             my plans here + used / remaining per service (any role)   🙋
 GET    /member-plans/{id}                    details + usage                        plan owner, staff
 POST   /member-plans/{id}/cancel                                                    plan owner, 🛎️🧑‍💼👑
 POST   /member-plans/{id}/undo-cancel                                               plan owner, 🛎️🧑‍💼👑

@@ -40,6 +40,9 @@ public static class Permissions
     public const string CatalogRead = "Catalog.Read";
     public const string CatalogManage = "Catalog.Manage";
 
+    /// <summary>A person's own plans and what's left of them (members included).</summary>
+    public const string OwnPlansRead = "OwnPlans.Read";
+
     public const string CheckInsScan = "CheckIns.Scan";
     public const string PaymentsRecord = "Payments.Record";
     public const string PaymentsRefund = "Payments.Refund";
@@ -52,6 +55,7 @@ public static class RolePermissions
 {
     private static readonly GymRole[] Staff = [GymRole.Owner, GymRole.Manager, GymRole.FrontDesk, GymRole.Trainer, GymRole.Specialist];
     private static readonly GymRole[] OwnerOnly = [GymRole.Owner];
+    private static readonly GymRole[] Everyone = Enum.GetValues<GymRole>();
     private static readonly GymRole[] Management = [GymRole.Owner, GymRole.Manager];
     private static readonly GymRole[] Desk = [GymRole.Owner, GymRole.Manager, GymRole.FrontDesk];
 
@@ -74,6 +78,7 @@ public static class RolePermissions
         [Permissions.StaffAssignRoles] = OwnerOnly,
         [Permissions.CatalogRead] = Staff,
         [Permissions.CatalogManage] = Management,
+        [Permissions.OwnPlansRead] = Everyone,
         [Permissions.CheckInsScan] = Desk,
         [Permissions.PaymentsRecord] = Desk,
         [Permissions.PaymentsRefund] = Management,

@@ -1,12 +1,99 @@
 using LiftArena.Billing.Contracts;
+using LiftArena.Billing.Domain;
 using LiftArena.Billing.Persistence;
+using LiftArena.SharedKernel.Tenancy;
+using LiftArena.Tenancy.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace LiftArena.Billing;
 
-internal sealed class BillingApi(BillingDbContext db) : IBillingApi
+internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITenancyApi tenancy) : IBillingApi
 {
     /// <summary>Called inside the gym's own request (the onboarding checklist), so row-level security already shows its rows.</summary>
     public Task<bool> HasActiveOffersAsync(Guid gymId, CancellationToken cancellationToken) =>
         db.Plans.IgnoreQueryFilters().AnyAsync(p => p.GymId == gymId && p.IsActive, cancellationToken);
+
+    public async Task<UsageDecision> CanUseAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var (zone, graceDays) = await ContextAsync(locationId, cancellationToken);
+        var plans = await PlansForUsageAsync(db, gymUserId, serviceId, cancellationToken);
+        return UsageRules.Decide(plans, serviceId, locationId, at, zone, graceDays);
+    }
+
+    public async Task<UsageDecision> RecordUsageAsync(
+        Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, string referenceType, Guid referenceId, CancellationToken cancellationToken)
+    {
+        var (zone, graceDays) = await ContextAsync(locationId, cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Lock this person's plans until commit: a second scan at the same moment waits here, then sees this use.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM billing.member_plans WHERE gym_user_id = {gymUserId} FOR UPDATE", cancellationToken);
+
+        var already = await db.Usages.FirstOrDefaultAsync(
+            u => u.ServiceId == serviceId && u.ReferenceType == referenceType && u.ReferenceId == referenceId && u.Delta < 0, cancellationToken);
+        if (already is not null)
+        {
+            return UsageDecision.Allow(already.MemberPlanId); // a retry of the same scan or booking
+        }
+
+        var plans = await PlansForUsageAsync(db, gymUserId, serviceId, cancellationToken);
+        var decision = UsageRules.Decide(plans, serviceId, locationId, at, zone, graceDays);
+        if (decision.Allowed)
+        {
+            var chosen = plans.Single(p => p.MemberPlan.Id == decision.MemberPlanId);
+            var entitlement = chosen.Plan.Entitlements.Single(e => e.ServiceId == serviceId);
+            if (entitlement.AllowanceType != AllowanceType.Unlimited)
+            {
+                db.Usages.Add(EntitlementUsage.Use(tenant.GymId!.Value, chosen.MemberPlan.Id, serviceId, referenceType, referenceId, at));
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return decision;
+    }
+
+    public async Task RefundUsageAsync(Guid memberPlanId, Guid serviceId, string referenceType, Guid referenceId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var entries = await db.Usages.Where(u => u.MemberPlanId == memberPlanId && u.ServiceId == serviceId && u.ReferenceType == referenceType && u.ReferenceId == referenceId)
+            .Select(u => u.Delta).ToListAsync(cancellationToken);
+        if (!entries.Contains(-1) || entries.Contains(+1))
+        {
+            return; // never recorded (unlimited plan), or refunded already
+        }
+
+        db.Usages.Add(EntitlementUsage.Refund(tenant.GymId!.Value, memberPlanId, serviceId, referenceType, referenceId, at));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // refunded at the same moment by another request: once is enough
+        }
+    }
+
+    /// <summary>A person's plans that include the service, with their offers and the ledger entries for that service.</summary>
+    internal static async Task<List<PlanForUsage>> PlansForUsageAsync(BillingDbContext db, Guid gymUserId, Guid serviceId, CancellationToken cancellationToken)
+    {
+        var memberPlans = await db.MemberPlans.Where(m => m.GymUserId == gymUserId).ToListAsync(cancellationToken);
+        var planIds = memberPlans.Select(m => m.PlanId).Distinct().ToList();
+        var offers = await db.Plans.Include(p => p.Entitlements).Include(p => p.Locations)
+            .Where(p => planIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+        var memberPlanIds = memberPlans.Select(m => m.Id).ToList();
+        var usages = await db.Usages.Where(u => memberPlanIds.Contains(u.MemberPlanId) && u.ServiceId == serviceId).ToListAsync(cancellationToken);
+
+        return [.. memberPlans
+            .Where(m => offers[m.PlanId].Entitlements.Any(e => e.ServiceId == serviceId))
+            .Select(m => new PlanForUsage(m, offers[m.PlanId], [.. usages.Where(u => u.MemberPlanId == m.Id)]))];
+    }
+
+    private async Task<(TimeZoneInfo Zone, int GraceDays)> ContextAsync(Guid locationId, CancellationToken cancellationToken)
+    {
+        var gymId = tenant.GymId ?? throw new InvalidOperationException("CanUse runs inside a gym (tenant) context.");
+        var zoneId = await tenancy.GetLocationTimeZoneAsync(gymId, locationId, cancellationToken) ?? "Europe/Skopje";
+        var graceDays = await tenancy.GetPaymentGracePeriodDaysAsync(gymId, cancellationToken);
+        return (TimeZoneInfo.FindSystemTimeZoneById(zoneId), graceDays);
+    }
 }

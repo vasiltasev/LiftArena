@@ -5,4 +5,21 @@ public interface IBillingApi
 {
     /// <summary>Whether the gym offers anything members can buy (the onboarding checklist's "Services and offers" step).</summary>
     Task<bool> HasActiveOffersAsync(Guid gymId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The one question every module asks (ADR 0003): may this person use this service at this location now, and which of
+    /// their plans covers it? Read-only. Call it inside the gym's request (the gym is selected).
+    /// </summary>
+    Task<UsageDecision> CanUseAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Decides and records a use in one transaction, with the person's plans locked, so two scans at the same moment
+    /// can't both spend the last visit. Limited allowances get a −1 in the ledger; unlimited ones nothing. Recording the
+    /// same reference twice records it once.
+    /// </summary>
+    Task<UsageDecision> RecordUsageAsync(
+        Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, string referenceType, Guid referenceId, CancellationToken cancellationToken);
+
+    /// <summary>Gives a use back (+1), e.g. a class cancelled in time. Only once per reference; nothing if it was never recorded.</summary>
+    Task RefundUsageAsync(Guid memberPlanId, Guid serviceId, string referenceType, Guid referenceId, DateTimeOffset at, CancellationToken cancellationToken);
 }

@@ -17,14 +17,14 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         // Project straight to the DTO: only the needed columns are read, and nothing is tracked.
         return await db.Gyms
             .Where(g => g.Slug == slug)
-            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status, g.Currency, g.DefaultLanguage))
+            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status, g.Currency, g.DefaultLanguage, g.DefaultTimeZone))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<GymSummary?> GetGymByIdAsync(Guid gymId, CancellationToken cancellationToken) =>
         await db.Gyms
             .Where(g => g.Id == gymId)
-            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status, g.Currency, g.DefaultLanguage))
+            .Select(g => new GymSummary(g.Id, g.Slug, g.Name, g.Status, g.Currency, g.DefaultLanguage, g.DefaultTimeZone))
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<GymSummary>> GetGymsWhereSoleOwnerAsync(Guid userId, CancellationToken cancellationToken)
@@ -51,6 +51,23 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         }
 
         return soleOwner;
+    }
+
+    public async Task<string?> GetLocationTimeZoneAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        return await gymDb.Locations.Where(l => l.Id == locationId).Select(l => l.TimeZone).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<int> GetPaymentGracePeriodDaysAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var saved = await gymDb.Settings.Select(s => (int?)s.PaymentGracePeriodDays).FirstOrDefaultAsync(cancellationToken);
+        return saved ?? GymSettings.Defaults(gymId).PaymentGracePeriodDays;
     }
 
     public async Task<Guid?> GetPublicGymIdAsync(string slug, CancellationToken cancellationToken)
