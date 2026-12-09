@@ -320,10 +320,12 @@ GET    /checkins?locationId=&cursor=         check-in history                   
 GET    /checkins/services                    Access services a scan can check       🛎️🧑‍💼👑
 GET    /members/{id}/checkin-status?locationId=  would they get in now (no record)  🛎️🧑‍💼👑
 GET    /locations/{id}/occupancy             staff now; members (if enabled) with real-time, Phase 3
-GET    /devices                                                                     👑🧑‍💼
-POST   /devices                              register a kiosk → pairing code        👑🧑‍💼
-DELETE /devices/{id}                                                                👑🧑‍💼
-POST   /api/v1/kiosk/pair                    kiosk exchanges pairing code for token  pairing code
+GET    /devices                              kiosks at the caller's locations       👑🧑‍💼
+POST   /devices                              register a kiosk → 6-digit code (10 min) 👑🧑‍💼
+POST   /devices/{id}/pairing-code            new code (re-pair a reset tablet)      👑🧑‍💼
+DELETE /devices/{id}                         revoke: the token stops at once        👑🧑‍💼
+POST   /api/v1/kiosk/pair                    kiosk exchanges pairing code for token  pairing code (5/min/IP)
+GET    /api/v1/kiosk/me                      which gym / kiosk (401 once revoked)   device token
 POST   /api/v1/kiosk/scan                    kiosk scan                             device token
 GET    /time-clock/entries?staffId=&from=&to=                                       🧑‍💼👑, self
 PATCH  /time-clock/entries/{id}              correct, with reason                   🧑‍💼👑

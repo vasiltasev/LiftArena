@@ -623,7 +623,56 @@
   },
   "kiosk": {
     "scan": "Scan your QR code",
-    "hint": "Open the app and hold the code up to the camera."
+    "hint": "Open the app and hold the code up to the camera.",
+    "pairTitle": "Pair this kiosk",
+    "pairHint": "In the dashboard, open Settings → Kiosks, register this tablet and type the 6-digit code here.",
+    "revoked": "This kiosk was revoked or reset. Ask the gym for a new pairing code.",
+    "pairingCode": "Pairing code",
+    "pair": "Pair",
+    "codeInvalid": "That code is wrong or has expired. Get a new one in Settings → Kiosks.",
+    "welcomeName": "Welcome, {{name}}!",
+    "notAllowed": "Please go to the reception",
+    "offline": "The kiosk can't reach the server right now. Please go to the reception.",
+    "fullScreen": "Full screen",
+    "reasons": {
+      "InvalidCode": "This code isn't valid here. Open the LiftArena app and show your live code.",
+      "ExpiredCode": "This code has expired. Show the live code in the app, not a screenshot.",
+      "AlreadyUsed": "This code was just used. Wait for the next code in the app.",
+      "AccountSuspended": "Your membership is on hold.",
+      "WaiverNotSigned": "Please sign the gym's waiver in the app first.",
+      "NoAccessService": "Check-in isn't set up yet.",
+      "NoActiveMembership": "You don't have an active membership.",
+      "PaymentOverdue": "Your payment is overdue.",
+      "MembershipFrozen": "Your membership is frozen.",
+      "NotValidAtThisLocation": "Your membership isn't valid at this location.",
+      "AllowanceUsedUp": "You've used all your visits."
+    }
+  },
+  "kiosks": {
+    "title": "Kiosks",
+    "hint": "Tablets at the entrance where members check themselves in, without staff.",
+    "list": "Kiosks",
+    "none": "No kiosks yet.",
+    "add": "Add a kiosk",
+    "name": "Name",
+    "namePlaceholder": "e.g. Main entrance",
+    "location": "Location",
+    "defaultService": "{{name}} (default)",
+    "register": "Register and get a code",
+    "pairWith": "Pair “{{name}}”",
+    "step1": "On the tablet, open {{url}}",
+    "step2": "Type this code (valid for 10 minutes):",
+    "codeLabel": "Pairing code {{code}}",
+    "expires": "Expires at {{time}}",
+    "done": "Done",
+    "lastSeen": "last seen {{time}}",
+    "revoked": "Revoked",
+    "paired": "Paired",
+    "notPaired": "Not paired yet",
+    "newCode": "New pairing code",
+    "revoke": "Revoke",
+    "revokeConfirm": "Revoke “{{name}}”? The tablet stops checking people in at once.",
+    "revokeAction": "Revoke {{name}}"
   },
   "notFound": {
     "title": "Page not found",
@@ -799,7 +848,11 @@
       "signature_invalid": "Draw the signature again."
     },
     "checkin": {
-      "code_required": "Scan or type the code."
+      "code_required": "Scan or type the code.",
+      "kiosk_not_found": "No such kiosk at this gym.",
+      "pairing_code_invalid": "This pairing code is wrong or has expired.",
+      "service_invalid": "Choose one of the gym's access services.",
+      "kiosk_unauthorized": "This kiosk isn't paired or was revoked. Pair it again."
     }
   }
 }

@@ -15,7 +15,21 @@ namespace LiftArena.IntegrationTests;
 /// <summary>#41, #43: the door. Codes are made with the API's own master key, like the phone does.</summary>
 public sealed class CheckInScanTests(DatabaseFixture fixture)
 {
+    private readonly CheckInWorld _world = new(fixture);
+
     private string Admin => fixture.AdminConnectionString;
+
+    private static long Now => CheckInWorld.Now;
+
+    private Task<CheckInWorld.Desk> DeskAsync() => _world.DeskAsync(Ct);
+
+    private Task SellAsync(CheckInWorld.Desk desk, Guid planId) => _world.SellAsync(desk, planId, Ct);
+
+    private Task CredentialAsync(CheckInWorld.Desk desk) => _world.CredentialAsync(desk, Ct);
+
+    private string Code(CheckInWorld.Desk desk, long window, int version = 1) => _world.Code(desk, window, version);
+
+    private HttpClient Client(Guid userId) => _world.Client(userId);
 
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -159,79 +173,17 @@ public sealed class CheckInScanTests(DatabaseFixture fixture)
         results.Count(r => r.GetProperty("denialReason").GetString() == "AlreadyUsed").ShouldBe(3);
     }
 
-    private static long Now => QrCodes.WindowAt(DateTimeOffset.UtcNow);
-
-    private sealed record Desk(Guid Gym, Guid Location, Guid DeskUserId, Guid DeskGymUserId, Guid MemberUserId, Guid MemberGymUserId, Guid Monthly, Guid DayPass);
-
-    private async Task<Desk> DeskAsync()
-    {
-        var gym = await TestData.CreateGymAsync(Admin);
-        var location = Guid.CreateVersion7();
-        await TestData.ExecuteAsync(Admin,
-            "INSERT INTO tenancy.locations (id, gym_id, name, time_zone, is_active, created_at, updated_at) VALUES ($1, $2, 'Centar', 'Europe/Skopje', true, now(), now())", location, gym);
-        var desk = await TestData.AddPersonAsync(Admin, gym, roles: ["FrontDesk"]);
-        await TestData.AssignLocationAsync(Admin, gym, desk.GymUserId, location);
-        var memberUserId = await AccountAsync();
-        var memberGymUserId = await TestData.AddUserToGymAsync(Admin, gym, memberUserId, "Active", null, "Member");
-
-        await using var scope = fixture.Api.Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gym);
-        var db = scope.ServiceProvider.GetRequiredService<BillingDbContext>();
-        var access = Service.Create(gym, "Gym access", ServiceKind.Access, null, false, null, false);
-        PlanDetails Offer(string name, BillingType type, int? days) => new(
-            name, null, new Money(100_00, "MKD"), type, type == BillingType.Recurring ? BillingInterval.Month : null, days,
-            LocationAccess.AllLocations, [], 0, 0, new Money(0, "MKD"), [new EntitlementDetails(access.Id, AllowanceType.Unlimited, null, null)]);
-        var monthly = Plan.Create(gym, Offer("Monthly", BillingType.Recurring, null));
-        var dayPass = Plan.Create(gym, Offer("Day pass", BillingType.OneTime, 1));
-        db.AddRange(access, monthly, dayPass);
-        await db.SaveChangesAsync(Ct);
-        return new Desk(gym, location, desk.UserId, desk.GymUserId, memberUserId, memberGymUserId, monthly.Id, dayPass.Id);
-    }
-
-    private async Task<Guid> AccountAsync()
-    {
-        var identity = fixture.Api.Services.CreateScope().ServiceProvider.GetRequiredService<IIdentityApi>();
-        return (await identity.CreateConfirmedAccountAsync(new NewAccount(
-            $"scan-{Guid.NewGuid():N}@example.com", "correct horse battery", "Ana", "Petrovska", "+38970123456", new DateOnly(1995, 4, 12), "Female", "en", "Marko", "+38970999888"), Ct))!.Value;
-    }
-
-    private async Task SellAsync(Desk desk, Guid planId)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/gyms/{desk.Gym}/members/{desk.MemberGymUserId}/plans")
-        {
-            Content = JsonContent.Create(new { planId, method = "Cash" }),
-        };
-        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
-        (await Client(desk.DeskUserId).SendAsync(request, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
-    }
-
-    /// <summary>The member opens the Check-in tab once: the credential row exists from then on.</summary>
-    private Task CredentialAsync(Desk desk) => Client(desk.MemberUserId).GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{desk.Gym}/me/checkin-credential", Ct);
-
-    private string Code(Desk desk, long window, int version = 1)
-    {
-        var key = fixture.Api.Services.GetRequiredService<IOptions<CheckInOptions>>().Value.MasterKeyBytes;
-        return QrCodes.Code(QrCodes.Secret(key, desk.MemberGymUserId, version), version, desk.MemberGymUserId, window, CodePurpose.Entry);
-    }
-
-    private async Task<JsonElement> ScanAsync(Desk desk, string code)
+    private async Task<JsonElement> ScanAsync(CheckInWorld.Desk desk, string code)
     {
         var response = await Client(desk.DeskUserId).PostAsJsonAsync($"/api/v1/gyms/{desk.Gym}/checkins/scan", new { code, locationId = desk.Location }, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
     }
 
-    private async Task<JsonElement> ManualAsync(Desk desk)
+    private async Task<JsonElement> ManualAsync(CheckInWorld.Desk desk)
     {
         var response = await Client(desk.DeskUserId).PostAsJsonAsync($"/api/v1/gyms/{desk.Gym}/checkins/manual", new { gymUserId = desk.MemberGymUserId, locationId = desk.Location }, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
-    }
-
-    private HttpClient Client(Guid userId)
-    {
-        var client = fixture.Api.CreateClient();
-        client.DefaultRequestHeaders.Add(TestLogin.Header, userId.ToString());
-        return client;
     }
 }

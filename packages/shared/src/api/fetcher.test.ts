@@ -105,6 +105,19 @@ describe('apiFetch token refresh', () => {
     expect(refreshAccessToken).not.toHaveBeenCalled();
   });
 
+  it('keeps a caller’s own Authorization (kiosk): no user token, and a 401 neither refreshes nor signs out', async () => {
+    const fetchMock = respond(401, { code: 'checkin.kiosk_unauthorized' });
+    vi.stubGlobal('fetch', fetchMock);
+    const refreshAccessToken = vi.fn();
+    const onUnauthorized = vi.fn();
+    configureApi({ baseUrl: 'http://api.test', getAccessToken: () => 'user-token', refreshAccessToken, onUnauthorized });
+
+    await expect(apiFetch('/api/v1/kiosk/me', { headers: { Authorization: 'Kiosk g.d.s' } })).rejects.toMatchObject({ code: 'checkin.kiosk_unauthorized' });
+    expect(new Headers(fetchMock.mock.calls[0]![1].headers).get('Authorization')).toBe('Kiosk g.d.s');
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
   it('keeps the session when the refresh is unavailable (offline, server error, rate limit)', async () => {
     vi.stubGlobal('fetch', respond(401, { code: 'common.unauthorized' }));
     const refreshAccessToken = vi.fn().mockResolvedValue('unavailable');

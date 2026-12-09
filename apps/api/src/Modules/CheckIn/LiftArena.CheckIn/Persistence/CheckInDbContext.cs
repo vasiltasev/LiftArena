@@ -14,6 +14,10 @@ internal sealed class CheckInDbContext(DbContextOptions<CheckInDbContext> option
 
     public DbSet<CheckInRecord> CheckIns => Set<CheckInRecord>();
 
+    public DbSet<CheckInDevice> Devices => Set<CheckInDevice>();
+
+    public DbSet<KioskPairingCode> PairingCodes => Set<KioskPairingCode>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -33,5 +37,26 @@ internal sealed class CheckInRecordConfiguration : IEntityTypeConfiguration<Chec
         builder.ToTable("check_ins");
         builder.HasIndex(c => new { c.LocationId, c.CheckedInAt }); // the desk feed and occupancy
         builder.HasIndex(c => new { c.GymUserId, c.CheckedInAt }); // re-entry today, a member's history
+    }
+}
+
+internal sealed class CheckInDeviceConfiguration : IEntityTypeConfiguration<CheckInDevice>
+{
+    public void Configure(EntityTypeBuilder<CheckInDevice> builder)
+    {
+        builder.ToTable("checkin_devices");
+        builder.Property(d => d.Name).HasMaxLength(100);
+        builder.Property(d => d.TokenHash).HasMaxLength(64);
+    }
+}
+
+internal sealed class KioskPairingCodeConfiguration : IEntityTypeConfiguration<KioskPairingCode>
+{
+    public void Configure(EntityTypeBuilder<KioskPairingCode> builder)
+    {
+        builder.ToTable("kiosk_pairing_codes");
+        builder.HasKey(c => c.CodeHash);
+        builder.Property(c => c.CodeHash).HasMaxLength(64);
+        builder.HasIndex(c => c.DeviceId);
     }
 }

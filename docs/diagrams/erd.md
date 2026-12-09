@@ -704,24 +704,32 @@ erDiagram
         uuid Id PK
         uuid GymId FK
         uuid LocationId FK
-        uuid ServiceId FK "facility kiosk, nullable"
+        uuid ServiceId FK "Access service it checks, nullable = the gym's first; facility doors in Phase 2"
         text Name
-        text TokenHash UK
-        text Mode "Kiosk"
+        text TokenHash "SHA-256 of the token's secret; token = gymId.deviceId.secret"
+        timestamptz PairedAt
         timestamptz LastSeenAt
         timestamptz RevokedAt
+    }
+    KioskPairingCode {
+        text CodeHash PK "SHA-256 of the 6-digit code"
+        uuid DeviceId
+        uuid DeviceGymId "not tenant-scoped: read before a gym is known"
+        timestamptz ExpiresAt "10 minutes"
     }
     CheckIn {
         uuid Id PK
         uuid GymId FK
         uuid LocationId FK
-        uuid GymUserId FK
+        uuid GymUserId FK "null for a code that isn't this gym's"
         uuid ServiceId FK
         timestamptz CheckedInAt
         text Method "QrFrontDesk|QrKiosk|Manual"
         text Result "Allowed|Denied"
         text DenialReason
         uuid MemberPlanId FK
+        bool IsReentry "same local day, same service: no second visit used"
+        bool InGracePeriod "let in while a payment is overdue"
         uuid ScannedByGymUserId FK
         uuid DeviceId FK
     }
