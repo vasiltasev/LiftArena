@@ -103,6 +103,9 @@ internal sealed class GymUser : Entity, ITenantScoped
         }
     }
 
+    /// <summary>Staff-only notes about the person; an empty text removes them.</summary>
+    public void ChangeNotes(string notes) => Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+
     /// <summary>Staff can suspend someone (e.g. unpaid debts, behaviour): they keep their data but can't use the gym.</summary>
     public void Suspend() => Status = GymUserStatus.Suspended;
 

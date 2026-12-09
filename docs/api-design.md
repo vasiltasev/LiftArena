@@ -196,9 +196,9 @@ PATCH  /locations/{id}                                                          
 DELETE /locations/{id}                       deactivate (kept for history)          👑
 PUT    /locations/{id}/hours                 whole week, days[].intervals[] (split hours, past midnight, 24 h); unlisted days closed   👑🧑‍💼 (own locations)
 POST   /join                                 join as a member (outside the tenant check; needs an emergency contact)  any user
-GET    /members?search=&status=&page=        member list                            👑🧑‍💼🛎️
-GET    /members/{gymUserId}                  profile, plans, check-ins, waiver      👑🧑‍💼🛎️
-PATCH  /members/{gymUserId}                  notes, status                          👑🧑‍💼
+GET    /members?search=&status=&page=&pageSize=   member list: Identity filters / sorts / pages the gym's member IDs   👑🧑‍💼🛎️
+GET    /members/{gymUserId}                  profile (photo link), status, notes; plans / waiver / check-ins later   👑🧑‍💼🛎️
+PATCH  /members/{gymUserId}                  notes, status Active|Suspended (not for staff: 409)   👑🧑‍💼
 GET    /staff                                                                       👑🧑‍💼
 DELETE /staff/{id}                           remove staff roles (a member stays a member) 👑🧑‍💼 (Manager: desk/trainer/specialist at own locations)
 GET    /staff/invitations                    open invitations                       👑🧑‍💼

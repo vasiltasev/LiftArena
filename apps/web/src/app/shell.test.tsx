@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { liftArenaBranding } from '@liftarena/shared/theme';
 import { accountApi, signedIn } from '@/test/fixtures';
 import { renderRoute } from '@/test/render';
-import { server } from '@/test/server';
+import { api, server } from '@/test/server';
 
 describe('app shell', () => {
   it('switches language: text, <html lang> and the saved choice', async () => {
@@ -45,10 +46,30 @@ describe('app shell', () => {
 
   it('marks the current dashboard section', async () => {
     signedIn();
-    server.use(...accountApi());
+    server.use(
+      http.get(api('/api/v1/gyms/:gymId/me'), ({ params }) =>
+        HttpResponse.json({ gymId: params.gymId, gymUserId: 'gu-1', roles: ['Manager'], locationIds: [], permissions: ['Members.Read', 'Settings.Manage'], gymReadOnly: false }),
+      ),
+      http.get(api('/api/v1/gyms/:gymId/members'), () => HttpResponse.json({ items: [], page: 1, pageSize: 25, totalCount: 0 })),
+      ...accountApi(),
+    );
     await renderRoute('/dashboard/members');
     expect(await screen.findByRole('heading', { name: 'Members' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page'); // after permissions load
+  });
+
+  it('shows only the menu items the person may use', async () => {
+    signedIn();
+    server.use(
+      http.get(api('/api/v1/gyms/:gymId/me'), ({ params }) =>
+        HttpResponse.json({ gymId: params.gymId, gymUserId: 'gu-1', roles: ['Manager'], locationIds: [], permissions: ['Members.Read', 'Catalog.Read', 'Settings.Manage'], gymReadOnly: false }),
+      ),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/account');
+    const menu = await screen.findByRole('navigation', { name: 'Main navigation' });
+    await waitFor(() => expect(within(menu).getByRole('link', { name: 'Members' })).toBeInTheDocument());
+    expect(within(menu).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Members', 'Catalog', 'Settings', 'Account']);
   });
 
   it('shows the not-found page for unknown URLs', async () => {
