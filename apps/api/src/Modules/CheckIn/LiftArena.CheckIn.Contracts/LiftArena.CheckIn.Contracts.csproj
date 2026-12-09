@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public face of the CheckIn module: events other modules may react to (front desk feed, trainers' "My members"). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -15,10 +15,10 @@ module.exports = {
     // Its "react-native" export is an .mjs file, which the Expo transform doesn't cover; tests use the CommonJS build.
     '^lucide-react-native$': '<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
   },
-  // React Native libraries (and culori, ES modules only) ship untranspiled code; let Babel transform them (pnpm keeps
+  // React Native libraries (and culori and @noble/hashes, ES modules only) ship untranspiled code; let Babel transform them (pnpm keeps
   // packages under .pnpm/).
   transformIgnorePatterns: [
-    'node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|react-native-svg|lucide-react-native|nativewind|react-native-css-interop|culori))',
+    'node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|react-native-svg|lucide-react-native|nativewind|react-native-css-interop|culori|@noble/hashes))',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/.expo/'],
 };

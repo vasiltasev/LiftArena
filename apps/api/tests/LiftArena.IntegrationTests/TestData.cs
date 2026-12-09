@@ -100,4 +100,16 @@ internal static class TestData
 
         await command.ExecuteNonQueryAsync();
     }
+
+    public static async Task<T> ScalarAsync<T>(string connectionString, string sql, params object[] values)
+    {
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        await using var command = dataSource.CreateCommand(sql);
+        foreach (var value in values)
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = value });
+        }
+
+        return (T)(await command.ExecuteScalarAsync())!;
+    }
 }

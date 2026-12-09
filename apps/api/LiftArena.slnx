@@ -10,6 +10,10 @@
     <Project Path="src/Modules/Billing/LiftArena.Billing.Contracts/LiftArena.Billing.Contracts.csproj" />
     <Project Path="src/Modules/Billing/LiftArena.Billing/LiftArena.Billing.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/CheckIn/">
+    <Project Path="src/Modules/CheckIn/LiftArena.CheckIn.Contracts/LiftArena.CheckIn.Contracts.csproj" />
+    <Project Path="src/Modules/CheckIn/LiftArena.CheckIn/LiftArena.CheckIn.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Identity/">
     <Project Path="src/Modules/Identity/LiftArena.Identity.Contracts/LiftArena.Identity.Contracts.csproj" />
     <Project Path="src/Modules/Identity/LiftArena.Identity/LiftArena.Identity.csproj" />
@@ -29,6 +33,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/LiftArena.ArchitectureTests/LiftArena.ArchitectureTests.csproj" />
     <Project Path="tests/LiftArena.Billing.Tests/LiftArena.Billing.Tests.csproj" />
+    <Project Path="tests/LiftArena.CheckIn.Tests/LiftArena.CheckIn.Tests.csproj" />
     <Project Path="tests/LiftArena.IntegrationTests/LiftArena.IntegrationTests.csproj" />
     <Project Path="tests/LiftArena.Notifications.Tests/LiftArena.Notifications.Tests.csproj" />
     <Project Path="tests/LiftArena.SharedKernel.UnitTests/LiftArena.SharedKernel.UnitTests.csproj" />

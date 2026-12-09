@@ -639,6 +639,16 @@
       "guardianSignature": "Parent or guardian's signature",
       "drawHint": "Sign here with your finger",
       "clear": "Clear"
+    },
+    "checkIn": {
+      "qrLabel": "Your check-in QR code",
+      "newCodeIn": "New code in {{seconds}} s",
+      "hint": "Show this code at the reception or hold it under the kiosk's camera.",
+      "offline": "Works without internet",
+      "reset": "Reset my QR code",
+      "resetTitle": "Reset your QR code?",
+      "resetBody": "Do this if you lost your phone or got a new one. Codes from the old one stop working.",
+      "resetConfirm": "Reset"
     }
   },
   "errors": {

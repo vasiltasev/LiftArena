@@ -310,8 +310,9 @@ POST   /facility-bookings/{id}/cancel                                           
 ### Check-in and time clock
 
 ```
-GET    /me/checkin-credential                QR secret for this phone               🙋 staff
-POST   /members/{id}/checkin-credential/revoke   lost phone                         🛎️🧑‍💼👑
+GET    /me/checkin-credential                QR secret for this phone (+ server time) 🙋 staff
+POST   /me/checkin-credential/reset          new secret: old codes stop working     🙋 staff
+POST   /members/{id}/checkin-credential/reset    lost phone, at the desk            🛎️🧑‍💼👑
 POST   /checkins/scan                        front desk scan                        🛎️
 POST   /checkins/manual                      dead phone, by name                    🛎️
 POST   /checkins/facility-use                record sauna etc. by hand              🛎️
