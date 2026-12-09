@@ -24,6 +24,10 @@ internal sealed class IdentityApi(IdentityModuleDbContext db, UserManager<User> 
             .Select(u => new UserContact(u.Id, u.Email, u.FirstName, u.LastName, u.PreferredLanguage))
             .ToListAsync(cancellationToken);
 
+    public Task<bool> HasEmergencyContactAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().AnyAsync(
+            u => u.Id == userId && u.EmergencyContactName != null && u.EmergencyContactPhone != null, cancellationToken);
+
     public IReadOnlyDictionary<string, string[]> ValidateNewAccount(NewAccount account)
     {
         ArgumentNullException.ThrowIfNull(account);

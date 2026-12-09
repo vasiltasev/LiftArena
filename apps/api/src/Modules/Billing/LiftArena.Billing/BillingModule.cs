@@ -25,6 +25,7 @@ public static class BillingModule
         ServiceEndpoints.Map(groups.Gym);
         PlanEndpoints.Map(groups.Gym);
         StarterTemplateEndpoint.Map(groups.Gym);
+        PublicOffersEndpoint.Map(groups.Public);
         return groups;
     }
 }

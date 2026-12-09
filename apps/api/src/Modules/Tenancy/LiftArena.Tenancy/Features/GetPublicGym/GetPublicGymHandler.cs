@@ -26,6 +26,9 @@ internal sealed class GetPublicGymHandler(TenancyDbContext db, TenantContext ten
         tenant.SelectGym(gym.Id);
         var branding = await db.Brandings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? GymBranding.Default(gym.Id);
 
-        return new PublicGymResponse(gym.Id, gym.Slug, gym.Name, gym.Tagline, gym.Status, BrandingResponse.From(branding, files));
+        var locations = await db.Locations.AsNoTracking().Include(l => l.Hours).Where(l => l.IsActive).OrderBy(l => l.Name).ToListAsync(cancellationToken);
+        return new PublicGymResponse(
+            gym.Id, gym.Slug, gym.Name, gym.Tagline, gym.Status, BrandingResponse.From(branding, files),
+            [.. locations.Select(l => LocationResponse.From(l)).Select(l => new PublicLocationResponse(l.Id, l.Name, l.Address, l.City, l.TimeZone, l.Hours))]);
     }
 }

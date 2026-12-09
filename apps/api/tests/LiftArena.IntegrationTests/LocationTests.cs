@@ -200,8 +200,9 @@ public class LocationTests(DatabaseFixture fixture)
     [Fact]
     public void Every_gym_endpoint_declares_a_permission()
     {
-        // So nobody can add a gym endpoint and forget to say who may use it. GET /me is open to anyone in the gym.
-        var open = new HashSet<string>(StringComparer.Ordinal) { "GetMyGymAccess" };
+        // So nobody can add a gym endpoint and forget to say who may use it. GET /me is open to anyone in the gym;
+        // JoinGym is for people who aren't in the gym yet (outside the tenant check; the handler checks the gym).
+        var open = new HashSet<string>(StringComparer.Ordinal) { "GetMyGymAccess", "JoinGym" };
         var endpoints = fixture.Api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText?.StartsWith("/api/v1/gyms/{gymId", StringComparison.Ordinal) == true)
             .ToList();

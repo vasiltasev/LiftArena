@@ -46,7 +46,29 @@
   },
   "gymPage": {
     "join": "Join this gym",
-    "poweredBy": "Powered by LiftArena"
+    "poweredBy": "Powered by LiftArena",
+    "joinTitle": "Train at {{gym}}",
+    "joinBody": "Get the free LiftArena app to join, see the schedule and check in with your phone.",
+    "openInApp": "Open in the app",
+    "scanWithPhone": "On a computer? Scan with your phone.",
+    "qrLabel": "QR code for {{gym}}'s page",
+    "offers": "Memberships and offers",
+    "location": "Location",
+    "locations": "Locations",
+    "everyMonth": "per month",
+    "everyYear": "per year",
+    "validDays_one": "valid {{count}} day",
+    "validDays_other": "valid {{count}} days"
+  },
+  "poster": {
+    "print": "Print",
+    "qrLabel": "QR code of the gym page",
+    "headline": "Scan to join",
+    "steps": [
+      "Scan the code with your phone's camera.",
+      "Get the LiftArena app and create an account.",
+      "Join the gym and check in with your phone."
+    ]
   },
   "auth": {
     "signInTitle": "Sign in to LiftArena",
@@ -257,7 +279,9 @@
     "noImage": "None yet",
     "uploadImage": "Upload",
     "replaceImage": "Replace",
-    "removeImage": "Remove"
+    "removeImage": "Remove",
+    "viewPublicPage": "View public page",
+    "printPoster": "Print QR poster"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -532,7 +556,8 @@
       "staff_action_not_allowed": "You can't do this for this role or these locations.",
       "role_invalid": "Choose a role from the list.",
       "locations_required": "Choose at least one location.",
-      "location_invalid": "Choose locations of this gym."
+      "location_invalid": "Choose locations of this gym.",
+      "emergency_contact_required": "Add an emergency contact to your profile to join a gym."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",

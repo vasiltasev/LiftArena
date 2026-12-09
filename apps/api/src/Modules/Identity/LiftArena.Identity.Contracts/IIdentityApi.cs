@@ -11,6 +11,9 @@ public interface IIdentityApi
     /// <summary>The account with this email (any capitalisation), or null. E.g. linking demo people to demo gyms.</summary>
     Task<Guid?> FindUserIdByEmailAsync(string email, CancellationToken cancellationToken);
 
+    /// <summary>Whether the person gave an emergency contact (required to join a gym as a member).</summary>
+    Task<bool> HasEmergencyContactAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>Contacts of several people at once (e.g. the staff list). Unknown IDs are left out.</summary>
     Task<IReadOnlyList<UserContact>> GetContactsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 

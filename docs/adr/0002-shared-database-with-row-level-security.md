@@ -28,6 +28,15 @@ other read and all writes. In EF the tenant query filter is skipped for that one
 replaced by an explicit `user_id = me`. Tests check, as the restricted app role, that each user sees exactly their own
 rows and nobody's else. Helper: `migrationBuilder.AllowReadingOwnRows(schema, table, condition)`.
 
+## Public read (#27)
+
+Gym search reads every gym's open locations and logos, which are public anyway (they are on each gym's public page).
+Two tables get a third, **read-only** policy `public_read`: `tenancy.locations` (only `is_active` rows) and
+`tenancy.gym_brandings`. Writes stay gym-scoped, and every other table (people, roles, offers, payments) stays fully
+isolated. A test checks this as the restricted app role: with no gym selected it sees the open locations of a gym but
+none of its people, roles or offers, and can't update its locations. Helper:
+`migrationBuilder.AllowPublicRead(schema, table, condition)`.
+
 ## Alternatives
 
 - **Schema per tenant.** Stronger isolation, but every migration runs once per gym, and the number of schemas grows with customers.

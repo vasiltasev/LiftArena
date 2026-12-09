@@ -13,6 +13,9 @@ public interface ITenancyApi
     /// </summary>
     Task<IReadOnlyList<GymSummary>> GetGymsWhereSoleOwnerAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>The gym's ID if its public page is visible (operating), else null, e.g. for its public offers.</summary>
+    Task<Guid?> GetPublicGymIdAsync(string slug, CancellationToken cancellationToken);
+
     /// <summary>IDs of the gym's open locations (e.g. to check the locations an offer is limited to).</summary>
     Task<IReadOnlyList<Guid>> GetActiveLocationIdsAsync(Guid gymId, CancellationToken cancellationToken);
 

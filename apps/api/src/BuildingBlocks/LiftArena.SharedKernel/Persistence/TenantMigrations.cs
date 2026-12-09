@@ -66,6 +66,23 @@ public static class TenantMigrations
         migrationBuilder.Sql($"CREATE POLICY own_rows ON {schema}.{table} FOR SELECT USING ({ownRowCondition});");
     }
 
+    /// <summary>
+    /// A read-only policy for data that is public anyway (a gym's locations and branding are on its public page), so
+    /// gym search can read them across gyms. Writes stay gym-scoped (tenant isolation); every other table stays fully
+    /// isolated. EF's tenant query filter still applies unless a query skips it on purpose.
+    /// </summary>
+    public static void AllowPublicRead(this MigrationBuilder migrationBuilder, string schema, string table, string condition = "true")
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        migrationBuilder.Sql($"CREATE POLICY public_read ON {schema}.{table} FOR SELECT USING ({condition});");
+    }
+
+    public static void DisallowPublicRead(this MigrationBuilder migrationBuilder, string schema, string table)
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        migrationBuilder.Sql($"DROP POLICY IF EXISTS public_read ON {schema}.{table};");
+    }
+
     public static void DisallowReadingOwnRows(this MigrationBuilder migrationBuilder, string schema, string table)
     {
         ArgumentNullException.ThrowIfNull(migrationBuilder);

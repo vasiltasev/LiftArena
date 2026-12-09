@@ -163,9 +163,9 @@ POST   /invitations/accept              accept: signed in with the invited email
 ### Public
 
 ```
-GET /public/gyms?search=&city=              gym discovery
+GET /public/gyms?search=&city=&page=       gym discovery: operating gyms with an open location, 20 per page
 GET /public/gyms/{slug}                     branding, locations, opening hours
-GET /public/gyms/{slug}/offers
+GET /public/gyms/{slug}/offers             active offers with their services and limits
 GET /public/gyms/{slug}/schedule?from=&to=
 GET /public/gyms/{slug}/staff               trainers and specialists
 GET /public/platform-plans                  LiftArena pricing
@@ -195,7 +195,7 @@ GET    /locations/{id}                                                          
 PATCH  /locations/{id}                                                              👑
 DELETE /locations/{id}                       deactivate (kept for history)          👑
 PUT    /locations/{id}/hours                 whole week, days[].intervals[] (split hours, past midnight, 24 h); unlisted days closed   👑🧑‍💼 (own locations)
-POST   /join                                 join this gym as a member              any user
+POST   /join                                 join as a member (outside the tenant check; needs an emergency contact)  any user
 GET    /members?search=&status=&page=        member list                            👑🧑‍💼🛎️
 GET    /members/{gymUserId}                  profile, plans, check-ins, waiver      👑🧑‍💼🛎️
 PATCH  /members/{gymUserId}                  notes, status                          👑🧑‍💼

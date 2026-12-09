@@ -100,6 +100,18 @@ function GymDetailsForm({ gym, canEdit, onSaved, submitLabel }: { gym: GymRespon
           <Field id="gym-address" label={t('settings.pageAddress')} hint={t('settings.slugFixed')}>
             <Input id="gym-address" readOnly value={`/g/${gym.slug}`} aria-describedby="gym-address-hint" className="font-mono text-muted-foreground" />
           </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild type="button" variant="outline" size="sm">
+              <a href={`/g/${gym.slug}`} target="_blank" rel="noreferrer">
+                {t('settings.viewPublicPage')}
+              </a>
+            </Button>
+            <Button asChild type="button" variant="outline" size="sm">
+              <a href="/print/poster" target="_blank" rel="noreferrer">
+                {t('settings.printPoster')}
+              </a>
+            </Button>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="gym-zone" label={t('setup.timeZone')} error={errors.defaultTimeZone}>
               <Select id="gym-zone" disabled={!canEdit} {...register('defaultTimeZone')}>
