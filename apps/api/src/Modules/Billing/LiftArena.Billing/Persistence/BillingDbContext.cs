@@ -19,6 +19,8 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<EntitlementUsage> Usages => Set<EntitlementUsage>();
 
+    public DbSet<Payment> Payments => Set<Payment>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -84,6 +86,22 @@ internal sealed class EntitlementUsageConfiguration : IEntityTypeConfiguration<E
 
         // One use and at most one refund per thing that caused it: retries can't count twice.
         builder.HasIndex(u => new { u.MemberPlanId, u.ServiceId, u.ReferenceType, u.ReferenceId, u.Delta }).IsUnique();
+    }
+}
+
+internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
+{
+    public void Configure(EntityTypeBuilder<Payment> builder)
+    {
+        builder.ToTable("payments");
+        builder.HasOne<MemberPlan>().WithMany().HasForeignKey(p => p.MemberPlanId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(p => new { p.GymId, p.PaidAt }); // the payments list, newest first
+        builder.HasIndex(p => p.GymUserId);
+        builder.HasIndex(p => p.ReceiptId);
+        builder.Property(p => p.Kind).HasMaxLength(20);
+        builder.Property(p => p.Method).HasMaxLength(20);
+        builder.Property(p => p.Status).HasMaxLength(20);
+        builder.Property(p => p.Description).HasMaxLength(200);
     }
 }
 

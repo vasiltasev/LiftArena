@@ -91,6 +91,18 @@ internal static class MessagingModel
     /// <summary>Adds the three tables to a module's model (called by ModuleDbContext, so every module has them).</summary>
     public static void Configure(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Web.IdempotencyRecord>(record =>
+        {
+            record.ToTable("idempotency_keys");
+            record.HasKey(r => new { r.UserId, r.Endpoint, r.Key });
+            record.Property(r => r.Endpoint).HasMaxLength(300);
+            record.Property(r => r.Key).HasMaxLength(100);
+            record.Property(r => r.RequestHash).HasMaxLength(64);
+            record.Property(r => r.ResponseBody); // text, not jsonb: a replay must return exactly the bytes of the first answer
+            record.Property(r => r.Location).HasMaxLength(500);
+            record.HasIndex(r => r.StartedAt); // the daily cleanup
+        });
+
         modelBuilder.Entity<OutboxMessage>(outbox =>
         {
             outbox.ToTable("outbox_messages");

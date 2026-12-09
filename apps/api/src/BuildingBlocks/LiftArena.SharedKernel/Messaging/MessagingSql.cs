@@ -37,6 +37,9 @@ internal static partial class MessagingSql
     public static string DeleteProcessedInbox(string schema) =>
         $"DELETE FROM {Checked(schema)}.inbox_messages WHERE processed_at < @before";
 
+    public static string DeleteOldIdempotencyKeys(string schema) =>
+        $"DELETE FROM {Checked(schema)}.idempotency_keys WHERE started_at < @before";
+
     private static string Checked(string schema) =>
         Identifier().IsMatch(schema) ? schema : throw new ArgumentException($"Not a plain schema name: '{schema}'.", nameof(schema));
 

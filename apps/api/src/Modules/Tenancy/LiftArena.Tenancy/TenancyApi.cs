@@ -53,6 +53,27 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return soleOwner;
     }
 
+    public async Task<GymUserSummary?> GetGymUserAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var gymUser = await gymDb.GymUsers.AsNoTracking().Include(g => g.Roles).FirstOrDefaultAsync(g => g.Id == gymUserId, cancellationToken);
+        return gymUser is null
+            ? null
+            : new GymUserSummary(gymUser.Id, gymUser.UserId, gymUser.Status.ToString(), [.. gymUser.Roles.Select(r => r.Role.ToString())]);
+    }
+
+    public async Task<IReadOnlyList<GymUserSummary>> GetGymUsersAsync(Guid gymId, IReadOnlyCollection<Guid> gymUserIds, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var ids = gymUserIds.ToArray();
+        var gymUsers = await gymDb.GymUsers.AsNoTracking().Include(g => g.Roles).Where(g => ids.Contains(g.Id)).ToListAsync(cancellationToken);
+        return [.. gymUsers.Select(g => new GymUserSummary(g.Id, g.UserId, g.Status.ToString(), [.. g.Roles.Select(r => r.Role.ToString())]))];
+    }
+
     public async Task<string?> GetLocationTimeZoneAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();

@@ -22,6 +22,12 @@ public interface ITenancyApi
     /// <summary>Days a member with an overdue payment may still use the gym (GymSettings; defaults if never saved).</summary>
     Task<int> GetPaymentGracePeriodDaysAsync(Guid gymId, CancellationToken cancellationToken);
 
+    /// <summary>One person's presence at the gym (who they are, whether they may use it), or null if not part of it.</summary>
+    Task<GymUserSummary?> GetGymUserAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken);
+
+    /// <summary>Several presences at once (e.g. names in the payments list); unknown IDs are left out.</summary>
+    Task<IReadOnlyList<GymUserSummary>> GetGymUsersAsync(Guid gymId, IReadOnlyCollection<Guid> gymUserIds, CancellationToken cancellationToken);
+
     /// <summary>IDs of the gym's open locations (e.g. to check the locations an offer is limited to).</summary>
     Task<IReadOnlyList<Guid>> GetActiveLocationIdsAsync(Guid gymId, CancellationToken cancellationToken);
 
@@ -32,6 +38,9 @@ public interface ITenancyApi
 /// <param name="Currency">ISO 4217: every price at this gym is in it.</param>
 /// <param name="DefaultLanguage">"mk" or "en", e.g. for names in the starter template.</param>
 /// <param name="DefaultTimeZone">IANA zone of the gym (each location also has its own).</param>
+/// <param name="Status">"Active", "Suspended" or "Left".</param>
+public sealed record GymUserSummary(Guid Id, Guid UserId, string Status, IReadOnlyList<string> Roles);
+
 public sealed record GymSummary(Guid Id, string Slug, string Name, GymStatus Status, string Currency, string DefaultLanguage, string DefaultTimeZone);
 
 /// <param name="LogoUrl">Permanent public address (emails embed it), or null.</param>
