@@ -503,6 +503,41 @@
     "suspendedHint": "Suspended: can't use the gym until reinstated.",
     "reinstate": "Reinstate"
   },
+  "desk": {
+    "hint": "Find a member to sell an offer, renew a membership or check their details.",
+    "lookup": "Find a member",
+    "sell": "Sell offer",
+    "noPlans": "No memberships yet.",
+    "offer": "Offer",
+    "startsOn": "Starts on",
+    "method": "Paid by",
+    "methods": {
+      "Cash": "Cash",
+      "BankTransfer": "Bank transfer",
+      "Card": "Card",
+      "CardOnFile": "Saved card"
+    },
+    "summary": "Summary",
+    "joiningFee": "Joining fee (first time only)",
+    "total": "Total",
+    "takePayment": "Take payment: {{total}}",
+    "sold": "Sold. {{total}} recorded and the receipt is on its way.",
+    "renew": "Renew",
+    "renewed": "Renewed. The receipt is on its way.",
+    "validUntil": "Valid until {{date}}",
+    "endedOn": "Ended on {{date}}",
+    "statuses": {
+      "Active": "Active",
+      "PastDue": "Payment overdue",
+      "Frozen": "Frozen",
+      "Cancelled": "Cancelled",
+      "Expired": "Expired"
+    },
+    "left_one": "{{count}} left of {{limit}}",
+    "left_other": "{{count}} left of {{limit}}",
+    "payments": "Payments",
+    "scannerLater": "The QR scanner and the live check-in list arrive with check-in."
+  },
   "invitation": {
     "title": "Join the team",
     "subtitle": "You're invited to join {{gym}}.",

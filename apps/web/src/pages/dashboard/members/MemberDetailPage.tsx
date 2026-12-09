@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, CreditCard, FileSignature, History, UserRound } from 'lucide-react';
+import { ChevronLeft, FileSignature, History, UserRound } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGymAccess } from '@/gym/useGymAccess';
+import { Memberships } from './Memberships';
 
 /**
  * One member (#29): who they are (with the photo the desk compares at check-in), how to reach their emergency contact,
@@ -31,12 +32,12 @@ export default function MemberDetailPage() {
       </Link>
       {member.isError && <ErrorMessage error={member.error} onRetry={() => void member.refetch()} />}
       {member.isPending && <Skeleton className="h-80 w-full" />}
-      {member.data && <Detail gymId={gymId} member={member.data} canEdit={access.can('Members.Edit')} />}
+      {member.data && <Detail gymId={gymId} member={member.data} canEdit={access.can('Members.Edit')} canSell={access.can('Payments.Record')} />}
     </div>
   );
 }
 
-function Detail({ gymId, member, canEdit }: { gymId: string; member: MemberDetailResponse; canEdit: boolean }) {
+function Detail({ gymId, member, canEdit, canSell }: { gymId: string; member: MemberDetailResponse; canEdit: boolean; canSell: boolean }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const profile = member.profile;
@@ -84,8 +85,9 @@ function Detail({ gymId, member, canEdit }: { gymId: string; member: MemberDetai
         <Notes gymId={gymId} member={member} canEdit={canEdit} />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Later icon={<CreditCard />} title={t('members.plans')} />
+      <Memberships gymId={gymId} gymUserId={member.gymUserId} canSell={canSell} />
+
+      <div className="grid gap-4 md:grid-cols-2">
         <Later icon={<FileSignature />} title={t('members.waiver')} />
         <Later icon={<History />} title={t('members.checkIns')} />
       </div>
