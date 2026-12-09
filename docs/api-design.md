@@ -181,7 +181,10 @@ PATCH  /                                     name, tagline, time zone, language 
 GET    /onboarding                           setup checklist: steps Done|Todo|ComingSoon, computed    👑
 GET    /branding                                                                    staff
 PUT    /branding                             (ETag)                                 👑
-POST   /branding/upload-url                                                         👑
+POST   /branding/upload-url                  create-only link into uploads/gyms/{gymId}/            👑
+PUT    /branding/logo | /branding/hero       { fileName }: checked (PNG/JPEG/WebP, logo ≤ 1 MB, hero ≤ 3 MB),
+                                             copied to the public branding container, version bumps   👑
+DELETE /branding/logo | /branding/hero                                                      👑
 GET    /settings                                                                    👑🧑‍💼
 PUT    /settings                             all GymSettings (ETag)                 👑🧑‍💼
 GET    /locations                                                                   staff

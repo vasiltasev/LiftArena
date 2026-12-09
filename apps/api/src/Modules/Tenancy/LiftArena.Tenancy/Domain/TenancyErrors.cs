@@ -38,6 +38,12 @@ internal static class TenancyErrors
     public static readonly Error TooManyTrialGyms =
         Error.Conflict("tenancy.too_many_trial_gyms", "You already have the most gyms allowed on a free trial.");
 
+    public static readonly Error ImageInvalid =
+        Error.Validation("tenancy.image_invalid", "Upload a PNG, JPEG or WebP image first.");
+
+    public static readonly Error ImageTooLarge =
+        Error.Validation("tenancy.image_too_large", "This image is too large.");
+
     public const string SlugInvalid = "tenancy.slug_invalid";
     public const string TimeZoneInvalid = "tenancy.time_zone_invalid";
     public const string CapacityInvalid = "tenancy.capacity_invalid";

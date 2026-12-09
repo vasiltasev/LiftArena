@@ -34,5 +34,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Above the 5 s findBy / waitFor limit (src/test/setup.ts): whole user journeys through lazy-loaded routes need
+    // more than Vitest's default 5 s on a busy machine, and a lookup timing out should fail with its own message.
+    testTimeout: 15_000,
   },
 });

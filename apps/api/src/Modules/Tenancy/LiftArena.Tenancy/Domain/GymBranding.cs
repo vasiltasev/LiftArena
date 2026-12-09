@@ -10,7 +10,7 @@ namespace LiftArena.Tenancy.Domain;
 /// (text on brand colors, hover, the lightened dark-mode primary) is computed by the apps, so a gym can't pick an
 /// unreadable combination. <see cref="Version"/> (Postgres xmin) changes on every save: it is the ETag for the form and
 /// the theme version the phone compares before downloading the theme again.
-/// Logo and hero image are not here yet: how they are served (public container vs. signed links) is an open decision.
+/// Logo and hero image are files in the public "branding" container; only their names are stored here.
 /// </summary>
 internal sealed partial class GymBranding : Audited, ITenantScoped, IVersioned
 {
@@ -37,6 +37,12 @@ internal sealed partial class GymBranding : Audited, ITenantScoped, IVersioned
 
     public string FontFamily { get; private set; }
 
+    /// <summary>File name in the public branding container, e.g. "{gymId}/logo-{id}.png". Null: the gym's name is shown.</summary>
+    public string? LogoBlob { get; private set; }
+
+    /// <summary>Wide photo for the public gym page and the app's home screen.</summary>
+    public string? HeroBlob { get; private set; }
+
     public uint Version { get; private set; }
 
     /// <summary>LiftArena's neutral brand (DESIGN.md), for gyms that haven't chosen yet.</summary>
@@ -53,6 +59,22 @@ internal sealed partial class GymBranding : Audited, ITenantScoped, IVersioned
         FontFamily = font;
     }
 
+    /// <summary>Sets or removes (null) an image; returns the file it replaced, for the caller to delete after saving.</summary>
+    public string? ReplaceImage(BrandingImage image, string? blob)
+    {
+        var previous = image == BrandingImage.Logo ? LogoBlob : HeroBlob;
+        if (image == BrandingImage.Logo)
+        {
+            LogoBlob = blob;
+        }
+        else
+        {
+            HeroBlob = blob;
+        }
+
+        return previous;
+    }
+
     public static bool IsHexColor(string? value) => value is not null && HexColor().IsMatch(value);
 
     /// <summary>Stored one way ("#B91C1C"), so comparisons and caches don't see "#b91c1c" as a change.</summary>
@@ -60,4 +82,10 @@ internal sealed partial class GymBranding : Audited, ITenantScoped, IVersioned
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
     private static partial Regex HexColor();
+}
+
+internal enum BrandingImage
+{
+    Logo,
+    Hero,
 }

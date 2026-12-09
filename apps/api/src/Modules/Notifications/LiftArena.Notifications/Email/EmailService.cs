@@ -104,13 +104,14 @@ internal sealed partial class EmailService(
 
     private async Task<EmailBranding> BrandingAsync(Guid? gymId, CancellationToken cancellationToken)
     {
-        if (gymId is not { } id || await tenancy.GetGymByIdAsync(id, cancellationToken) is not { } gym)
+        if (gymId is not { } id || await tenancy.GetBrandingAsync(id, cancellationToken) is not { } gym)
         {
             return EmailBranding.LiftArena;
         }
 
-        // Logo and colours arrive with GymBranding (#23); until then the gym's name on LiftArena's neutral brand.
-        return new EmailBranding(gym.Name, null, EmailBranding.LiftArenaPrimary);
+        // The gym's primary colour in the header, with its logo when it has one (a public address: emails are read
+        // days later, when a signed link would have expired).
+        return new EmailBranding(gym.Name, gym.LogoUrl, gym.PrimaryColor);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Email {Template} already sent for {DedupeKey}; not sending again")]

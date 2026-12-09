@@ -1,6 +1,7 @@
 import { Dumbbell, Lock, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { useGetBranding } from '@liftarena/shared/api';
 import { useSignOut } from '@/auth/useAuth';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -21,13 +22,21 @@ export default function DashboardLayout() {
   const signOut = useSignOut();
   const access = useGymAccess();
   useGymBranding(access.gym?.gymId);
+  const logo = useGetBranding(access.gym?.gymId ?? '', { query: { enabled: Boolean(access.gym) } }).data?.logoUrl;
 
   return (
     <div className="flex min-h-dvh">
       <aside className="hidden w-60 shrink-0 flex-col border-r bg-surface md:flex">
         <Link to="/" className="flex items-center gap-2 px-5 py-4 font-heading text-lg font-bold">
-          <Dumbbell aria-hidden className="size-5 text-primary" />
-          {t('common.appName')}
+          {/* White-label: the gym's logo when it has one (#23), otherwise LiftArena's mark. */}
+          {logo && access.gym ? (
+            <img src={logo} alt={access.gym.name} className="max-h-10 max-w-full object-contain" />
+          ) : (
+            <>
+              <Dumbbell aria-hidden className="size-5 text-primary" />
+              {t('common.appName')}
+            </>
+          )}
         </Link>
         <nav aria-label={t('nav.mainNavigation')} className="flex flex-col gap-0.5 px-3 pb-4">
           {navItems.map(({ section, labelKey, Icon }) => (

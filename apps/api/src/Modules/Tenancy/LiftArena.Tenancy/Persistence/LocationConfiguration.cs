@@ -41,6 +41,8 @@ internal sealed class GymBrandingConfiguration : IEntityTypeConfiguration<GymBra
         builder.Property(b => b.SecondaryColor).HasMaxLength(7);
         builder.Property(b => b.AccentColor).HasMaxLength(7);
         builder.Property(b => b.FontFamily).HasMaxLength(40);
+        builder.Property(b => b.LogoBlob).HasMaxLength(200);
+        builder.Property(b => b.HeroBlob).HasMaxLength(200);
     }
 }
 

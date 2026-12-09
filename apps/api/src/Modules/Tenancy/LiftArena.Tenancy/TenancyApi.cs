@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Storage;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
 using LiftArena.Tenancy.Domain;
@@ -9,7 +10,7 @@ using LiftArena.Tenancy.Persistence;
 namespace LiftArena.Tenancy;
 
 /// <summary>Implements the public contract for other modules on top of Tenancy's own storage.</summary>
-internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scopes) : ITenancyApi
+internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scopes, IFileStorage files) : ITenancyApi
 {
     public async Task<GymSummary?> GetGymBySlugAsync(string slug, CancellationToken cancellationToken)
     {
@@ -50,5 +51,22 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         }
 
         return soleOwner;
+    }
+
+    public async Task<GymBrandingSummary?> GetBrandingAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        if (await GetGymByIdAsync(gymId, cancellationToken) is not { } gym)
+        {
+            return null;
+        }
+
+        // Branding is tenant data under RLS, and callers (email handlers) may run for another gym or none: read it in
+        // a scope with this gym selected.
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var branding = await gymDb.Brandings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? GymBranding.Default(gymId);
+        var logo = branding.LogoBlob is null ? null : files.PublicUrl(FileContainers.Branding, branding.LogoBlob);
+        return new GymBrandingSummary(gym.Name, branding.PrimaryColor, logo);
     }
 }

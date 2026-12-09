@@ -285,6 +285,16 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("font_family");
 
+                    b.Property<string>("HeroBlob")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("hero_blob");
+
+                    b.Property<string>("LogoBlob")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("logo_blob");
+
                     b.Property<string>("PrimaryColor")
                         .IsRequired()
                         .HasMaxLength(7)

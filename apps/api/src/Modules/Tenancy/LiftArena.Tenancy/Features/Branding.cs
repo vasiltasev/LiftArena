@@ -1,5 +1,6 @@
 using FluentValidation;
 using LiftArena.SharedKernel.Authorization;
+using LiftArena.SharedKernel.Storage;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
 using LiftArena.Tenancy.Domain;
@@ -13,10 +14,16 @@ using Npgsql;
 
 namespace LiftArena.Tenancy.Features;
 
-/// <param name="Version">Changes on every save. Phones compare it before downloading the theme again.</param>
-internal sealed record BrandingResponse(string PrimaryColor, string SecondaryColor, string AccentColor, string FontFamily, uint Version)
+/// <param name="Version">Changes on every save (images too). Phones compare it before downloading the theme again.</param>
+/// <param name="LogoUrl">Permanent public address, or null: show the gym's name instead.</param>
+internal sealed record BrandingResponse(
+    string PrimaryColor, string SecondaryColor, string AccentColor, string FontFamily, Uri? LogoUrl, Uri? HeroImageUrl, uint Version)
 {
-    public static BrandingResponse From(GymBranding b) => new(b.PrimaryColor, b.SecondaryColor, b.AccentColor, b.FontFamily, b.Version);
+    public static BrandingResponse From(GymBranding b, IFileStorage files) => new(
+        b.PrimaryColor, b.SecondaryColor, b.AccentColor, b.FontFamily,
+        b.LogoBlob is null ? null : files.PublicUrl(FileContainers.Branding, b.LogoBlob),
+        b.HeroBlob is null ? null : files.PublicUrl(FileContainers.Branding, b.HeroBlob),
+        b.Version);
 }
 
 internal sealed record UpdateBrandingRequest(string PrimaryColor, string SecondaryColor, string AccentColor, string FontFamily);
@@ -50,15 +57,16 @@ internal static class BrandingEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
 
-    private static async Task<Ok<BrandingResponse>> GetAsync(ITenantContext tenant, TenancyDbContext db, HttpResponse response, CancellationToken cancellationToken)
+    private static async Task<Ok<BrandingResponse>> GetAsync(
+        ITenantContext tenant, TenancyDbContext db, IFileStorage files, HttpResponse response, CancellationToken cancellationToken)
     {
         var branding = await db.Brandings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? GymBranding.Default(tenant.GymId!.Value);
         ETags.Set(response, branding.Version);
-        return TypedResults.Ok(BrandingResponse.From(branding));
+        return TypedResults.Ok(BrandingResponse.From(branding, files));
     }
 
     private static async Task<Results<Ok<BrandingResponse>, ProblemHttpResult>> UpdateAsync(
-        UpdateBrandingRequest request, ITenantContext tenant, TenancyDbContext db, HttpRequest http, CancellationToken cancellationToken)
+        UpdateBrandingRequest request, ITenantContext tenant, TenancyDbContext db, IFileStorage files, HttpRequest http, CancellationToken cancellationToken)
     {
         if (!ETags.TryReadIfMatch(http, out var expected))
         {
@@ -102,6 +110,6 @@ internal static class BrandingEndpoints
         }
 
         http.HttpContext.Response.Headers.ETag = ETags.Format(branding.Version);
-        return TypedResults.Ok(BrandingResponse.From(branding));
+        return TypedResults.Ok(BrandingResponse.From(branding, files));
     }
 }
