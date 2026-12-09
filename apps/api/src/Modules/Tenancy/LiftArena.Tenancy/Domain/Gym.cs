@@ -13,11 +13,25 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
 {
     public const int TrialDays = 14;
 
-    private Gym(string slug, string name, string? tagline)
+    /// <summary>Most a person may own while never having paid (anti-abuse: no endless free trials).</summary>
+    public const int MaxTrialGymsPerOwner = 2;
+
+    /// <summary>Gym languages: content the gym types is in one of these, and emails fall back to it.</summary>
+    public static readonly IReadOnlyList<string> Languages = ["mk", "en"];
+
+    /// <summary>MKD only for now (CLAUDE.md: prices in MKD); the column keeps other currencies possible.</summary>
+    public const string DefaultCurrency = "MKD";
+
+    public const string SkopjeTimeZone = "Europe/Skopje";
+
+    private Gym(string slug, string name, string? tagline, string defaultTimeZone, string defaultLanguage)
     {
         Slug = slug;
         Name = name;
         Tagline = tagline;
+        DefaultTimeZone = defaultTimeZone;
+        DefaultLanguage = defaultLanguage;
+        Currency = DefaultCurrency;
     }
 
     public string Slug { get; private set; }
@@ -25,6 +39,15 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
     public string Name { get; private set; }
 
     public string? Tagline { get; private set; }
+
+    /// <summary>IANA name. New locations default to it; each location keeps its own.</summary>
+    public string DefaultTimeZone { get; private set; }
+
+    /// <summary>ISO 4217, from the gym: every price at this gym is in it.</summary>
+    public string Currency { get; private set; }
+
+    /// <summary>"mk" or "en": for messages to people who haven't chosen a language.</summary>
+    public string DefaultLanguage { get; private set; }
 
     public GymStatus Status { get; private set; }
 
@@ -34,13 +57,26 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
     public uint Version { get; private set; }
 
     /// <summary>Self-serve onboarding: a new gym starts a 14-day trial, no card needed.</summary>
-    public static Gym StartTrial(string slug, string name, string? tagline, DateTimeOffset now)
+    public static Gym StartTrial(string slug, string name, string? tagline, string defaultTimeZone, string defaultLanguage, DateTimeOffset now)
     {
-        var gym = new Gym(slug, name, tagline) { Status = GymStatus.Trial, TrialEndsAt = now.AddDays(TrialDays) };
+        var gym = new Gym(slug, name.Trim(), tagline, defaultTimeZone, defaultLanguage)
+        {
+            Status = GymStatus.Trial,
+            TrialEndsAt = now.AddDays(TrialDays),
+        };
 
         // Saved to the outbox together with the gym (same transaction), delivered to subscribers afterwards.
         gym.Raise(new GymCreated(gym.Id, slug, name, now));
         return gym;
+    }
+
+    /// <summary>The slug never changes: printed QR posters and shared links point to it.</summary>
+    public void ChangeDetails(string? name, string? tagline, string? defaultTimeZone, string? defaultLanguage)
+    {
+        Name = name?.Trim() ?? Name;
+        Tagline = tagline is null ? Tagline : tagline.Trim() is { Length: > 0 } t ? t : null;
+        DefaultTimeZone = defaultTimeZone ?? DefaultTimeZone;
+        DefaultLanguage = defaultLanguage ?? DefaultLanguage;
     }
 
     public void Activate()

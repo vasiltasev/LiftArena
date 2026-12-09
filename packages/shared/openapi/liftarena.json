@@ -689,6 +689,354 @@
         }
       }
     },
+    "/api/v1/gyms": {
+      "post": {
+        "tags": [
+          "Gym"
+        ],
+        "summary": "Create a gym (starts a 14-day trial, you become its Owner)",
+        "operationId": "CreateGym",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGymRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/slug-availability": {
+      "get": {
+        "tags": [
+          "Gym"
+        ],
+        "summary": "Whether an address /g/{slug} is free (while typing in the wizard)",
+        "operationId": "CheckGymSlug",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlugAvailabilityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}": {
+      "get": {
+        "tags": [
+          "Gym"
+        ],
+        "summary": "This gym's details",
+        "operationId": "GetGym",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Gym"
+        ],
+        "summary": "Change name, tagline, time zone or language (send only what changes)",
+        "operationId": "UpdateGym",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGymRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/onboarding": {
+      "get": {
+        "tags": [
+          "Gym"
+        ],
+        "summary": "Setup checklist",
+        "operationId": "GetOnboarding",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "All gym rules (ETag)",
+        "operationId": "GetGymSettings",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymSettingsValues"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Replace all gym rules (If-Match required)",
+        "operationId": "UpdateGymSettings",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GymSettingsValues"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymSettingsValues"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/me": {
       "get": {
         "tags": [
@@ -1314,6 +1662,29 @@
           }
         }
       },
+      "CreateGymRequest": {
+        "required": [
+          "name",
+          "slug",
+          "defaultTimeZone",
+          "defaultLanguage"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "defaultTimeZone": {
+            "type": "string"
+          },
+          "defaultLanguage": {
+            "type": "string"
+          }
+        }
+      },
       "CreateLocationRequest": {
         "required": [
           "name",
@@ -1380,6 +1751,57 @@
           }
         }
       },
+      "GymResponse": {
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "tagline",
+          "defaultTimeZone",
+          "currency",
+          "defaultLanguage",
+          "status",
+          "trialEndsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tagline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultTimeZone": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "defaultLanguage": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GymStatus"
+          },
+          "trialEndsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "GymRole": {
         "enum": [
           "Owner",
@@ -1389,6 +1811,81 @@
           "Specialist",
           "Member"
         ]
+      },
+      "GymSettingsValues": {
+        "required": [
+          "paymentGracePeriodDays",
+          "bookingOpensDaysBefore",
+          "bookingClosesMinutesBefore",
+          "cancellationCutoffHours",
+          "waitlistPromotionCutoffHours",
+          "appointmentApprovalTimeoutHours",
+          "minGroupDecisionHours",
+          "noShowLimit",
+          "noShowWindowDays",
+          "noShowBlockDays",
+          "lateCancelCountsAsNoShow",
+          "autoCheckoutMinutes",
+          "showOccupancyToMembers",
+          "lateToleranceMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "paymentGracePeriodDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookingOpensDaysBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookingClosesMinutesBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancellationCutoffHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waitlistPromotionCutoffHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "appointmentApprovalTimeoutHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minGroupDecisionHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noShowLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noShowWindowDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noShowBlockDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lateCancelCountsAsNoShow": {
+            "type": "boolean"
+          },
+          "autoCheckoutMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "showOccupancyToMembers": {
+            "type": "boolean"
+          },
+          "lateToleranceMinutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "GymStatus": {
         "enum": [
@@ -1691,6 +2188,46 @@
           }
         }
       },
+      "OnboardingResponse": {
+        "required": [
+          "steps",
+          "completed"
+        ],
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingStep"
+            }
+          },
+          "completed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OnboardingStep": {
+        "required": [
+          "key",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OnboardingStepStatus"
+          }
+        }
+      },
+      "OnboardingStepStatus": {
+        "enum": [
+          "Done",
+          "Todo",
+          "ComingSoon"
+        ]
+      },
       "PhotoUploadResponse": {
         "required": [
           "uploadUrl",
@@ -1935,6 +2472,28 @@
           }
         }
       },
+      "SlugAvailabilityResponse": {
+        "required": [
+          "slug",
+          "available",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TokenResponse": {
         "required": [
           "accessToken",
@@ -1980,6 +2539,41 @@
           },
           "fontFamily": {
             "type": "string"
+          }
+        }
+      },
+      "UpdateGymRequest": {
+        "required": [
+          "name",
+          "tagline",
+          "defaultTimeZone",
+          "defaultLanguage"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tagline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultTimeZone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2122,6 +2716,9 @@
     },
     {
       "name": "Gym"
+    },
+    {
+      "name": "Settings"
     },
     {
       "name": "Branding"

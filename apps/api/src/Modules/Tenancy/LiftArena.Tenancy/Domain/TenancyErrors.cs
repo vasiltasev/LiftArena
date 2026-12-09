@@ -32,10 +32,19 @@ internal static class TenancyErrors
     public static readonly Error LocationNotFound =
         Error.NotFound("tenancy.location_not_found", "No such location at this gym.");
 
+    public static readonly Error SlugTaken =
+        Error.Conflict("tenancy.slug_taken", "Another gym already uses this address.");
+
+    public static readonly Error TooManyTrialGyms =
+        Error.Conflict("tenancy.too_many_trial_gyms", "You already have the most gyms allowed on a free trial.");
+
     public const string SlugInvalid = "tenancy.slug_invalid";
     public const string TimeZoneInvalid = "tenancy.time_zone_invalid";
     public const string CapacityInvalid = "tenancy.capacity_invalid";
     public const string HoursInvalid = "tenancy.hours_invalid";
     public const string ColorInvalid = "tenancy.color_invalid";
     public const string FontInvalid = "tenancy.font_invalid";
+    public const string SlugReserved = "tenancy.slug_reserved";
+    public const string LanguageInvalid = "tenancy.language_invalid";
+    public const string SettingInvalid = "tenancy.setting_invalid";
 }

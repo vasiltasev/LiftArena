@@ -187,6 +187,31 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasDefaultValue("MKD")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<string>("DefaultLanguage")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasDefaultValue("mk")
+                        .HasColumnName("default_language");
+
+                    b.Property<string>("DefaultTimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("Europe/Skopje")
+                        .HasColumnName("default_time_zone");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -286,6 +311,92 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .HasName("pk_gym_brandings");
 
                     b.ToTable("gym_brandings", "tenancy");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymSettings", b =>
+                {
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<int>("AppointmentApprovalTimeoutHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("appointment_approval_timeout_hours");
+
+                    b.Property<int>("AutoCheckoutMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("auto_checkout_minutes");
+
+                    b.Property<int>("BookingClosesMinutesBefore")
+                        .HasColumnType("integer")
+                        .HasColumnName("booking_closes_minutes_before");
+
+                    b.Property<int>("BookingOpensDaysBefore")
+                        .HasColumnType("integer")
+                        .HasColumnName("booking_opens_days_before");
+
+                    b.Property<int>("CancellationCutoffHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("cancellation_cutoff_hours");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("LateCancelCountsAsNoShow")
+                        .HasColumnType("boolean")
+                        .HasColumnName("late_cancel_counts_as_no_show");
+
+                    b.Property<int>("LateToleranceMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("late_tolerance_minutes");
+
+                    b.Property<int>("MinGroupDecisionHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_group_decision_hours");
+
+                    b.Property<int>("NoShowBlockDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("no_show_block_days");
+
+                    b.Property<int>("NoShowLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("no_show_limit");
+
+                    b.Property<int>("NoShowWindowDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("no_show_window_days");
+
+                    b.Property<int>("PaymentGracePeriodDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_grace_period_days");
+
+                    b.Property<bool>("ShowOccupancyToMembers")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_occupancy_to_members");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("WaitlistPromotionCutoffHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("waitlist_promotion_cutoff_hours");
+
+                    b.HasKey("GymId")
+                        .HasName("pk_gym_settings");
+
+                    b.ToTable("gym_settings", "tenancy");
                 });
 
             modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUser", b =>
@@ -531,6 +642,16 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_gym_brandings_gyms_gym_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.GymSettings", b =>
+                {
+                    b.HasOne("LiftArena.Tenancy.Domain.Gym", null)
+                        .WithOne()
+                        .HasForeignKey("LiftArena.Tenancy.Domain.GymSettings", "GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gym_settings_gyms_gym_id");
                 });
 
             modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUser", b =>

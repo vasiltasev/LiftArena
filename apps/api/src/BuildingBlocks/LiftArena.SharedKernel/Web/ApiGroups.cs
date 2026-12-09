@@ -6,10 +6,13 @@ namespace LiftArena.SharedKernel.Web;
 /// The API's route groups (docs/api-design.md). The host creates them once with their shared settings
 /// (prefix, tags, and later auth, tenant resolution and rate limits); modules add their endpoints to them.
 /// </summary>
+/// <param name="Gyms">/gyms without a gym ID: creating a gym (there is no tenant yet). Signed-in users only.</param>
+/// <param name="Gym">/gyms/{gymId}: everything inside one gym, behind the tenant check.</param>
 public sealed record ApiGroups(
     RouteGroupBuilder Auth,
     RouteGroupBuilder Public,
     RouteGroupBuilder Me,
+    RouteGroupBuilder Gyms,
     RouteGroupBuilder Gym,
     RouteGroupBuilder Kiosk,
     RouteGroupBuilder Admin);

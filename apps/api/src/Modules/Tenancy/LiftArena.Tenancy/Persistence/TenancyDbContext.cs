@@ -20,6 +20,8 @@ internal sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> option
 
     public DbSet<GymBranding> Brandings => Set<GymBranding>();
 
+    public DbSet<GymSettings> Settings => Set<GymSettings>();
+
     protected override string Schema => SchemaName;
 
     /// <summary>

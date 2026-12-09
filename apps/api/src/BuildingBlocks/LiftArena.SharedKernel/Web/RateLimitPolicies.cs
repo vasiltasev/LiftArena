@@ -17,4 +17,7 @@ public static class RateLimitPolicies
 
     /// <summary>Upload links (profile photo, later logos): 10 per minute per signed-in user.</summary>
     public const string Uploads = "uploads";
+
+    /// <summary>Creating gyms: 5 per hour per signed-in user (with the 2-trial-gyms rule, against throwaway gyms).</summary>
+    public const string CreateGym = "gym-create";
 }

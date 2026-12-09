@@ -134,10 +134,11 @@ erDiagram
         uuid Id PK
         text Slug UK "Latin only, used in /g/slug"
         text Name
+        text Tagline "nullable"
         text Status "Trial|Active|PastDue|Suspended|Cancelled"
         timestamptz TrialEndsAt
         text DefaultTimeZone "IANA, e.g. Europe/Skopje"
-        text Currency "MKD"
+        char3 Currency "MKD only for now"
         text DefaultLanguage "mk|en"
     }
     GymBranding {
