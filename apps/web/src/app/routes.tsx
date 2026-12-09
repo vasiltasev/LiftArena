@@ -36,6 +36,11 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth />,
         children: [
+          // Signing the waiver on the web (#39): signed in, in the public frame.
+          {
+            element: <PublicLayout />,
+            children: [{ path: 'g/:slug/waiver', lazy: page(() => import('@/pages/waiver/SignWaiverPage')) }],
+          },
           // The reception's QR poster (#28): a bare A4 page for printing, no dashboard around it.
           { path: 'print/poster', lazy: page(() => import('@/pages/PosterPage')) },
           {
@@ -67,6 +72,7 @@ export const routes: RouteObject[] = [
                   { path: 'general', lazy: page(() => import('@/pages/dashboard/settings/GeneralPage')) },
                   { path: 'rules', lazy: page(() => import('@/pages/dashboard/settings/RulesPage')) },
                   { path: 'branding', lazy: page(() => import('@/pages/dashboard/settings/BrandingPage')) },
+                  { path: 'waiver', lazy: page(() => import('@/pages/dashboard/settings/WaiverPage')) },
                   { path: 'locations', lazy: page(() => import('@/pages/dashboard/settings/LocationsPage')) },
                 ],
               },

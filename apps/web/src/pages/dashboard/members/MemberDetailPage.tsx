@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, FileSignature, History, UserRound } from 'lucide-react';
+import { ChevronLeft, History, UserRound } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { Memberships } from './Memberships';
+import { MemberWaiver } from './MemberWaiver';
 
 /**
  * One member (#29): who they are (with the photo the desk compares at check-in), how to reach their emergency contact,
@@ -88,7 +89,7 @@ function Detail({ gymId, member, canEdit, canSell }: { gymId: string; member: Me
       <Memberships gymId={gymId} gymUserId={member.gymUserId} canSell={canSell} />
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Later icon={<FileSignature />} title={t('members.waiver')} />
+        <MemberWaiver gymId={gymId} gymUserId={member.gymUserId} />
         <Later icon={<History />} title={t('members.checkIns')} />
       </div>
 

@@ -24,6 +24,7 @@ import { useGymBranding } from '@/gym/useGymBranding';
 import BrandingPage from '@/pages/dashboard/settings/BrandingPage';
 import { GymDetails } from '@/pages/dashboard/settings/GeneralPage';
 import LocationsPage from '@/pages/dashboard/settings/LocationsPage';
+import { WaiverEditor } from '@/pages/dashboard/settings/WaiverEditor';
 import { OffersPanel } from '@/pages/dashboard/catalog/OffersPanel';
 import { InviteForm, PendingInvitations } from '@/pages/dashboard/staff/InviteStaff';
 import { cn } from 'cn';
@@ -124,6 +125,13 @@ function StepContent({ step, gymId, gymName, onSaved }: { step: SetupStep; gymId
       return <StaffStep gymId={gymId} onSkipped={onSaved} />;
     case 'catalog':
       return <CatalogStep gymId={gymId} />;
+    case 'waiver':
+      return (
+        <div className="space-y-4">
+          <h1 className="font-heading text-2xl font-bold">{t('setup.steps.waiver')}</h1>
+          <WaiverEditor onPublished={onSaved} />
+        </div>
+      );
     case 'details':
       return (
         <div className="space-y-4">

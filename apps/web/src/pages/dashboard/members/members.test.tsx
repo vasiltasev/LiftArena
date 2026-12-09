@@ -71,6 +71,7 @@ describe('member detail', () => {
       access(manager),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1`), () => HttpResponse.json(detail())),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/waiver`), () => HttpResponse.json({ needsSignature: true, isMinor: false, active: { id: 'w-1', version: 1, title: 'Waiver', body: 'Text', requiresResign: false, publishedAt: '2026-12-01T10:00:00Z' }, signed: null })),
       http.patch(api(`/api/v1/gyms/${gymId}/members/gu-1`), async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(detail({ notes: 'Knee injury' }));
@@ -95,6 +96,7 @@ describe('member detail', () => {
       access(manager),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1`), () => HttpResponse.json(detail())),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/waiver`), () => HttpResponse.json({ needsSignature: true, isMinor: false, active: { id: 'w-1', version: 1, title: 'Waiver', body: 'Text', requiresResign: false, publishedAt: '2026-12-01T10:00:00Z' }, signed: null })),
       http.patch(api(`/api/v1/gyms/${gymId}/members/gu-1`), async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(detail({ status: 'Suspended' }));
@@ -117,6 +119,7 @@ describe('member detail', () => {
       access(['Members.Read', 'CheckIns.Scan'], ['FrontDesk']),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1`), () => HttpResponse.json(detail({ notes: 'Knee injury' }))),
       http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/waiver`), () => HttpResponse.json({ needsSignature: true, isMinor: false, active: { id: 'w-1', version: 1, title: 'Waiver', body: 'Text', requiresResign: false, publishedAt: '2026-12-01T10:00:00Z' }, signed: null })),
       ...accountApi(),
     );
     await renderRoute('/dashboard/members/gu-1');
@@ -126,7 +129,8 @@ describe('member detail', () => {
     expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
     expect(await screen.findByText('No memberships yet.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sell offer' })).not.toBeInTheDocument(); // no Payments.Record here
-    const later = screen.getByText('Waiver').closest('div')!;
+    expect(await screen.findByText(/Not signed yet: check-in will be refused/)).toBeInTheDocument();
+    const later = screen.getByText('Check-ins').closest('div')!;
     expect(within(later.parentElement!).getByText('Coming soon')).toBeInTheDocument();
   });
 });

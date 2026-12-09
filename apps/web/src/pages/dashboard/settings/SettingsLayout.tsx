@@ -7,6 +7,7 @@ const pages = [
   { path: 'general', labelKey: 'settings.general' },
   { path: 'rules', labelKey: 'settings.rules' },
   { path: 'branding', labelKey: 'settings.branding' },
+  { path: 'waiver', labelKey: 'waiver.settingsTitle' },
   { path: 'locations', labelKey: 'settings.locations' },
 ] as const;
 
