@@ -57,8 +57,8 @@ public class SchemaConventionTests(DatabaseFixture fixture)
         missing.ShouldBeEmpty();
     }
 
-    /// <summary>Outbox / inbox tables every module gets from ModuleDbContext: system rows, not business data.</summary>
-    private static readonly HashSet<string> MessagingTables = ["outbox_messages", "outbox_consumers", "inbox_messages"];
+    /// <summary>Outbox / inbox / idempotency tables every module gets from ModuleDbContext: system rows, not business data.</summary>
+    private static readonly HashSet<string> MessagingTables = ["outbox_messages", "outbox_consumers", "inbox_messages", "idempotency_keys"];
 
     private sealed record ColumnInfo(string Schema, string Table, string Column, string Type);
 

@@ -188,6 +188,122 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.ToTable("member_plans", "billing");
                 });
 
+            modelBuilder.Entity("LiftArena.Billing.Domain.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("MemberPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_plan_id");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("method");
+
+                    b.Property<DateTimeOffset>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<Guid>("ReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receipt_id");
+
+                    b.Property<Guid?>("RecordedByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_gym_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "LiftArena.Billing.Domain.Payment.Amount#Money", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("bigint")
+                                .HasColumnName("amount_amount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character(3)")
+                                .HasColumnName("amount_currency")
+                                .IsFixedLength();
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "RefundedAmount", "LiftArena.Billing.Domain.Payment.RefundedAmount#Money", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("bigint")
+                                .HasColumnName("refunded_amount_amount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character(3)")
+                                .HasColumnName("refunded_amount_currency")
+                                .IsFixedLength();
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("GymUserId")
+                        .HasDatabaseName("ix_payments_gym_user_id");
+
+                    b.HasIndex("MemberPlanId")
+                        .HasDatabaseName("ix_payments_member_plan_id");
+
+                    b.HasIndex("ReceiptId")
+                        .HasDatabaseName("ix_payments_receipt_id");
+
+                    b.HasIndex("GymId", "PaidAt")
+                        .HasDatabaseName("ix_payments_gym_id_paid_at");
+
+                    b.ToTable("payments", "billing");
+                });
+
             modelBuilder.Entity("LiftArena.Billing.Domain.Plan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -591,6 +707,58 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.ToTable("outbox_messages", "billing");
                 });
 
+            modelBuilder.Entity("LiftArena.SharedKernel.Web.IdempotencyRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Endpoint")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("endpoint");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("ResponseBody")
+                        .HasColumnType("text")
+                        .HasColumnName("response_body");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<int?>("StatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_code");
+
+                    b.HasKey("UserId", "Endpoint", "Key")
+                        .HasName("pk_idempotency_keys");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_idempotency_keys_started_at");
+
+                    b.ToTable("idempotency_keys", "billing");
+                });
+
             modelBuilder.Entity("LiftArena.Billing.Domain.EntitlementUsage", b =>
                 {
                     b.HasOne("LiftArena.Billing.Domain.MemberPlan", null)
@@ -616,6 +784,15 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_member_plans_plans_plan_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.Payment", b =>
+                {
+                    b.HasOne("LiftArena.Billing.Domain.MemberPlan", null)
+                        .WithMany()
+                        .HasForeignKey("MemberPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_member_plans_member_plan_id");
                 });
 
             modelBuilder.Entity("LiftArena.Billing.Domain.PlanEntitlement", b =>

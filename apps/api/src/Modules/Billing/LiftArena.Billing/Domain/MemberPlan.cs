@@ -107,6 +107,9 @@ internal sealed class MemberPlan : Entity, ITenantScoped
         CancellationReason = reason;
     }
 
+    /// <summary>Money was taken for this plan (a sale or a renewal): the receipt email goes out through the outbox.</summary>
+    public void Paid(Guid receiptId, DateTimeOffset at) => Raise(new PaymentsRecorded(receiptId, GymUserId, at));
+
     public void MarkPastDue(DateTimeOffset since)
     {
         Status = MemberPlanStatus.PastDue;

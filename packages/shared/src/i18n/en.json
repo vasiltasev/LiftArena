@@ -578,7 +578,10 @@
       "email_invalid": "Enter a valid email address.",
       "phone_invalid": "Enter the phone number with country code, e.g. +38970123456.",
       "precondition_required": "Reload the page and try again.",
-      "precondition_failed": "Someone else saved a change in the meantime. Reload to see it, then try again."
+      "precondition_failed": "Someone else saved a change in the meantime. Reload to see it, then try again.",
+      "idempotency_key_required": "Something went wrong sending this. Please try again.",
+      "idempotency_in_progress": "This is still being processed. Wait a moment and refresh.",
+      "idempotency_key_reused": "Something went wrong sending this. Please try again."
     },
     "tenancy": {
       "gym_not_found": "This gym doesn't exist or isn't available.",
@@ -650,7 +653,12 @@
       "location_invalid": "Choose open locations of this gym.",
       "commitment_invalid": "Enter 0 to 36 months.",
       "freeze_invalid": "Enter 0 to 365 days.",
-      "member_plan_not_found": "This plan doesn't exist."
+      "member_plan_not_found": "This plan doesn't exist.",
+      "member_suspended": "This member is suspended. Reinstate them first.",
+      "plan_already_active": "This member already has this offer. Renew it instead.",
+      "cant_renew": "This plan can't be renewed at the desk. Sell the offer again.",
+      "method_invalid": "Choose cash or bank transfer.",
+      "start_invalid": "Choose a start date from today up to 60 days ahead."
     }
   }
 }

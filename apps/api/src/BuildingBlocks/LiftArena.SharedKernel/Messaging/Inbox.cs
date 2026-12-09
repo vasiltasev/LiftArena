@@ -223,6 +223,10 @@ public sealed class MessagingCleanup(IServiceScopeFactory scopes, IEnumerable<IM
                 MessagingSql.DeleteProcessedInbox(module.Schema),
                 [new NpgsqlParameter("before", now - KeepInbox)],
                 cancellationToken);
+            deleted += await db.Database.ExecuteSqlRawAsync(
+                MessagingSql.DeleteOldIdempotencyKeys(module.Schema),
+                [new NpgsqlParameter("before", now - Web.Idempotency.KeptFor)],
+                cancellationToken);
         }
 
         return deleted;

@@ -166,7 +166,7 @@ flowchart TB
 ```
 
 **Also part of the pipeline**
-- **Idempotency keys** on booking and payment requests: a retried request (bad mobile connection) is recognized and not executed twice.
+- **Idempotency keys** on booking and payment requests: a retried request (bad mobile connection) is recognized and not executed twice. Built as an endpoint filter (`.WithIdempotency<TContext>()`, #33): the key is claimed with an insert into the module's `idempotency_keys` table (unique per person + endpoint + key), a 2xx answer is stored as text and replayed byte for byte for 24 hours (`Idempotent-Replayed: true`), refusals release the key, a parallel duplicate gets 409, the same key with a different body 422. Daily cleanup with the outbox.
 - **Outbox and inbox processing** use `SELECT ... FOR UPDATE SKIP LOCKED`, so the API and the worker never process the same message twice. Hangfire uses Postgres locks the same way for jobs. Each module has its own outbox / inbox tables; the API polls them every 2 s, worker mode drains them and then runs due Hangfire jobs (details in [ADR 0004](adr/0004-transactional-outbox-and-stripe-inbox.md)). Hangfire dashboard: `/admin/jobs` (platform admins).
 
 ### Real-time

@@ -18,6 +18,18 @@ internal static class BillingErrors
 
     public static readonly Error MemberPlanNotFound = Error.NotFound("billing.member_plan_not_found", "No such plan.");
 
+    public static readonly Error MemberNotFound = Error.NotFound("tenancy.member_not_found", "No such member at this gym.");
+
+    public static readonly Error MemberSuspended = Error.Conflict("billing.member_suspended", "This member is suspended. Reinstate them first.");
+
+    /// <summary>The same offer is already running for this member: renew it instead of selling it again.</summary>
+    public static readonly Error PlanAlreadyActive = Error.Conflict("billing.plan_already_active", "This member already has this offer. Renew it instead.");
+
+    /// <summary>Only recurring plans paid at the desk are renewed by hand; one-time offers are sold again.</summary>
+    public static readonly Error CantRenew = Error.Conflict("billing.cant_renew", "This plan can't be renewed at the desk. Sell the offer again.");
+
+    public const string MethodInvalid = "billing.method_invalid";
+    public const string StartInvalid = "billing.start_invalid";
     public const string KindInvalid = "billing.kind_invalid";
     public const string DurationInvalid = "billing.duration_invalid";
     public const string PriceInvalid = "billing.price_invalid";

@@ -1,7 +1,10 @@
 using FluentValidation;
 using LiftArena.Billing.Contracts;
+using LiftArena.Billing.Domain;
 using LiftArena.Billing.Features;
+using LiftArena.Billing.Payments;
 using LiftArena.Billing.Persistence;
+using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +18,8 @@ public static class BillingModule
     {
         services.AddModuleDbContext<BillingDbContext>(BillingDbContext.SchemaName);
         services.AddScoped<IBillingApi, BillingApi>();
+        services.AddSingleton<IPaymentProvider, ManualPaymentProvider>(); // Stripe joins in #34 / #35
+        services.AddDomainEventHandler<PaymentsRecorded, SendReceiptEmail>();
         services.AddValidatorsFromAssembly(typeof(BillingModule).Assembly, includeInternalTypes: true);
         return services;
     }
@@ -27,6 +32,8 @@ public static class BillingModule
         StarterTemplateEndpoint.Map(groups.Gym);
         PublicOffersEndpoint.Map(groups.Public);
         MemberPlanEndpoints.Map(groups.Gym);
+        DeskSalesEndpoints.Map(groups.Gym);
+        PaymentsListEndpoint.Map(groups.Gym);
         return groups;
     }
 }
