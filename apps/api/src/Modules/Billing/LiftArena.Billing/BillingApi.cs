@@ -14,6 +14,12 @@ internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITe
     public Task<bool> HasActiveOffersAsync(Guid gymId, CancellationToken cancellationToken) =>
         db.Plans.IgnoreQueryFilters().AnyAsync(p => p.GymId == gymId && p.IsActive, cancellationToken);
 
+    public async Task<IReadOnlyList<ServiceSummary>> GetAccessServicesAsync(CancellationToken cancellationToken) =>
+        await db.Services.Where(s => s.Kind == ServiceKind.Access && s.IsActive)
+            .OrderBy(s => s.CreatedAt).ThenBy(s => s.Id)
+            .Select(s => new ServiceSummary(s.Id, s.Name))
+            .ToListAsync(cancellationToken);
+
     public async Task<UsageDecision> CanUseAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         var (zone, graceDays) = await ContextAsync(locationId, cancellationToken);

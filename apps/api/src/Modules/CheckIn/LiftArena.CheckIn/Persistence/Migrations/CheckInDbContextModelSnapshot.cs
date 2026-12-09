@@ -66,6 +66,90 @@ namespace LiftArena.CheckIn.Persistence.Migrations
                     b.ToTable("checkin_credentials", "checkin");
                 });
 
+            modelBuilder.Entity("LiftArena.CheckIn.Domain.CheckInRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CheckedInAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_in_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DenialReason")
+                        .HasColumnType("text")
+                        .HasColumnName("denial_reason");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid?>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<bool>("InGracePeriod")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_grace_period");
+
+                    b.Property<bool>("IsReentry")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_reentry");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<Guid?>("MemberPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_plan_id");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("result");
+
+                    b.Property<Guid?>("ScannedByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scanned_by_gym_user_id");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_check_ins");
+
+                    b.HasIndex("GymUserId", "CheckedInAt")
+                        .HasDatabaseName("ix_check_ins_gym_user_id_checked_in_at");
+
+                    b.HasIndex("LocationId", "CheckedInAt")
+                        .HasDatabaseName("ix_check_ins_location_id_checked_in_at");
+
+                    b.ToTable("check_ins", "checkin");
+                });
+
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")

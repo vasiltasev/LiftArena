@@ -20,6 +20,8 @@ public static class RateLimiting
         (RateLimitPolicies.Uploads, 10, TimeSpan.FromMinutes(1)),
         (RateLimitPolicies.CreateGym, 5, TimeSpan.FromHours(1)),
         (RateLimitPolicies.Invitations, 20, TimeSpan.FromMinutes(1)),
+        (RateLimitPolicies.Scan, 60, TimeSpan.FromMinutes(1)),
+        (RateLimitPolicies.KioskPair, 5, TimeSpan.FromMinutes(1)),
     ];
 
     public static IServiceCollection AddRateLimitingPlatform(this IServiceCollection services, IConfiguration configuration)
@@ -33,10 +35,11 @@ public static class RateLimiting
 
                 // One counter per policy and client IP; per signed-in user for uploads and gym creation (several people
                 // can share an IP, e.g. a gym's Wi-Fi, and these limits are about one account doing something endlessly).
-                var perUser = policy is RateLimitPolicies.Uploads or RateLimitPolicies.CreateGym;
+                // Scans count per desk person or kiosk device (a busy reception shares one IP).
+                var perUser = policy is RateLimitPolicies.Uploads or RateLimitPolicies.CreateGym or RateLimitPolicies.Scan;
                 options.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
-                    perUser && http.User.FindFirst("sub")?.Value is { } userId
-                        ? $"user:{userId}"
+                    perUser && (http.User.FindFirst("sub") ?? http.User.FindFirst("kiosk_device"))?.Value is { } who
+                        ? $"user:{who}"
                         : http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = windowLength, QueueLimit = 0 }));
             }

@@ -6,7 +6,7 @@ namespace LiftArena.CheckIn.Domain;
 /// <summary>
 /// A person's QR credential at one gym (#40, ADR 0006). No secret here: it is derived from the master key and
 /// <see cref="CredentialVersion"/>. Bumping the version (lost phone) makes every older code invalid at once.
-/// <see cref="LastUsedWindow"/> refuses a code that was already used (replay).
+/// <see cref="LastUsedWindow"/> refuses a code that was already scanned (replay).
 /// </summary>
 internal sealed class CheckInCredential : Audited, ITenantScoped, SharedKernel.Persistence.IVersioned
 {
@@ -22,27 +22,19 @@ internal sealed class CheckInCredential : Audited, ITenantScoped, SharedKernel.P
 
     public int CredentialVersion { get; private set; } = 1;
 
-    /// <summary>The newest window a code of this person was accepted for; older and equal windows are refused.</summary>
+    /// <summary>
+    /// The newest window a code of this person was scanned in; older and equal windows are refused. Claimed by CheckInGate
+    /// with one atomic UPDATE, not through this object.
+    /// </summary>
     public long LastUsedWindow { get; private set; }
 
-    /// <summary>Postgres xmin: two scans of the same code at the same moment can't both pass (the second save fails).</summary>
+    /// <summary>Postgres xmin (optimistic concurrency for resets).</summary>
     public uint Version { get; private set; }
 
     public static CheckInCredential Issue(Guid gymId, Guid gymUserId) => new(gymUserId, gymId);
 
     public void Reset() => CredentialVersion++;
 
-    /// <summary>Marks a code's window as used; false if it (or a newer one) was used before.</summary>
-    public bool TryUse(long window)
-    {
-        if (window <= LastUsedWindow)
-        {
-            return false;
-        }
-
-        LastUsedWindow = window;
-        return true;
-    }
 }
 
 internal sealed class CheckInOptions

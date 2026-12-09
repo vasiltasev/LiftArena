@@ -22,6 +22,9 @@ public interface ITenancyApi
     /// <summary>Days a member with an overdue payment may still use the gym (GymSettings; defaults if never saved).</summary>
     Task<int> GetPaymentGracePeriodDaysAsync(Guid gymId, CancellationToken cancellationToken);
 
+    /// <summary>How long a check-in counts as "in the gym" (occupancy, GymSettings.AutoCheckoutMinutes).</summary>
+    Task<int> GetAutoCheckoutMinutesAsync(Guid gymId, CancellationToken cancellationToken);
+
     /// <summary>One person's presence at the gym (who they are, whether they may use it), or null if not part of it.</summary>
     Task<GymUserSummary?> GetGymUserAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken);
 

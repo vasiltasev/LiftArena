@@ -23,4 +23,10 @@ public static class RateLimitPolicies
 
     /// <summary>Invitation links (preview, accept): 20 per minute per IP, against guessing at tokens.</summary>
     public const string Invitations = "invitations";
+
+    /// <summary>QR scans: per signed-in user or kiosk device (api-design: 60/min/device).</summary>
+    public const string Scan = "scan";
+
+    /// <summary>Kiosk pairing codes are short (6 digits): few guesses per IP.</summary>
+    public const string KioskPair = "kiosk-pair";
 }

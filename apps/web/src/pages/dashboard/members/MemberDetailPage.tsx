@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { Memberships } from './Memberships';
+import { MemberCheckIn } from './MemberCheckIn';
 import { MemberWaiver } from './MemberWaiver';
 
 /**
@@ -33,12 +34,24 @@ export default function MemberDetailPage() {
       </Link>
       {member.isError && <ErrorMessage error={member.error} onRetry={() => void member.refetch()} />}
       {member.isPending && <Skeleton className="h-80 w-full" />}
-      {member.data && <Detail gymId={gymId} member={member.data} canEdit={access.can('Members.Edit')} canSell={access.can('Payments.Record')} />}
+      {member.data && <Detail gymId={gymId} member={member.data} canEdit={access.can('Members.Edit')} canSell={access.can('Payments.Record')} canCheckIn={access.can('CheckIns.Scan')} />}
     </div>
   );
 }
 
-function Detail({ gymId, member, canEdit, canSell }: { gymId: string; member: MemberDetailResponse; canEdit: boolean; canSell: boolean }) {
+function Detail({
+  gymId,
+  member,
+  canEdit,
+  canSell,
+  canCheckIn,
+}: {
+  gymId: string;
+  member: MemberDetailResponse;
+  canEdit: boolean;
+  canSell: boolean;
+  canCheckIn: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const profile = member.profile;
@@ -90,7 +103,7 @@ function Detail({ gymId, member, canEdit, canSell }: { gymId: string; member: Me
 
       <div className="grid gap-4 md:grid-cols-2">
         <MemberWaiver gymId={gymId} gymUserId={member.gymUserId} />
-        <Later icon={<History />} title={t('members.checkIns')} />
+        {canCheckIn ? <MemberCheckIn gymUserId={member.gymUserId} /> : <Later icon={<History />} title={t('members.checkIns')} />}
       </div>
 
       {canEdit && (isStaff ? <p className="text-sm text-muted-foreground">{t('members.staffHint')}</p> : <Suspension gymId={gymId} member={member} name={name} />)}

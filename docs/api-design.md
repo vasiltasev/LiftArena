@@ -313,11 +313,13 @@ POST   /facility-bookings/{id}/cancel                                           
 GET    /me/checkin-credential                QR secret for this phone (+ server time) 🙋 staff
 POST   /me/checkin-credential/reset          new secret: old codes stop working     🙋 staff
 POST   /members/{id}/checkin-credential/reset    lost phone, at the desk            🛎️🧑‍💼👑
-POST   /checkins/scan                        front desk scan                        🛎️
+POST   /checkins/scan                        front desk scan (200 with result + reason) 🛎️
 POST   /checkins/manual                      dead phone, by name                    🛎️
 POST   /checkins/facility-use                record sauna etc. by hand              🛎️
 GET    /checkins?locationId=&cursor=         check-in history                       🛎️🧑‍💼👑
-GET    /locations/{id}/occupancy                                                    all (if enabled)
+GET    /checkins/services                    Access services a scan can check       🛎️🧑‍💼👑
+GET    /members/{id}/checkin-status?locationId=  would they get in now (no record)  🛎️🧑‍💼👑
+GET    /locations/{id}/occupancy             staff now; members (if enabled) with real-time, Phase 3
 GET    /devices                                                                     👑🧑‍💼
 POST   /devices                              register a kiosk → pairing code        👑🧑‍💼
 DELETE /devices/{id}                                                                👑🧑‍💼

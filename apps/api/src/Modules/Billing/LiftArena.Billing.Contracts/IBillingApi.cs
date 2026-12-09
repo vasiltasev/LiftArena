@@ -6,6 +6,9 @@ public interface IBillingApi
     /// <summary>Whether the gym offers anything members can buy (the onboarding checklist's "Services and offers" step).</summary>
     Task<bool> HasActiveOffersAsync(Guid gymId, CancellationToken cancellationToken);
 
+    /// <summary>The gym's active Access services (gym floor, pool, ...), oldest first: what an entrance scan checks. Inside the gym's request.</summary>
+    Task<IReadOnlyList<ServiceSummary>> GetAccessServicesAsync(CancellationToken cancellationToken);
+
     /// <summary>
     /// The one question every module asks (ADR 0003): may this person use this service at this location now, and which of
     /// their plans covers it? Read-only. Call it inside the gym's request (the gym is selected).
@@ -23,3 +26,5 @@ public interface IBillingApi
     /// <summary>Gives a use back (+1), e.g. a class cancelled in time. Only once per reference; nothing if it was never recorded.</summary>
     Task RefundUsageAsync(Guid memberPlanId, Guid serviceId, string referenceType, Guid referenceId, DateTimeOffset at, CancellationToken cancellationToken);
 }
+
+public sealed record ServiceSummary(Guid Id, string Name);
