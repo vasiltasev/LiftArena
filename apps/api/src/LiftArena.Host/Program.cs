@@ -5,6 +5,7 @@ using LiftArena.Host.Persistence;
 using LiftArena.Host.Worker;
 using LiftArena.Identity;
 using LiftArena.Billing;
+using LiftArena.CheckIn;
 using LiftArena.Notifications;
 using LiftArena.Waivers;
 using LiftArena.Tenancy;
@@ -34,6 +35,7 @@ try
     builder.Services.AddNotificationsModule();
     builder.Services.AddBillingModule();
     builder.Services.AddWaiversModule();
+    builder.Services.AddCheckInModule();
 
     var app = builder.Build();
 
@@ -56,7 +58,8 @@ try
         .MapIdentityEndpoints()
         .MapTenancyEndpoints()
         .MapBillingEndpoints()
-        .MapWaiversEndpoints();
+        .MapWaiversEndpoints()
+        .MapCheckInEndpoints();
 
     app.MapJobsDashboard();
 

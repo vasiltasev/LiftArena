@@ -1,4 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
+import { forgetCredentials } from '@/checkin/credential';
 import { useSyncExternalStore } from 'react';
 import { exchangeRefreshToken, type RefreshOutcome } from '@liftarena/shared/api';
 import { apiBaseUrl } from '@/lib/env';
@@ -87,7 +88,8 @@ export async function startSession(tokens: SessionTokens): Promise<void> {
 export async function endSession(): Promise<void> {
   accessToken = null;
   loaded = true;
-  await Promise.all([SecureStore.deleteItemAsync(accessKey), SecureStore.deleteItemAsync(refreshKey)]);
+  // The QR secrets go too: the next person signing in on this phone must not get the previous one's codes.
+  await Promise.all([SecureStore.deleteItemAsync(accessKey), SecureStore.deleteItemAsync(refreshKey), forgetCredentials()]);
   setStatus('signedOut');
 }
 

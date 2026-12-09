@@ -39,6 +39,8 @@
     <ProjectReference Include="..\Modules\Billing\LiftArena.Billing.Contracts\LiftArena.Billing.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Waivers\LiftArena.Waivers\LiftArena.Waivers.csproj" />
     <ProjectReference Include="..\Modules\Waivers\LiftArena.Waivers.Contracts\LiftArena.Waivers.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\CheckIn\LiftArena.CheckIn\LiftArena.CheckIn.csproj" />
+    <ProjectReference Include="..\Modules\CheckIn\LiftArena.CheckIn.Contracts\LiftArena.CheckIn.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
   </ItemGroup>
 

@@ -24,6 +24,8 @@ COPY src/Modules/Billing/LiftArena.Billing/LiftArena.Billing.csproj src/Modules/
 COPY src/Modules/Billing/LiftArena.Billing.Contracts/LiftArena.Billing.Contracts.csproj src/Modules/Billing/LiftArena.Billing.Contracts/
 COPY src/Modules/Waivers/LiftArena.Waivers/LiftArena.Waivers.csproj src/Modules/Waivers/LiftArena.Waivers/
 COPY src/Modules/Waivers/LiftArena.Waivers.Contracts/LiftArena.Waivers.Contracts.csproj src/Modules/Waivers/LiftArena.Waivers.Contracts/
+COPY src/Modules/CheckIn/LiftArena.CheckIn/LiftArena.CheckIn.csproj src/Modules/CheckIn/LiftArena.CheckIn/
+COPY src/Modules/CheckIn/LiftArena.CheckIn.Contracts/LiftArena.CheckIn.Contracts.csproj src/Modules/CheckIn/LiftArena.CheckIn.Contracts/
 RUN dotnet restore src/LiftArena.Host/LiftArena.Host.csproj
 
 COPY src/ src/

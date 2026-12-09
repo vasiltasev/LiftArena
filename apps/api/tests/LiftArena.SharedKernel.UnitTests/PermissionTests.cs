@@ -42,13 +42,13 @@ public class PermissionTests
     [InlineData(GymRole.Specialist)]
     public void Trainers_and_specialists_only_read_the_gym_its_locations_and_its_catalog(GymRole role)
     {
-        RolePermissions.For([role]).ShouldBe([Permissions.CatalogRead, Permissions.GymRead, Permissions.LocationsRead, Permissions.OwnPlansRead, Permissions.WaiverSign]);
+        RolePermissions.For([role]).ShouldBe([Permissions.CatalogRead, Permissions.OwnCheckInCode, Permissions.GymRead, Permissions.LocationsRead, Permissions.OwnPlansRead, Permissions.WaiverSign]);
     }
 
     [Fact]
-    public void Members_only_read_their_own_plans()
+    public void Members_only_read_their_own_plans_and_get_their_own_code()
     {
-        RolePermissions.For([GymRole.Member]).ShouldBe([Permissions.OwnPlansRead, Permissions.WaiverSign]);
+        RolePermissions.For([GymRole.Member]).ShouldBe([Permissions.OwnCheckInCode, Permissions.OwnPlansRead, Permissions.WaiverSign]);
     }
 
     [Fact]

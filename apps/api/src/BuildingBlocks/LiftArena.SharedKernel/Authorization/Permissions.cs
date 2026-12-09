@@ -49,6 +49,9 @@ public static class Permissions
     /// <summary>Reading the current waiver and signing it (everyone at the gym, members included).</summary>
     public const string WaiverSign = "Waiver.Sign";
 
+    /// <summary>A person's own rotating QR code at this gym (members and staff).</summary>
+    public const string OwnCheckInCode = "CheckIn.OwnCode";
+
     public const string CheckInsScan = "CheckIns.Scan";
     public const string PaymentsRecord = "Payments.Record";
     public const string PaymentsRefund = "Payments.Refund";
@@ -87,6 +90,7 @@ public static class RolePermissions
         [Permissions.OwnPlansRead] = Everyone,
         [Permissions.WaiverManage] = OwnerOnly,
         [Permissions.WaiverSign] = Everyone,
+        [Permissions.OwnCheckInCode] = Everyone,
         [Permissions.CheckInsScan] = Desk,
         [Permissions.PaymentsRecord] = Desk,
         [Permissions.PaymentsRefund] = Management,

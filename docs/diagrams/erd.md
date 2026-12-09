@@ -699,7 +699,6 @@ erDiagram
         uuid GymId FK
         int CredentialVersion "bump to revoke a lost phone"
         bigint LastUsedWindow "replay protection"
-        timestamptz RevokedAt
     }
     CheckInDevice {
         uuid Id PK
