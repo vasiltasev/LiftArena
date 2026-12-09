@@ -94,6 +94,25 @@ internal sealed class User : Entity, IVersioned, INotTenantScoped
     }
 
     /// <summary>Development demo accounts: already confirmed, no emails.</summary>
+    /// <summary>
+    /// An account created from a link sent to its address (e.g. a staff invitation): opening it proved the person owns
+    /// the inbox, so no separate confirmation email is sent.
+    /// </summary>
+    public static User RegisterConfirmed(
+        string email, string firstName, string lastName, string phoneNumber, DateOnly dateOfBirth, Gender gender,
+        string preferredLanguage, string? emergencyContactName, string? emergencyContactPhone, DateTimeOffset now)
+    {
+        var user = new User(email, firstName, lastName, phoneNumber, dateOfBirth, gender, preferredLanguage)
+        {
+            EmergencyContactName = emergencyContactName,
+            EmergencyContactPhone = emergencyContactPhone,
+            EmailConfirmed = true,
+        };
+
+        user.Raise(new UserRegistered(user.Id, now));
+        return user;
+    }
+
     public static User CreateConfirmed(string email, string firstName, string lastName, bool isPlatformAdmin) =>
         new(email, firstName, lastName, "+38970000000", new DateOnly(1990, 1, 1), Gender.PreferNotToSay, "mk")
         {

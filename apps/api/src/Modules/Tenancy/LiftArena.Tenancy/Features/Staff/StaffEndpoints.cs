@@ -1,0 +1,152 @@
+using FluentValidation;
+using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Authorization;
+using LiftArena.SharedKernel.Tenancy;
+using LiftArena.SharedKernel.Web;
+using LiftArena.Tenancy.Domain;
+using LiftArena.Tenancy.Persistence;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+
+namespace LiftArena.Tenancy.Features.Staff;
+
+/// <param name="Roles">All roles here, Member included (a trainer who also trains here).</param>
+internal sealed record StaffMemberResponse(
+    Guid GymUserId, Guid UserId, string FirstName, string LastName, string Email, string Status,
+    IReadOnlyList<GymRole> Roles, IReadOnlyList<Guid> LocationIds);
+
+/// <summary>The staff roles to have (Member, if they have it, is kept). At least one: removing everyone is DELETE.</summary>
+internal sealed record SetStaffRolesRequest(IReadOnlyList<GymRole> Roles);
+
+internal sealed record SetStaffLocationsRequest(IReadOnlyList<Guid> LocationIds);
+
+internal sealed class SetStaffRolesValidator : AbstractValidator<SetStaffRolesRequest>
+{
+    public SetStaffRolesValidator() =>
+        RuleFor(r => r.Roles).NotEmpty().WithErrorCode("common.required")
+            .Must(roles => roles.All(StaffInvitation.StaffRoles.Contains)).WithErrorCode(TenancyErrors.RoleInvalid);
+}
+
+internal sealed class SetStaffLocationsValidator : AbstractValidator<SetStaffLocationsRequest>
+{
+    public SetStaffLocationsValidator() => RuleFor(r => r.LocationIds).NotNull().WithErrorCode("common.required");
+}
+
+/// <summary>
+/// The staff list and changes to it (#26). Owners and Managers see the list; only the Owner changes roles and
+/// locations (so a Manager can't promote themselves); Owners and Managers remove people, within <see cref="StaffRules"/>.
+/// Saving through TenancyDbContext drops the gym's access cache, so changes apply on the person's next request.
+/// </summary>
+internal static class StaffEndpoints
+{
+    public static void Map(RouteGroupBuilder gym)
+    {
+        var staff = gym.MapGroup("/staff").WithTags("Staff");
+
+        staff.MapGet("/", ListAsync).WithName("GetStaff").WithSummary("Everyone on the staff, with roles and locations")
+            .RequirePermission(Permissions.StaffRead);
+
+        staff.MapPut("/{gymUserId:guid}/roles", SetRolesAsync).WithName("SetStaffRoles").WithSummary("Replace someone's staff roles")
+            .WithValidation<SetStaffRolesRequest>().RequirePermission(Permissions.StaffAssignRoles)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff.MapPut("/{gymUserId:guid}/locations", SetLocationsAsync).WithName("SetStaffLocations").WithSummary("Replace where someone works")
+            .WithValidation<SetStaffLocationsRequest>().RequirePermission(Permissions.StaffAssignRoles)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff.MapDelete("/{gymUserId:guid}", RemoveAsync).WithName("RemoveStaffMember")
+            .WithSummary("Remove someone from the staff (a member stays a member)").RequirePermission(Permissions.StaffRemove)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static IQueryable<GymUser> StaffQuery(TenancyDbContext db) =>
+        db.GymUsers.Include(g => g.Roles).Include(g => g.Locations)
+            .Where(g => g.Status != GymUserStatus.Left && g.Roles.Any(r => r.Role != GymRole.Member));
+
+    private static async Task<Ok<List<StaffMemberResponse>>> ListAsync(TenancyDbContext db, IIdentityApi identity, CancellationToken cancellationToken)
+    {
+        var staff = await StaffQuery(db).AsNoTracking().ToListAsync(cancellationToken);
+        var contacts = (await identity.GetContactsAsync([.. staff.Select(s => s.UserId)], cancellationToken)).ToDictionary(c => c.UserId);
+
+        return TypedResults.Ok(staff
+            .Select(s => ToResponse(s, contacts.GetValueOrDefault(s.UserId)))
+            .OrderBy(s => s.Roles.Min()) // Owners first, then Managers, ...
+            .ThenBy(s => s.FirstName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList());
+    }
+
+    private static async Task<Results<Ok<StaffMemberResponse>, ProblemHttpResult>> SetRolesAsync(
+        Guid gymUserId, SetStaffRolesRequest request, TenancyDbContext db, IIdentityApi identity, CancellationToken cancellationToken)
+    {
+        if (await StaffQuery(db).FirstOrDefaultAsync(g => g.Id == gymUserId, cancellationToken) is not { } member)
+        {
+            return TenancyErrors.StaffNotFound.ToProblem();
+        }
+
+        if (member.HasRole(GymRole.Owner) && !request.Roles.Contains(GymRole.Owner)
+            && await StaffRules.OtherActiveOwnersAsync(db, member.Id, cancellationToken) == 0)
+        {
+            return TenancyErrors.LastOwner.ToProblem();
+        }
+
+        member.SetStaffRoles(request.Roles);
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(ToResponse(member, await identity.GetContactAsync(member.UserId, cancellationToken)));
+    }
+
+    private static async Task<Results<Ok<StaffMemberResponse>, ProblemHttpResult>> SetLocationsAsync(
+        Guid gymUserId, SetStaffLocationsRequest request, TenancyDbContext db, IIdentityApi identity, CancellationToken cancellationToken)
+    {
+        if (await StaffQuery(db).FirstOrDefaultAsync(g => g.Id == gymUserId, cancellationToken) is not { } member)
+        {
+            return TenancyErrors.StaffNotFound.ToProblem();
+        }
+
+        if (!await StaffRules.AreActiveLocationsAsync(db, request.LocationIds, cancellationToken))
+        {
+            return ValidationProblem("locationIds", TenancyErrors.LocationInvalid);
+        }
+
+        member.SetLocations(request.LocationIds);
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(ToResponse(member, await identity.GetContactAsync(member.UserId, cancellationToken)));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> RemoveAsync(
+        Guid gymUserId, ITenantContext tenant, TenancyDbContext db, CancellationToken cancellationToken)
+    {
+        if (await StaffQuery(db).FirstOrDefaultAsync(g => g.Id == gymUserId, cancellationToken) is not { } member)
+        {
+            return TenancyErrors.StaffNotFound.ToProblem();
+        }
+
+        if (!StaffRules.MayRemove(tenant, member))
+        {
+            return TenancyErrors.StaffActionNotAllowed.ToProblem();
+        }
+
+        if (member.HasRole(GymRole.Owner) && await StaffRules.OtherActiveOwnersAsync(db, member.Id, cancellationToken) == 0)
+        {
+            return TenancyErrors.LastOwner.ToProblem();
+        }
+
+        member.RemoveFromStaff();
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    internal static ProblemHttpResult ValidationProblem(string field, string code) =>
+        TypedResults.Problem(new Microsoft.AspNetCore.Mvc.ValidationProblemDetails(new Dictionary<string, string[]> { [field] = [code] })
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "One or more fields are invalid.",
+            Extensions = { ["code"] = "common.validation_failed" },
+        });
+
+    private static StaffMemberResponse ToResponse(GymUser s, UserContact? contact) => new(
+        s.Id, s.UserId, contact?.FirstName ?? "", contact?.LastName ?? "", contact?.Email ?? "", s.Status.ToString(),
+        [.. s.Roles.Select(r => r.Role).Order()], [.. s.Locations.Select(l => l.LocationId)]);
+}

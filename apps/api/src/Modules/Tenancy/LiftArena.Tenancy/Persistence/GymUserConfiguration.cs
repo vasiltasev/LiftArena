@@ -42,3 +42,29 @@ internal sealed class StaffLocationConfiguration : IEntityTypeConfiguration<Staf
         builder.HasOne<Location>().WithMany().HasForeignKey(l => l.LocationId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class StaffInvitationConfiguration : IEntityTypeConfiguration<StaffInvitation>
+{
+    public void Configure(EntityTypeBuilder<StaffInvitation> builder)
+    {
+        builder.ToTable("staff_invitations");
+        builder.HasOne<Gym>().WithMany().HasForeignKey(i => i.GymId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(i => i.Email).HasMaxLength(320);
+        builder.Property(i => i.Role).HasMaxLength(20);
+
+        // At most one open invitation per address per gym: inviting again replaces the old one (checked in code too).
+        builder.HasIndex(i => new { i.GymId, i.Email }).IsUnique().HasFilter("accepted_at IS NULL AND cancelled_at IS NULL");
+
+        builder.HasMany(i => i.Locations).WithOne().HasForeignKey(l => l.InvitationId);
+    }
+}
+
+internal sealed class StaffInvitationLocationConfiguration : IEntityTypeConfiguration<StaffInvitationLocation>
+{
+    public void Configure(EntityTypeBuilder<StaffInvitationLocation> builder)
+    {
+        builder.ToTable("staff_invitation_locations");
+        builder.HasKey(l => new { l.InvitationId, l.LocationId });
+        builder.HasOne<Location>().WithMany().HasForeignKey(l => l.LocationId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

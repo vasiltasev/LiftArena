@@ -22,6 +22,8 @@ internal sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> option
 
     public DbSet<GymSettings> Settings => Set<GymSettings>();
 
+    public DbSet<StaffInvitation> StaffInvitations => Set<StaffInvitation>();
+
     protected override string Schema => SchemaName;
 
     /// <summary>

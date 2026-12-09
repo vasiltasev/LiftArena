@@ -238,7 +238,7 @@ public class GymOnboardingTests(DatabaseFixture fixture)
         before.ShouldBe(new Dictionary<string, string>
         {
             ["details"] = "Done", ["branding"] = "Todo", ["location"] = "Todo",
-            ["catalog"] = "ComingSoon", ["payments"] = "ComingSoon", ["waiver"] = "ComingSoon", ["staff"] = "ComingSoon",
+            ["catalog"] = "ComingSoon", ["payments"] = "ComingSoon", ["waiver"] = "ComingSoon", ["staff"] = "Todo",
         });
 
         var branding = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/gyms/{gymId}/branding")
@@ -253,6 +253,11 @@ public class GymOnboardingTests(DatabaseFixture fixture)
         var after = await StepsAsync(client, gymId);
         after["branding"].ShouldBe("Done");
         after["location"].ShouldBe("Done");
+        (await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gymId}/onboarding", Ct)).GetProperty("completed").GetBoolean()
+            .ShouldBeFalse("staff still to do");
+
+        // A solo gym: "no staff to invite".
+        (await client.PostAsync(new Uri($"/api/v1/gyms/{gymId}/onboarding/staff/skip", UriKind.Relative), null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gymId}/onboarding", Ct)).GetProperty("completed").GetBoolean()
             .ShouldBeTrue("every step that exists today is done");
     }

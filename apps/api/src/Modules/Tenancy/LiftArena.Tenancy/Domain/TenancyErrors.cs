@@ -44,6 +44,44 @@ internal static class TenancyErrors
     public static readonly Error ImageTooLarge =
         Error.Validation("tenancy.image_too_large", "This image is too large.");
 
+    public static readonly Error InvitationInvalid =
+        Error.NotFound("tenancy.invitation_invalid", "This invitation link is invalid, was replaced by a newer one, or was cancelled.");
+
+    public static readonly Error InvitationExpired =
+        Error.Conflict("tenancy.invitation_expired", "This invitation has expired. Ask the gym to send a new one.");
+
+    public static readonly Error InvitationUsed =
+        Error.Conflict("tenancy.invitation_used", "This invitation was already accepted.");
+
+    /// <summary>Signed in with another account than the one invited (the invitation names an email address).</summary>
+    public static readonly Error InvitationOtherEmail =
+        Error.Forbidden("tenancy.invitation_other_email", "This invitation is for another email address. Sign in with that address.");
+
+    /// <summary>"Create an account" chosen, but the invited address already has one: sign in instead.</summary>
+    public static readonly Error InvitationAccountExists =
+        Error.Conflict("tenancy.invitation_account_exists", "This email already has an account. Sign in to accept the invitation.");
+
+    public static readonly Error AlreadyStaff =
+        Error.Conflict("tenancy.already_staff", "This person is already on the staff with this role.");
+
+    public static readonly Error InvitationNotFound =
+        Error.NotFound("tenancy.invitation_not_found", "No such open invitation at this gym.");
+
+    public static readonly Error StaffNotFound =
+        Error.NotFound("tenancy.staff_not_found", "No such staff member at this gym.");
+
+    /// <summary>Every gym keeps at least one active Owner.</summary>
+    public static readonly Error LastOwner =
+        Error.Conflict("tenancy.last_owner", "The gym needs at least one owner.");
+
+    /// <summary>A Manager tried something only the Owner may do (invite a Manager, act outside their locations, remove a manager).</summary>
+    public static readonly Error StaffActionNotAllowed =
+        Error.Forbidden("tenancy.staff_action_not_allowed", "You can't do this for this role or these locations.");
+
+    public const string RoleInvalid = "tenancy.role_invalid";
+    public const string LocationsRequired = "tenancy.locations_required";
+    public const string LocationInvalid = "tenancy.location_invalid";
+
     public const string SlugInvalid = "tenancy.slug_invalid";
     public const string TimeZoneInvalid = "tenancy.time_zone_invalid";
     public const string CapacityInvalid = "tenancy.capacity_invalid";

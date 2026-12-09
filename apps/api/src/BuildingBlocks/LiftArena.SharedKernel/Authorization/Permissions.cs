@@ -30,6 +30,9 @@ public static class Permissions
     public const string StaffRead = "Staff.Read";
     public const string StaffInvite = "Staff.Invite";
 
+    /// <summary>Removing someone from the staff (Managers only FrontDesk / Trainer / Specialist at their locations).</summary>
+    public const string StaffRemove = "Staff.Remove";
+
     /// <summary>Changing someone's roles and locations: Owner only, so a Manager can't promote themselves.</summary>
     public const string StaffAssignRoles = "Staff.AssignRoles";
 
@@ -63,6 +66,7 @@ public static class RolePermissions
         [Permissions.MembersEdit] = Management,
         [Permissions.StaffRead] = Management,
         [Permissions.StaffInvite] = Management,
+        [Permissions.StaffRemove] = Management,
         [Permissions.StaffAssignRoles] = OwnerOnly,
         [Permissions.CheckInsScan] = Desk,
         [Permissions.PaymentsRecord] = Desk,

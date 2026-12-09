@@ -20,4 +20,7 @@ public static class RateLimitPolicies
 
     /// <summary>Creating gyms: 5 per hour per signed-in user (with the 2-trial-gyms rule, against throwaway gyms).</summary>
     public const string CreateGym = "gym-create";
+
+    /// <summary>Invitation links (preview, accept): 20 per minute per IP, against guessing at tokens.</summary>
+    public const string Invitations = "invitations";
 }

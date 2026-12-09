@@ -8,6 +8,7 @@ namespace LiftArena.SharedKernel.Web;
 /// </summary>
 /// <param name="Gyms">/gyms without a gym ID: creating a gym (there is no tenant yet). Signed-in users only.</param>
 /// <param name="Gym">/gyms/{gymId}: everything inside one gym, behind the tenant check.</param>
+/// <param name="Invitations">/invitations: the invited person's side (not part of the gym yet; signed in or not).</param>
 public sealed record ApiGroups(
     RouteGroupBuilder Auth,
     RouteGroupBuilder Public,
@@ -15,4 +16,5 @@ public sealed record ApiGroups(
     RouteGroupBuilder Gyms,
     RouteGroupBuilder Gym,
     RouteGroupBuilder Kiosk,
-    RouteGroupBuilder Admin);
+    RouteGroupBuilder Admin,
+    RouteGroupBuilder Invitations);

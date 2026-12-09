@@ -140,6 +140,7 @@ erDiagram
         text DefaultTimeZone "IANA, e.g. Europe/Skopje"
         char3 Currency "MKD only for now"
         text DefaultLanguage "mk|en"
+        timestamptz StaffStepSkippedAt "onboarding: no staff to invite"
     }
     GymBranding {
         uuid GymId PK, FK
@@ -244,12 +245,19 @@ erDiagram
     StaffInvitation {
         uuid Id PK
         uuid GymId FK
-        text Email
+        text Email "lower-case; one open invitation per address per gym"
         text Role
-        text TokenHash UK
-        timestamptz ExpiresAt
+        int TokenVersion "the link is a signed Data Protection token naming this version; resend / cancel bump it"
+        timestamptz ExpiresAt "7 days"
         uuid InvitedByGymUserId FK
         timestamptz AcceptedAt
+        uuid AcceptedByUserId
+        timestamptz CancelledAt
+    }
+    StaffInvitationLocation {
+        uuid InvitationId PK, FK
+        uuid LocationId PK, FK
+        uuid GymId
     }
 ```
 

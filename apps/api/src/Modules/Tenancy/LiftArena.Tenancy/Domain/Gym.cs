@@ -51,6 +51,9 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
 
     public GymStatus Status { get; private set; }
 
+    /// <summary>The owner chose "skip" on the wizard's "Invite staff" step (a solo gym), so the checklist can finish.</summary>
+    public DateTimeOffset? StaffStepSkippedAt { get; private set; }
+
     public DateTimeOffset? TrialEndsAt { get; private set; }
 
     /// <summary>Postgres xmin: the gym's settings will be edited through forms with ETags.</summary>
@@ -78,6 +81,8 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
         DefaultTimeZone = defaultTimeZone ?? DefaultTimeZone;
         DefaultLanguage = defaultLanguage ?? DefaultLanguage;
     }
+
+    public void SkipStaffStep(DateTimeOffset now) => StaffStepSkippedAt ??= now;
 
     public void Activate()
     {

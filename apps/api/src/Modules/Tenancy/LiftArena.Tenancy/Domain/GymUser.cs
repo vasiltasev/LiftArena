@@ -48,6 +48,53 @@ internal sealed class GymUser : Entity, ITenantScoped
         }
     }
 
+    public bool HasRole(GymRole role) => _roles.Any(r => r.Role == role);
+
+    /// <summary>Staff roles only: replaces Owner / Manager / FrontDesk / Trainer / Specialist, keeps Member as it is.</summary>
+    public void SetStaffRoles(IEnumerable<GymRole> roles)
+    {
+        var wanted = roles.Where(StaffInvitation.StaffRoles.Contains).ToHashSet();
+        _roles.RemoveAll(r => StaffInvitation.StaffRoles.Contains(r.Role) && !wanted.Contains(r.Role));
+        foreach (var role in wanted)
+        {
+            AddRole(role);
+        }
+    }
+
+    /// <summary>Where a staff member works; replaces the whole set.</summary>
+    public void SetLocations(IEnumerable<Guid> locationIds)
+    {
+        var wanted = locationIds.ToHashSet();
+        _locations.RemoveAll(l => !wanted.Contains(l.LocationId));
+        foreach (var locationId in wanted)
+        {
+            AssignLocation(locationId);
+        }
+    }
+
+    /// <summary>
+    /// Removed from the staff: staff roles and locations go; a person who is also a member stays a member. With no role
+    /// left they leave the gym (the row stays for history).
+    /// </summary>
+    public void RemoveFromStaff()
+    {
+        SetStaffRoles([]);
+        _locations.Clear();
+        if (_roles.Count == 0)
+        {
+            Leave();
+        }
+    }
+
+    /// <summary>Someone who left comes back (e.g. accepts a staff invitation): active again, old roles stay removed.</summary>
+    public void Rejoin()
+    {
+        if (Status == GymUserStatus.Left)
+        {
+            Status = GymUserStatus.Active;
+        }
+    }
+
     public void AssignLocation(Guid locationId)
     {
         if (_locations.All(l => l.LocationId != locationId))
