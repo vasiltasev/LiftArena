@@ -2,8 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router';
 import { cn } from 'cn';
 
-/** Settings sub-pages (design/screens.md). More join as their issues are built: gym details, rules, payments, waiver. */
+/** Settings sub-pages (design/screens.md). More join as their issues are built: payments, waiver. */
 const pages = [
+  { path: 'general', labelKey: 'settings.general' },
+  { path: 'rules', labelKey: 'settings.rules' },
   { path: 'branding', labelKey: 'settings.branding' },
   { path: 'locations', labelKey: 'settings.locations' },
 ] as const;

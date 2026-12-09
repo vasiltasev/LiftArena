@@ -43,7 +43,7 @@ public class GymOnboardingTests(DatabaseFixture fixture)
 
         var settings = await client.GetAsync(new Uri($"/api/v1/gyms/{gymId}/settings", UriKind.Relative), Ct);
         settings.Headers.ETag!.Tag.ShouldNotBe("\"0\"", "the settings row is created with the gym");
-        (await settings.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("autoCheckoutMinutes").GetInt32().ShouldBe(120);
+        (await settings.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("settings").GetProperty("autoCheckoutMinutes").GetInt32().ShouldBe(120);
 
         (await client.GetAsync(new Uri($"/api/v1/public/gyms/{slug}", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -181,13 +181,17 @@ public class GymOnboardingTests(DatabaseFixture fixture)
 
         var read = await client.GetAsync(new Uri($"/api/v1/gyms/{gym}/settings", UriKind.Relative), Ct);
         read.Headers.ETag!.Tag.ShouldBe("\"0\"", "defaults, not saved yet");
-        var values = await read.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>(Ct);
-        values!["paymentGracePeriodDays"].GetInt32().ShouldBe(3);
+        var body = await read.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        body.GetProperty("version").GetUInt32().ShouldBe(0u, "the version is in the body too, for clients that can't read headers");
+        var values = body.GetProperty("settings").Deserialize<Dictionary<string, JsonElement>>()!;
+        values["paymentGracePeriodDays"].GetInt32().ShouldBe(3);
 
         values["paymentGracePeriodDays"] = JsonSerializer.SerializeToElement(5);
         var saved = await PutSettingsAsync(client, gym, values, "\"0\"");
         saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
-        (await saved.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("paymentGracePeriodDays").GetInt32().ShouldBe(5);
+        var savedBody = await saved.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        savedBody.GetProperty("settings").GetProperty("paymentGracePeriodDays").GetInt32().ShouldBe(5);
+        $"\"{savedBody.GetProperty("version").GetUInt32()}\"".ShouldBe(saved.Headers.ETag!.Tag);
 
         (await PutSettingsAsync(client, gym, values, "\"0\"")).ShouldBeProblem(HttpStatusCode.PreconditionFailed, "common.precondition_failed");
         (await PutSettingsAsync(client, gym, values, ifMatch: null)).ShouldBeProblem(HttpStatusCode.PreconditionRequired, "common.precondition_required");
@@ -200,8 +204,9 @@ public class GymOnboardingTests(DatabaseFixture fixture)
         var gym = await TestData.CreateGymAsync(Admin);
         var owner = await TestData.AddPersonAsync(Admin, gym, roles: ["Owner"]);
         var client = fixture.Api.ClientFor(owner.UserId);
-        var values = await client.GetFromJsonAsync<Dictionary<string, JsonElement>>($"/api/v1/gyms/{gym}/settings", Ct);
-        values!["autoCheckoutMinutes"] = JsonSerializer.SerializeToElement(5);
+        var values = (await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/settings", Ct))
+            .GetProperty("settings").Deserialize<Dictionary<string, JsonElement>>()!;
+        values["autoCheckoutMinutes"] = JsonSerializer.SerializeToElement(5);
 
         var response = await PutSettingsAsync(client, gym, values, "\"0\"");
 

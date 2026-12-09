@@ -1,4 +1,5 @@
-import { Check } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useGetMyGyms } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -53,6 +54,15 @@ export function GymsCard() {
           })}
         </ul>
       )}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4">
+        <p className="text-sm text-muted-foreground">{t('account.createGymHint')}</p>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/setup/new">
+            <Plus aria-hidden />
+            {t('account.createGym')}
+          </Link>
+        </Button>
+      </div>
     </SectionCard>
   );
 }
