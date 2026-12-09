@@ -32,6 +32,7 @@ function base(plans: unknown[] = []) {
     http.get(api(`/api/v1/gyms/${gymId}/members/gu-1`), () => HttpResponse.json(detail)),
     http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json(plans)),
     http.get(api(`/api/v1/gyms/${gymId}/payments`), () => HttpResponse.json({ items: [], page: 1, pageSize: 10, totalCount: 0 })),
+    http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/waiver`), () => HttpResponse.json({ needsSignature: false, isMinor: false, active: null, signed: null })),
     http.get(api(`/api/v1/gyms/${gymId}/plans`), () => HttpResponse.json([offer('p-1', 'Monthly', 1800, 500), offer('p-2', 'Day pass', 300)])),
   ];
 }
