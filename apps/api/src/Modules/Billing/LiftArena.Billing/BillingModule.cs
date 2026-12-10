@@ -24,6 +24,9 @@ public static class BillingModule
         services.AddOptions<BillingWebOptions>().BindConfiguration("Auth"); // shares Auth:WebBaseUrl with Identity
         services.AddScoped<IStripeGateway, StripeGateway>(); // resolved only when Stripe is configured
         services.AddScoped<IInboxHandler, AccountUpdatedHandler>();
+        services.AddScoped<CardPaymentRecorder>();
+        services.AddScoped<IInboxHandler, InvoicePaidHandler>();
+        services.AddScoped<IInboxHandler, PaymentIntentSucceededHandler>();
         services.AddDomainEventHandler<PaymentsRecorded, SendReceiptEmail>();
         services.AddValidatorsFromAssembly(typeof(BillingModule).Assembly, includeInternalTypes: true);
         return services;
@@ -40,6 +43,7 @@ public static class BillingModule
         DeskSalesEndpoints.Map(groups.Gym);
         PaymentsListEndpoint.Map(groups.Gym);
         PaymentAccountEndpoints.Map(groups.Gym);
+        CardPurchaseEndpoints.Map(groups.Gym);
         StripeWebhookEndpoint.Map(groups.Webhooks);
         return groups;
     }

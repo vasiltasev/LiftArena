@@ -845,7 +845,9 @@
       "cant_renew": "This plan can't be renewed at the desk. Sell the offer again.",
       "method_invalid": "Choose cash or bank transfer.",
       "start_invalid": "Choose a start date from today up to 60 days ahead.",
-      "stripe_not_configured": "Card payments aren't set up on this server."
+      "stripe_not_configured": "Card payments aren't set up on this server.",
+      "card_payments_unavailable": "This gym doesn't take card payments yet. Pay at the reception.",
+      "already_have_plan": "You already have this offer."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",

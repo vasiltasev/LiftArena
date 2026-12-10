@@ -5,6 +5,12 @@ namespace LiftArena.Billing.Domain;
 
 internal enum MemberPlanStatus
 {
+    /// <summary>
+    /// Bought by card, waiting for Stripe to confirm the first payment (#35). Not usable and not shown in lists: only the
+    /// paid webhook makes it Active, never the app.
+    /// </summary>
+    Incomplete,
+
     Active,
 
     /// <summary>A card payment failed; usable during the gym's grace period (counted from <see cref="MemberPlan.PastDueSince"/>).</summary>
@@ -67,6 +73,14 @@ internal sealed class MemberPlan : Entity, ITenantScoped
 
     public string? CancellationReason { get; private set; }
 
+    /// <summary>Card plans: the Stripe subscription on the gym's account (recurring) or null (one-time payment).</summary>
+    public string? StripeSubscriptionRef { get; private set; }
+
+    /// <summary>The joining fee charged with the first payment (0 = none): split into its own Payment row when it's paid.</summary>
+    public Money FirstJoiningFee { get; private set; }
+
+    public bool IsIncomplete => Status == MemberPlanStatus.Incomplete;
+
     /// <summary>A purchase starting at <paramref name="startsAt"/>, for one billing period (recurring) or its validity (one-time).</summary>
     public static MemberPlan Start(Guid gymId, Guid gymUserId, Plan plan, PaymentProviderKind provider, DateTimeOffset startsAt)
     {
@@ -80,8 +94,40 @@ internal sealed class MemberPlan : Entity, ITenantScoped
             CurrentPeriodStart = startsAt,
             CurrentPeriodEnd = PeriodEnd(plan, startsAt),
             CommitmentEndsAt = plan.MinimumCommitmentMonths > 0 ? startsAt.AddMonths(plan.MinimumCommitmentMonths) : null,
+            FirstJoiningFee = Money.Zero(plan.Price.Currency),
         };
         return memberPlan;
+    }
+
+    /// <summary>A card purchase (#35): waits as Incomplete until Stripe's paid webhook calls <see cref="ActivateByCard"/>.</summary>
+    public static MemberPlan StartByCard(Guid gymId, Guid gymUserId, Plan plan, Money joiningFee, DateTimeOffset at)
+    {
+        var memberPlan = Start(gymId, gymUserId, plan, PaymentProviderKind.Stripe, at);
+        memberPlan.Status = MemberPlanStatus.Incomplete;
+        memberPlan.FirstJoiningFee = joiningFee;
+        return memberPlan;
+    }
+
+    public void LinkSubscription(string subscriptionRef) => StripeSubscriptionRef = subscriptionRef;
+
+    /// <summary>
+    /// Stripe confirmed a payment for the period [<paramref name="periodStart"/>, <paramref name="periodEnd"/>): the first
+    /// one activates the plan (from the moment it was paid), later ones are renewals. Periods come from Stripe, so our dates
+    /// never drift from what the member is billed for.
+    /// </summary>
+    public void ActivateByCard(Plan plan, DateTimeOffset periodStart, DateTimeOffset? periodEnd)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (Status == MemberPlanStatus.Incomplete)
+        {
+            StartedAt = periodStart;
+            CommitmentEndsAt = plan.MinimumCommitmentMonths > 0 ? periodStart.AddMonths(plan.MinimumCommitmentMonths) : null;
+        }
+
+        CurrentPeriodStart = periodStart;
+        CurrentPeriodEnd = periodEnd ?? PeriodEnd(plan, periodStart);
+        Status = MemberPlanStatus.Active;
+        PastDueSince = null;
     }
 
     /// <summary>One more billing period from the current end, or from <paramref name="now"/> if it already ran out.</summary>
@@ -121,7 +167,7 @@ internal sealed class MemberPlan : Entity, ITenantScoped
     /// Not started yet counts as not usable (null).
     /// </summary>
     public MemberPlanStatus? EffectiveStatus(DateTimeOffset at) =>
-        StartedAt > at ? null
+        StartedAt > at || Status == MemberPlanStatus.Incomplete ? null
         : Status is MemberPlanStatus.Cancelled or MemberPlanStatus.Expired ? Status
         : CurrentPeriodEnd <= at ? MemberPlanStatus.Expired
         : Status;

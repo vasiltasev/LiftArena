@@ -2276,6 +2276,129 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/plans/{planId}/purchase": {
+      "post": {
+        "tags": [
+          "Memberships"
+        ],
+        "summary": "Buy an offer by card: returns the Payment Sheet's client secret (the plan activates from Stripe's webhook)",
+        "operationId": "PurchasePlan",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardPurchaseResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/me/payments": {
+      "get": {
+        "tags": [
+          "Memberships"
+        ],
+        "summary": "My payments at this gym, newest first (receipts)",
+        "operationId": "GetMyPayments",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPaymentsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/me/waiver": {
       "get": {
         "tags": [
@@ -5692,6 +5815,44 @@
           }
         }
       },
+      "CardCheckoutMode": {
+        "enum": [
+          "Subscription",
+          "Payment"
+        ]
+      },
+      "CardPurchaseResponse": {
+        "required": [
+          "memberPlanId",
+          "mode",
+          "clientSecret",
+          "stripeAccountRef",
+          "publishableKey",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "memberPlanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CardCheckoutMode"
+          },
+          "clientSecret": {
+            "type": "string"
+          },
+          "stripeAccountRef": {
+            "type": "string"
+          },
+          "publishableKey": {
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Money"
+          }
+        }
+      },
       "ChangePasswordRequest": {
         "required": [
           "currentPassword",
@@ -7018,6 +7179,7 @@
       },
       "MemberPlanStatus": {
         "enum": [
+          "Incomplete",
           "Active",
           "PastDue",
           "Frozen",
@@ -7195,6 +7357,20 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "MyPaymentsResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentResponse"
+            }
           }
         }
       },

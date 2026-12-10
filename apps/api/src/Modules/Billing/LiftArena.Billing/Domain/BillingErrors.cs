@@ -23,6 +23,12 @@ internal static class BillingErrors
     public static readonly Error MemberSuspended = Error.Conflict("billing.member_suspended", "This member is suspended. Reinstate them first.");
 
     /// <summary>The same offer is already running for this member: renew it instead of selling it again.</summary>
+    public static readonly Error CardPaymentsUnavailable =
+        Error.Conflict("billing.card_payments_unavailable", "This gym doesn't take card payments yet. Pay at the reception.");
+
+    public static readonly Error AlreadyHavePlan =
+        Error.Conflict("billing.already_have_plan", "You already have this offer.");
+
     public static readonly Error PlanAlreadyActive = Error.Conflict("billing.plan_already_active", "This member already has this offer. Renew it instead.");
 
     /// <summary>Only recurring plans paid at the desk are renewed by hand; one-time offers are sold again.</summary>
