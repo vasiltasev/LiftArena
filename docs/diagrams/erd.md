@@ -325,7 +325,7 @@ erDiagram
     }
     GymPaymentAccount {
         uuid GymId PK, FK
-        text StripeAccountId UK
+        text StripeAccountRef UK "acct_..., metadata gym_id on the Stripe side"
         bool ChargesEnabled
         bool PayoutsEnabled
         bool DetailsSubmitted

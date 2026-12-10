@@ -1067,6 +1067,41 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/onboarding/payments/manual-only": {
+      "post": {
+        "tags": [
+          "Gym"
+        ],
+        "summary": "\"Cash and bank transfer only\": completes the checklist's payments step without Stripe",
+        "operationId": "ChooseManualPaymentsOnly",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/onboarding/staff/skip": {
       "post": {
         "tags": [
@@ -2129,6 +2164,107 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/payments/account": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "The gym's Stripe account status (?refresh=true asks Stripe now)",
+        "operationId": "GetPaymentAccount",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentAccountResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/payments/connect": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Create the gym's Stripe account if needed and return a link to Stripe's onboarding",
+        "operationId": "ConnectPaymentAccount",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingLinkResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7084,6 +7220,18 @@
           }
         }
       },
+      "OnboardingLinkResponse": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
       "OnboardingResponse": {
         "required": [
           "steps",
@@ -7165,6 +7313,48 @@
             "type": "string"
           }
         }
+      },
+      "PaymentAccountResponse": {
+        "required": [
+          "status",
+          "chargesEnabled",
+          "payoutsEnabled",
+          "detailsSubmitted",
+          "onboardingCompletedAt",
+          "stripeConfigured"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PaymentAccountStatus"
+          },
+          "chargesEnabled": {
+            "type": "boolean"
+          },
+          "payoutsEnabled": {
+            "type": "boolean"
+          },
+          "detailsSubmitted": {
+            "type": "boolean"
+          },
+          "onboardingCompletedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "stripeConfigured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PaymentAccountStatus": {
+        "enum": [
+          "NotConnected",
+          "DetailsNeeded",
+          "Ready"
+        ]
       },
       "PaymentKind": {
         "enum": [
@@ -8711,6 +8901,9 @@
     },
     {
       "name": "Memberships"
+    },
+    {
+      "name": "Payments"
     },
     {
       "name": "Waivers"

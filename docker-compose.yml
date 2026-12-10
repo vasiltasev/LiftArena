@@ -29,6 +29,11 @@ x-api-image: &api-image
     Storage__PublicEndpoint: http://localhost:10000
     # The web dev server may upload photos straight to Azurite from the browser (set by the API at startup).
     Storage__CorsAllowedOrigins__0: http://localhost:5173
+    # Stripe test mode (optional, #34+): without a secret key, card payments say they aren't set up; cash still works.
+    # The webhook secret is the one "stripe listen" prints (docker compose --profile stripe logs stripe-cli).
+    Stripe__SecretKey: ${STRIPE_API_KEY:-}
+    Stripe__PublishableKey: ${STRIPE_PUBLISHABLE_KEY:-}
+    Stripe__WebhookSecrets__0: ${STRIPE_WEBHOOK_SECRET:-}
 
 services:
   # PostgreSQL 17, the same major version as Azure. Data lives in the "db-data" volume and survives "down".
@@ -83,12 +88,12 @@ services:
       - "8025:8025" # web inbox
       - "1025:1025" # SMTP the app sends to
 
-  # Forwards Stripe test-mode webhooks to the local API. Optional: needs your Stripe test secret key, and the webhook
-  # endpoint arrives with billing (#30+). Start with: docker compose --profile stripe up
+  # Forwards Stripe test-mode webhooks to the local API, the platform's and the connected gyms' (Connect) events alike.
+  # Optional: needs your Stripe test secret key. Start with: docker compose --profile stripe up
   stripe-cli:
     image: stripe/stripe-cli:v1.56.0
     profiles: ["stripe"]
-    command: ["listen", "--forward-to", "api:8080/api/v1/webhooks/stripe"]
+    command: ["listen", "--forward-to", "api:8080/api/v1/webhooks/stripe", "--forward-connect-to", "api:8080/api/v1/webhooks/stripe"]
     environment:
       STRIPE_API_KEY: ${STRIPE_API_KEY:-}
     depends_on:

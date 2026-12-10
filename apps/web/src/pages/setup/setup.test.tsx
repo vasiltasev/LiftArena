@@ -9,7 +9,7 @@ import { api, server } from '@/test/server';
 
 const newGymId = '0190a000-0000-7000-8000-0000000000ff';
 const newGym: MyGymResponse = { gymId: newGymId, slug: 'ajron-pik', name: 'Ајрон Пик', gymStatus: 'Trial', myStatus: 'Active', roles: ['Owner'], homeLocationId: null };
-const ownerPermissions = ['Gym.Read', 'Gym.Edit', 'Onboarding.Read', 'Branding.Edit', 'Settings.Manage', 'Locations.Read', 'Locations.Manage', 'LocationHours.Edit'];
+const ownerPermissions = ['Gym.Read', 'Gym.Edit', 'Onboarding.Read', 'Branding.Edit', 'Settings.Manage', 'Locations.Read', 'Locations.Manage', 'LocationHours.Edit', 'Billing.Manage'];
 
 const ownerAccess = http.get(api('/api/v1/gyms/:gymId/me'), ({ params }) =>
   HttpResponse.json({ gymId: params.gymId, gymUserId: 'gu-1', roles: ['Owner'], locationIds: [], permissions: ownerPermissions, gymReadOnly: false }),
@@ -119,21 +119,32 @@ describe('the setup wizard', () => {
     ];
   }
 
-  it('shows each step’s state and explains the steps that are coming', async () => {
+  it('shows each step’s state, and "cash and bank transfer only" finishes the payments step', async () => {
     const user = userEvent.setup();
+    let manual = false;
     signedIn();
-    server.use(...wizardApi(onboarding({ branding: 'Done' })));
+    server.use(
+      http.get(api(`/api/v1/gyms/${newGymId}/payments/account`), () =>
+        HttpResponse.json({ status: 'NotConnected', chargesEnabled: false, payoutsEnabled: false, detailsSubmitted: false, onboardingCompletedAt: null, stripeConfigured: true }),
+      ),
+      http.post(api(`/api/v1/gyms/${newGymId}/onboarding/payments/manual-only`), () => {
+        manual = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      ...wizardApi(onboarding({ branding: 'Done' })),
+    );
     const { router } = await renderRoute(`/setup/${newGymId}/payments`);
 
-    expect(await screen.findByRole('heading', { name: 'Payments' })).toBeInTheDocument();
-    expect(screen.getByText('This step is coming soon')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Payments', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Connect Stripe' })).toBeInTheDocument();
     const steps = screen.getByRole('navigation', { name: 'Set up your gym' });
     expect(within(steps).getByRole('link', { name: /Branding: Done/ })).toBeInTheDocument();
     expect(within(steps).getByRole('link', { name: /Location and hours: To do/ })).toBeInTheDocument();
     expect(within(steps).getByRole('link', { current: 'step' })).toHaveTextContent('Payments');
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Use cash and bank transfer only' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/setup/${newGymId}/waiver`));
+    expect(manual).toBe(true);
   });
 
   it('offers to skip a step that isn’t done, and ends on the dashboard', async () => {

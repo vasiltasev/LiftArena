@@ -1,4 +1,4 @@
-import { Check, Circle, Clock, Hourglass } from 'lucide-react';
+import { Check, Circle, Clock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
@@ -14,7 +14,6 @@ import {
   type OnboardingStepStatus,
 } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import { Notice } from '@/components/form';
 import { Skeleton } from '@/components/Skeleton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +23,7 @@ import { useGymBranding } from '@/gym/useGymBranding';
 import BrandingPage from '@/pages/dashboard/settings/BrandingPage';
 import { GymDetails } from '@/pages/dashboard/settings/GeneralPage';
 import LocationsPage from '@/pages/dashboard/settings/LocationsPage';
+import { PaymentsSettings } from '@/pages/dashboard/settings/PaymentsSettings';
 import { WaiverEditor } from '@/pages/dashboard/settings/WaiverEditor';
 import { OffersPanel } from '@/pages/dashboard/catalog/OffersPanel';
 import { InviteForm, PendingInvitations } from '@/pages/dashboard/staff/InviteStaff';
@@ -104,7 +104,7 @@ export default function SetupWizard() {
       </nav>
 
       <div className="min-w-0 space-y-6">
-        <StepContent step={step} gymId={gymId} gymName={access.gym.name} onSaved={goNext} />
+        <StepContent step={step} gymId={gymId} onSaved={goNext} />
         {step !== 'details' && (
           <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
             <Button variant="ghost" onClick={() => previous && void navigate(setupPath(gymId, previous))}>
@@ -118,13 +118,20 @@ export default function SetupWizard() {
   );
 }
 
-function StepContent({ step, gymId, gymName, onSaved }: { step: SetupStep; gymId: string; gymName: string; onSaved: () => void }) {
+function StepContent({ step, gymId, onSaved }: { step: SetupStep; gymId: string; onSaved: () => void }) {
   const { t } = useTranslation();
   switch (step) {
     case 'staff':
       return <StaffStep gymId={gymId} onSkipped={onSaved} />;
     case 'catalog':
       return <CatalogStep gymId={gymId} />;
+    case 'payments':
+      return (
+        <div className="space-y-4">
+          <h1 className="font-heading text-2xl font-bold">{t('setup.steps.payments')}</h1>
+          <PaymentsSettings onManualOnly={onSaved} />
+        </div>
+      );
     case 'waiver':
       return (
         <div className="space-y-4">
@@ -143,23 +150,6 @@ function StepContent({ step, gymId, gymName, onSaved }: { step: SetupStep; gymId
       return <BrandingPage />;
     case 'location':
       return <LocationsPage />;
-    default:
-      return (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h1 className="font-heading text-2xl font-bold">{t(`setup.steps.${step}`)}</h1>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Notice icon={<Hourglass />}>
-              <p className="font-semibold">{t('setup.comingSoonTitle')}</p>
-              <p>{t(`setup.comingSoon.${step}`, { gym: gymName })}</p>
-            </Notice>
-            <p className="text-sm text-muted-foreground">{t('setup.comingSoonHint')}</p>
-          </CardContent>
-        </Card>
-      );
   }
 }
 
