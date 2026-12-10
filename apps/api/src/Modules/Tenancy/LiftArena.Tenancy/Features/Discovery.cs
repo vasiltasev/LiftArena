@@ -37,7 +37,8 @@ internal static class DiscoveryEndpoint
 
         // The same rule as Gym.IsOperating, written so Postgres can evaluate it.
         var gyms = db.Gyms.AsNoTracking()
-            .Where(g => g.Status == GymStatus.Active || g.Status == GymStatus.PastDue || (g.Status == GymStatus.Trial && g.TrialEndsAt > now))
+            .Where(g => ((g.Status == GymStatus.Active || g.Status == GymStatus.PastDue) && (g.PaidUntil == null || g.PaidUntil > now))
+                || (g.Status == GymStatus.Trial && g.TrialEndsAt > now))
             .Where(g => locations.Any(l => l.GymId == g.Id));
 
         if (!string.IsNullOrWhiteSpace(search))

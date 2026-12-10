@@ -50,4 +50,10 @@
   <data name="SignedWaiver_Subject" xml:space="preserve"><value>Вашата потпишана изјава за {0}</value></data>
   <data name="SignedWaiver_Intro" xml:space="preserve"><value>Ви благодариме што ја потпишавте „{0}“ (верзија {1}) на {2}. Копија е прикачена како PDF.</value></data>
   <data name="SignedWaiver_Keep" xml:space="preserve"><value>Чувајте ја за вашата евиденција.</value></data>
+  <data name="TrialEnding_Subject" xml:space="preserve"><value>Пробниот период за {0} завршува за {1} дена</value></data>
+  <data name="TrialEnding_SubjectOne" xml:space="preserve"><value>Пробниот период за {0} завршува утре</value></data>
+  <data name="TrialEnding_Intro" xml:space="preserve"><value>Пробниот период на LiftArena за {0} завршува за {1} дена, на {2}.</value></data>
+  <data name="TrialEnding_IntroOne" xml:space="preserve"><value>Пробниот период на LiftArena за {0} завршува утре, на {1}.</value></data>
+  <data name="TrialEnding_After" xml:space="preserve"><value>Изберете план за сè да продолжи да работи. Без план салата станува само за читање: податоците се чуваат, но ништо не може да се менува и нови членови не можат да се приклучат.</value></data>
+  <data name="TrialEnding_Button" xml:space="preserve"><value>Изберете план</value></data>
 </root>

@@ -28,6 +28,16 @@ public interface IBillingApi
 
     /// <summary>Gives a use back (+1), e.g. a class cancelled in time. Only once per reference; nothing if it was never recorded.</summary>
     Task RefundUsageAsync(Guid memberPlanId, Guid serviceId, string referenceType, Guid referenceId, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The limits of the gym's LiftArena plan (#38): a paying gym its plan's; a trial (or a gym without a plan) Business
+    /// limits. Null = unlimited. Safe to call from any module, with or without the gym selected.
+    /// </summary>
+    Task<PlatformLimits> GetPlatformLimitsAsync(Guid gymId, CancellationToken cancellationToken);
 }
+
+/// <param name="PlanCode">"starter", "pro" or "business".</param>
+/// <param name="AnalyticsLevel">"Basic" or "Full" (stored now, used by analytics in Phase 4).</param>
+public sealed record PlatformLimits(string PlanCode, int? MaxLocations, int? MaxActiveMembers, int SmsMonthlyQuota, string AnalyticsLevel);
 
 public sealed record ServiceSummary(Guid Id, string Name);

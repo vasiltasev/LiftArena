@@ -941,7 +941,9 @@
       "member_not_found": "This member doesn't exist at this gym.",
       "member_is_staff": "This person is on the staff. Manage them on the Staff page.",
       "member_status_invalid": "Choose active or suspended.",
-      "max_clients_invalid": "Enter 0 to 200."
+      "max_clients_invalid": "Enter 0 to 200.",
+      "plan_limit_locations": "Your LiftArena plan doesn't include more locations. Upgrade the plan in Settings → Subscription to add one.",
+      "plan_limit_members": "This gym can't take new members right now. Please ask at the reception."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",
@@ -1013,7 +1015,13 @@
       "reason_too_long": "Keep the reason under 500 characters.",
       "trainer_full": "This trainer has no room for new members. Choose another one.",
       "trainer_required": "Choose a trainer.",
-      "trainer_invalid": "Choose one of the gym's trainers."
+      "trainer_invalid": "Choose one of the gym's trainers.",
+      "platform_cards_unavailable": "Card payments to LiftArena aren't set up on this server. Contact LiftArena to pay by bank transfer.",
+      "platform_plan_not_found": "This LiftArena plan doesn't exist.",
+      "platform_already_subscribed": "You already pay by card. Change the plan in the billing portal.",
+      "platform_no_customer": "Choose a plan first.",
+      "platform_gym_not_found": "This gym doesn't exist.",
+      "platform_paid_until_invalid": "The paid-until day can't be in the past."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",

@@ -54,7 +54,7 @@ internal sealed class TenantResolutionFilter(
             return TenancyErrors.MembershipSuspended.ToProblem();
         }
 
-        var readOnly = !Gym.IsOperating(access.GymStatus, access.TrialEndsAt, clock.GetUtcNow());
+        var readOnly = !Gym.IsOperating(access.GymStatus, access.TrialEndsAt, access.PaidUntil, clock.GetUtcNow());
         if (readOnly && IsChange(http.Request.Method) && http.GetEndpoint()?.Metadata.GetMetadata<AllowWhenGymReadOnly>() is null)
         {
             tenant.Clear();
@@ -85,7 +85,8 @@ internal sealed class TenantResolutionFilter(
                 g.Roles.Select(r => r.Role).ToList(),
                 g.Locations.Select(l => l.LocationId).ToList(),
                 gym.Status,
-                gym.TrialEndsAt))
+                gym.TrialEndsAt,
+                gym.PaidUntil))
             .FirstOrDefaultAsync(cancellationToken);
 
         // Only found rows are cached, so someone who just joined isn't refused for the next 30 seconds. Changes made

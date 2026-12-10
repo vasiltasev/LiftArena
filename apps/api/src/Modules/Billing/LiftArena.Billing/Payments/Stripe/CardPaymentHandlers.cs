@@ -1,4 +1,5 @@
 using LiftArena.Billing.Domain;
+using LiftArena.Billing.Payments;
 using LiftArena.Billing.Persistence;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Messaging;
@@ -80,7 +81,7 @@ internal sealed class CardPaymentRecorder(TenantContext tenant, BillingDbContext
 }
 
 /// <summary>invoice.paid: a subscription's first payment (activates the plan) or a renewal (next period).</summary>
-internal sealed class InvoicePaidHandler(IStripeGateway gateway, CardPaymentRecorder recorder) : IInboxHandler
+internal sealed class InvoicePaidHandler(IStripeGateway gateway, CardPaymentRecorder recorder, PlatformSubscriptions platform) : IInboxHandler
 {
     public string Source => StripeWebhookEndpoint.Source;
 
@@ -89,9 +90,15 @@ internal sealed class InvoicePaidHandler(IStripeGateway gateway, CardPaymentReco
     public async Task HandleAsync(InboxMessage message, CancellationToken cancellationToken)
     {
         var stripeEvent = EventUtility.ParseEvent(message.Payload, throwOnApiVersionMismatch: false);
+        if (stripeEvent.Account is null && PlatformEvents.SubscriptionOf(stripeEvent) is { } platformSubscription)
+        {
+            await platform.SyncAsync(platformSubscription, cancellationToken); // a gym paying LiftArena (#38)
+            return;
+        }
+
         if (stripeEvent.Account is not { } accountRef || stripeEvent.Data.Object is not IHasId { Id: { } invoiceRef })
         {
-            return; // LiftArena's own invoices (gyms paying the platform) come with #38
+            return;
         }
 
         var invoice = await gateway.GetInvoiceAsync(accountRef, invoiceRef, cancellationToken);

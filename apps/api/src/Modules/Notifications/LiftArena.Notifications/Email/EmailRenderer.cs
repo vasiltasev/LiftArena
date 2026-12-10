@@ -60,6 +60,7 @@ internal sealed class EmailRenderer(IServiceScopeFactory scopes, ILoggerFactory 
             StaffInvitationContent invitation => (typeof(StaffInvitationTemplate), text["StaffInvitation_Subject", invitation.InvitedByName, branding.Name]),
             ReceiptContent receipt => (typeof(ReceiptTemplate), text["Receipt_Subject", receipt.ReceiptNumber, branding.Name]),
             SignedWaiverContent => (typeof(SignedWaiverTemplate), text["SignedWaiver_Subject", branding.Name]),
+            TrialEndingContent trial => (typeof(TrialEndingTemplate), trial.DaysLeft == 1 ? text["TrialEnding_SubjectOne", branding.Name] : text["TrialEnding_Subject", branding.Name, trial.DaysLeft]),
             _ => throw new ArgumentException($"No email template for {content.GetType().Name}.", nameof(content)),
         };
 

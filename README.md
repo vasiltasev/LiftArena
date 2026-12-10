@@ -102,6 +102,9 @@ Without Stripe keys everything works except card payments (cash and bank transfe
 4. With `dotnet run` instead of Compose, set the same values as user secrets:
    `dotnet user-secrets --project apps/api/src/LiftArena.Host set Stripe:SecretKey sk_test_...`
    (and `Stripe:PublishableKey`, `Stripe:WebhookSecrets:0`).
+5. For gyms paying LiftArena (Settings → Subscription): in the Stripe dashboard (test mode) open **Settings → Billing →
+   Customer portal** and save it once (Stripe needs a saved portal configuration before "Manage billing" opens). Test
+   card: `4242 4242 4242 4242`, any future date and CVC.
 
 Keys never go into the repository: `.env` and user secrets stay on your computer.
 

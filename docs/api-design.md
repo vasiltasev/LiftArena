@@ -218,9 +218,9 @@ PUT    /staff/{id}/availability                                                 
 ### Catalog and billing
 
 ```
-GET    /subscription                         our LiftArena plan                     👑
-POST   /subscription/checkout                Stripe Checkout for a platform plan    👑
-POST   /subscription/portal                  Stripe billing portal                  👑
+GET    /subscription                         our LiftArena plan, trial, limits + usage 👑
+POST   /subscription/checkout                { planCode, interval } → { url }; works while read-only 👑
+POST   /subscription/portal                  → { url } Stripe billing portal; works while read-only 👑
 POST   /payments/connect                     create the gym's Stripe account (once) + onboarding link 👑
 GET    /payments/account?refresh=            Connect status (refresh=true asks Stripe now) 👑
 POST   /onboarding/payments/manual-only      "cash and bank transfer only" (checklist step done) 👑
@@ -466,7 +466,7 @@ GET    /admin/gyms/{id}
 GET    /admin/stats
 POST   /admin/gyms/{id}/suspend
 POST   /admin/gyms/{id}/reactivate
-POST   /admin/gyms/{id}/subscription/mark-paid   manual invoice paid
+POST   /admin/gyms/{id}/manual-payment            bank transfer: { planCode, interval, paidUntil } (Phase 1; GET /admin/gyms lists plans)
        /admin/jobs                                Hangfire dashboard
 ```
 

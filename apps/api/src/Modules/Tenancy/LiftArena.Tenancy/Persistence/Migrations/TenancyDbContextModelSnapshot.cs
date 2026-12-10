@@ -264,6 +264,10 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .HasDefaultValue("Europe/Skopje")
                         .HasColumnName("default_time_zone");
 
+                    b.Property<int?>("LastTrialReminderDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_trial_reminder_days");
+
                     b.Property<DateTimeOffset?>("ManualPaymentsOnlyAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("manual_payments_only_at");
@@ -273,6 +277,10 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("PaidUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_until");
 
                     b.Property<string>("Slug")
                         .IsRequired()

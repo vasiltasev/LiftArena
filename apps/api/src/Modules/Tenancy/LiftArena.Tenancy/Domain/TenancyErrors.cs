@@ -103,5 +103,13 @@ internal static class TenancyErrors
     public const string LanguageInvalid = "tenancy.language_invalid";
     public const string SettingInvalid = "tenancy.setting_invalid";
 
+    /// <summary>The LiftArena plan's location limit is reached (#38): the apps suggest upgrading.</summary>
+    public static readonly Error PlanLimitLocations =
+        Error.Conflict("tenancy.plan_limit_locations", "Your LiftArena plan doesn't include more locations. Upgrade the plan to add one.");
+
+    /// <summary>The LiftArena plan's active member limit is reached: new members can't join until the gym upgrades.</summary>
+    public static readonly Error PlanLimitMembers =
+        Error.Conflict("tenancy.plan_limit_members", "This gym can't take new members right now. Please ask at the reception.");
+
     public const string MaxClientsInvalid = "tenancy.max_clients_invalid";
 }

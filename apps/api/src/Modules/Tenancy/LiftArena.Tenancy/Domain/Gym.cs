@@ -59,6 +59,12 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
 
     public DateTimeOffset? TrialEndsAt { get; private set; }
 
+    /// <summary>A plan paid by bank transfer (#38): the gym works until then, read-only after. Null for card subscriptions.</summary>
+    public DateTimeOffset? PaidUntil { get; private set; }
+
+    /// <summary>The last trial reminder sent (days left), so the daily job sends each reminder once.</summary>
+    public int? LastTrialReminderDays { get; private set; }
+
     /// <summary>Postgres xmin: the gym's settings will be edited through forms with ETags.</summary>
     public uint Version { get; private set; }
 
@@ -89,30 +95,52 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
 
     public void ChooseManualPaymentsOnly(DateTimeOffset now) => ManualPaymentsOnlyAt ??= now;
 
-    public void Activate()
+    /// <summary>A LiftArena plan is paid (#38): by card (no end date: Stripe keeps it in step) or by bank transfer until a day.</summary>
+    public void Activate(DateTimeOffset? paidUntil = null)
     {
         Status = GymStatus.Active;
         TrialEndsAt = null;
+        PaidUntil = paidUntil;
     }
 
+    public void MarkPastDue() => Status = Status == GymStatus.Active ? GymStatus.PastDue : Status;
+
+    public void CancelSubscription() => Status = GymStatus.Cancelled;
+
     public void Suspend() => Status = GymStatus.Suspended;
+
+    /// <summary>
+    /// The daily trial reminder (#38): raises <see cref="TrialEndingSoon"/> once for each of the given days left. Returns
+    /// whether a reminder is due.
+    /// </summary>
+    public bool RemindTrialEnding(int daysLeft, DateTimeOffset now)
+    {
+        if (Status != GymStatus.Trial || TrialEndsAt is not { } endsAt || LastTrialReminderDays == daysLeft)
+        {
+            return false;
+        }
+
+        LastTrialReminderDays = daysLeft;
+        Raise(new TrialEndingSoon(Id, daysLeft, endsAt, now));
+        return true;
+    }
 
     /// <summary>
     /// Whether the public page and member sign-up are available. A trial that has run out counts as suspended even
     /// before the nightly job updates the status, so the answer never depends on when a job last ran.
     /// </summary>
-    public bool IsPubliclyVisible(DateTimeOffset now) => IsOperating(Status, TrialEndsAt, now);
+    public bool IsPubliclyVisible(DateTimeOffset now) => IsOperating(Status, TrialEndsAt, PaidUntil, now);
 
     /// <summary>
     /// Suspended, cancelled or trial ended: the gym's data stays readable but nothing can be changed (CLAUDE.md,
     /// onboarding: "trial ends without a subscription → read-only, data kept"). Past due still works (grace period).
     /// </summary>
-    public bool IsReadOnly(DateTimeOffset now) => !IsOperating(Status, TrialEndsAt, now);
+    public bool IsReadOnly(DateTimeOffset now) => !IsOperating(Status, TrialEndsAt, PaidUntil, now);
 
     /// <summary>Static so the tenant filter can evaluate cached values without loading the entity.</summary>
-    public static bool IsOperating(GymStatus status, DateTimeOffset? trialEndsAt, DateTimeOffset now) => status switch
+    public static bool IsOperating(GymStatus status, DateTimeOffset? trialEndsAt, DateTimeOffset? paidUntil, DateTimeOffset now) => status switch
     {
-        GymStatus.Active or GymStatus.PastDue => true,
+        GymStatus.Active or GymStatus.PastDue => paidUntil is null || paidUntil > now,
         GymStatus.Trial => trialEndsAt > now,
         _ => false,
     };

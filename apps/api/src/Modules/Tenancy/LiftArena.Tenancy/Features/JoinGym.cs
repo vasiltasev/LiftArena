@@ -1,3 +1,4 @@
+using LiftArena.Billing.Contracts;
 using LiftArena.Identity.Contracts;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Tenancy;
@@ -27,7 +28,7 @@ internal static class JoinGymEndpoint
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
     private static async Task<Results<Ok<JoinGymResponse>, ProblemHttpResult>> JoinAsync(
-        Guid gymId, ICurrentUser currentUser, TenantContext tenant, TenancyDbContext db, IIdentityApi identity, TimeProvider clock,
+        Guid gymId, ICurrentUser currentUser, TenantContext tenant, TenancyDbContext db, IIdentityApi identity, IBillingApi billing, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -55,6 +56,13 @@ internal static class JoinGymEndpoint
         else if (gymUser.Status == GymUserStatus.Suspended)
         {
             return TenancyErrors.MembershipSuspended.ToProblem();
+        }
+
+        // A new member (not someone already a member) counts against the gym's LiftArena plan (#38).
+        var alreadyMember = gymUser.Status == GymUserStatus.Active && gymUser.HasRole(GymRole.Member);
+        if (!alreadyMember && await PlanLimits.CheckMemberAsync(db, billing, gymId, cancellationToken) is { } limit)
+        {
+            return limit.ToProblem();
         }
 
         gymUser.Rejoin();

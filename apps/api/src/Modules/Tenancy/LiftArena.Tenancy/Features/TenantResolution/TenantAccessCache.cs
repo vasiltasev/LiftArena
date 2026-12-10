@@ -35,4 +35,5 @@ internal sealed record GymAccess(
     List<SharedKernel.Tenancy.GymRole> Roles,
     List<Guid> LocationIds,
     Contracts.GymStatus GymStatus,
-    DateTimeOffset? TrialEndsAt);
+    DateTimeOffset? TrialEndsAt,
+    DateTimeOffset? PaidUntil);

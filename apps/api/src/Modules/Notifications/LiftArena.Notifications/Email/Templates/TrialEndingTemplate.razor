@@ -1,0 +1,11 @@
+<EmailLayout Frame="Frame">
+    <p style="margin:0 0 16px;">@(Model.DaysLeft == 1 ? L["TrialEnding_IntroOne", Frame.Branding.Name, EmailFormat.DateTime(Model.TrialEndsAt, Frame.TimeZone, Frame.Culture)] : L["TrialEnding_Intro", Frame.Branding.Name, Model.DaysLeft, EmailFormat.DateTime(Model.TrialEndsAt, Frame.TimeZone, Frame.Culture)])</p>
+    <p style="margin:0 0 16px;">@L["TrialEnding_After"]</p>
+    <EmailButton Branding="Frame.Branding" Url="Model.ChoosePlanUrl" Text="@L["TrialEnding_Button"]" />
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public EmailFrame Frame { get; set; } = null!;
+
+    [Parameter, EditorRequired] public TrialEndingContent Model { get; set; } = null!;
+}
