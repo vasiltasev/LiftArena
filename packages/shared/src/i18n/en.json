@@ -287,7 +287,8 @@
     "title": "Dashboard",
     "placeholder": "Pages appear here as features are built.",
     "readOnlyTitle": "This gym is read-only",
-    "readOnlyBody": "Its subscription isn't active, so you can look at everything but not change anything. Your data is kept."
+    "readOnlyBody": "Its subscription isn't active, so you can look at everything but not change anything. Your data is kept.",
+    "choosePlan": "Choose a plan"
   },
   "setup": {
     "title": "Set up your gym",
@@ -1039,5 +1040,74 @@
       "service_invalid": "Choose one of the gym's access services.",
       "kiosk_unauthorized": "This kiosk isn't paired or was revoked. Pair it again."
     }
+  },
+  "subscription": {
+    "title": "Subscription",
+    "hint": "Your gym's LiftArena plan. Members' payments go to your own Stripe account; this is what the gym pays LiftArena.",
+    "planName": "{{name}} plan",
+    "noPlan": "No plan yet",
+    "gymStatuses": {
+      "Trial": "Trial",
+      "Active": "Active",
+      "PastDue": "Payment overdue",
+      "Suspended": "Read-only",
+      "Cancelled": "Cancelled"
+    },
+    "trialUntil": "Free trial until {{date}}. Choose a plan before then to keep everything running.",
+    "transferUntil": "Paid by bank transfer until {{date}}.",
+    "endsOn": "Cancelled: ends on {{date}}.",
+    "renewsOn": "Renews on {{date}}.",
+    "pastDue": "The last payment didn't go through. Stripe will retry: update the card in “Manage billing” to keep the gym running.",
+    "locations": "Locations",
+    "members": "Active members",
+    "usedOf": "{{used}} of {{max}}",
+    "usedUnlimited": "{{used}} (unlimited)",
+    "trialLimits": "During the trial you can use everything (Business limits).",
+    "manage": "Manage billing (card, plan, invoices)",
+    "plans": "Plans",
+    "billing": "Billing period",
+    "monthly": "Monthly",
+    "yearly": "Yearly",
+    "perMonth": "/ month",
+    "perYear": "/ year",
+    "twoMonthsFree": "Two months free",
+    "noCards": "Card payments to LiftArena aren't set up on this server. Contact LiftArena to pay by bank transfer.",
+    "changeInPortal": "To change plan or billing period, use “Manage billing”.",
+    "unlimitedLocations": "Unlimited locations",
+    "locationsCount_one": "{{count}} location",
+    "locationsCount_other": "{{count}} locations",
+    "unlimitedMembers": "Unlimited active members",
+    "membersCount_one": "Up to {{count}} active member",
+    "membersCount_other": "Up to {{count}} active members",
+    "sms_one": "{{count}} SMS a month",
+    "sms_other": "{{count}} SMS a month",
+    "noSms": "No SMS",
+    "analytics": {
+      "Basic": "Basic analytics",
+      "Full": "Full analytics"
+    },
+    "currentPlan": "Your current plan",
+    "choose": "Choose {{name}}",
+    "checkoutWaiting": "Thanks! Waiting for Stripe to confirm the payment…",
+    "checkoutDone": "Payment confirmed. Your plan is active.",
+    "ownerOnly": "Only the gym's owner manages the LiftArena plan."
+  },
+  "admin": {
+    "title": "LiftArena admin",
+    "hint": "Every gym with its plan. Record bank transfers here.",
+    "plan": "{{plan}} ({{provider}})",
+    "noPlan": "no plan",
+    "providers": {
+      "Stripe": "card",
+      "Manual": "bank transfer"
+    },
+    "trialUntil": "trial until {{date}}",
+    "paidUntil": "paid until {{date}}",
+    "periodEnd": "period ends {{date}}",
+    "recordTransfer": "Record bank transfer",
+    "planLabel": "Plan",
+    "paidUntilLabel": "Paid until",
+    "recorded": "Saved for {{name}}",
+    "notAllowed": "This page is for LiftArena staff only."
   }
 }

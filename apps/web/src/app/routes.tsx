@@ -53,6 +53,8 @@ export const routes: RouteObject[] = [
               { path: ':gymId/:step?', lazy: page(() => import('@/pages/setup/SetupWizard')) },
             ],
           },
+          // LiftArena's own staff (#38, minimal): gyms and bank transfers. No gym frame around it.
+          { path: 'admin', lazy: page(() => import('@/pages/admin/AdminPage')) },
           {
             path: 'dashboard',
             lazy: page(() => import('@/pages/dashboard/DashboardLayout')),
@@ -75,6 +77,7 @@ export const routes: RouteObject[] = [
                   { path: 'waiver', lazy: page(() => import('@/pages/dashboard/settings/WaiverPage')) },
                   { path: 'kiosks', lazy: page(() => import('@/pages/dashboard/settings/KiosksPage')) },
                   { path: 'payments', lazy: page(() => import('@/pages/dashboard/settings/PaymentsPage')) },
+                  { path: 'subscription', lazy: page(() => import('@/pages/dashboard/settings/SubscriptionPage')) },
                   { path: 'locations', lazy: page(() => import('@/pages/dashboard/settings/LocationsPage')) },
                 ],
               },

@@ -11,6 +11,7 @@ const pages = [
   { path: 'locations', labelKey: 'settings.locations' },
   { path: 'kiosks', labelKey: 'kiosks.title' },
   { path: 'payments', labelKey: 'payments.title' },
+  { path: 'subscription', labelKey: 'subscription.title' },
 ] as const;
 
 export default function SettingsLayout() {
