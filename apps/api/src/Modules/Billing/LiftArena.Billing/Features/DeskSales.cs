@@ -2,6 +2,7 @@ using FluentValidation;
 using LiftArena.Billing.Domain;
 using LiftArena.Billing.Payments;
 using LiftArena.Billing.Persistence;
+using LiftArena.Identity.Contracts;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
@@ -16,7 +17,8 @@ using Microsoft.EntityFrameworkCore;
 namespace LiftArena.Billing.Features;
 
 /// <param name="StartsOn">The gym's local date; empty or today = starts now. Later dates pre-sell (e.g. when the current plan ends).</param>
-internal sealed record SellPlanRequest(Guid PlanId, PaymentMethod Method, DateOnly? StartsOn = null);
+/// <param name="TrainerGymUserId">Required for offers with semi-personal training (#37).</param>
+internal sealed record SellPlanRequest(Guid PlanId, PaymentMethod Method, DateOnly? StartsOn = null, Guid? TrainerGymUserId = null);
 
 internal sealed record RenewPlanRequest(PaymentMethod Method);
 
@@ -69,18 +71,18 @@ internal static class DeskSalesEndpoints
     }
 
     private static async Task<Results<Ok<List<MemberPlanResponse>>, ProblemHttpResult>> MemberPlansAsync(
-        Guid gymUserId, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
+        Guid gymUserId, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (await tenancy.GetGymUserAsync(tenant.GymId!.Value, gymUserId, cancellationToken) is null)
         {
             return BillingErrors.MemberNotFound.ToProblem();
         }
 
-        return TypedResults.Ok(await MemberPlanEndpoints.ForMemberAsync(db, tenancy, tenant.GymId!.Value, gymUserId, clock.GetUtcNow(), cancellationToken));
+        return TypedResults.Ok(await MemberPlanEndpoints.ForMemberAsync(db, tenancy, identity, tenant.GymId!.Value, gymUserId, clock.GetUtcNow(), cancellationToken));
     }
 
-    private static async Task<Results<Created<SaleResponse>, ProblemHttpResult>> SellAsync(
-        Guid gymUserId, SellPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy,
+    private static async Task<Results<Created<SaleResponse>, ValidationProblem, ProblemHttpResult>> SellAsync(
+        Guid gymUserId, SellPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity,
         IEnumerable<IPaymentProvider> providers, TimeProvider clock, CancellationToken cancellationToken)
     {
         var gymId = tenant.GymId!.Value;
@@ -119,8 +121,22 @@ internal static class DeskSalesEndpoints
             return BillingErrors.PlanAlreadyActive.ToProblem();
         }
 
+        // The trainer check locks that trainer until commit, so the transaction spans the check and the save.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var (trainer, trainerError, trainerField) = await TrainerChoice.CheckAsync(db, tenancy, gymId, plan, request.TrainerGymUserId, startsAt, now, cancellationToken);
+        if (trainerField is not null)
+        {
+            return ValidationProblems.Field(trainerField, request.TrainerGymUserId is null ? BillingErrors.TrainerRequired : BillingErrors.TrainerInvalid);
+        }
+
+        if (trainerError is not null)
+        {
+            return trainerError.ToProblem();
+        }
+
         var provider = providers.First(p => p.Handles(request.Method));
         var memberPlan = MemberPlan.Start(gymId, gymUserId, plan, provider.Kind, startsAt);
+        memberPlan.ChooseTrainer(trainer);
         var receiptId = Guid.CreateVersion7();
         List<Payment> payments = [Payment.Manual(gymId, gymUserId, memberPlan.Id, receiptId, plan.Price, PaymentKind.Plan, request.Method, tenant.GymUserId!.Value, plan.Name, now)];
 
@@ -139,9 +155,15 @@ internal static class DeskSalesEndpoints
         memberPlan.Paid(receiptId, now);
         db.MemberPlans.Add(memberPlan);
         db.Payments.AddRange(payments);
-        await db.SaveChangesAsync(cancellationToken); // plan, payments and the receipt event: all or nothing
+        if (trainer is { } trainerId)
+        {
+            db.TrainerAssignments.Add(TrainerAssignment.SemiPersonal(memberPlan, trainerId)); // paid at the desk: the assignment starts with the plan
+        }
 
-        var plans = await MemberPlanEndpoints.ForMemberAsync(db, tenancy, gymId, gymUserId, now, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken); // plan, payments, assignment and the receipt event: all or nothing
+        await transaction.CommitAsync(cancellationToken);
+
+        var plans = await MemberPlanEndpoints.ForMemberAsync(db, tenancy, identity, gymId, gymUserId, now, cancellationToken);
         var total = payments.Aggregate(Money.Zero(plan.Price.Currency), (sum, p) => sum + p.Amount);
         return TypedResults.Created(
             $"/api/v1/gyms/{gymId}/member-plans/{memberPlan.Id}",
@@ -149,7 +171,7 @@ internal static class DeskSalesEndpoints
     }
 
     private static async Task<Results<Ok<SaleResponse>, ProblemHttpResult>> RenewAsync(
-        Guid id, RenewPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, RenewPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock, CancellationToken cancellationToken)
     {
         var gymId = tenant.GymId!.Value;
         var now = clock.GetUtcNow();
@@ -172,7 +194,7 @@ internal static class DeskSalesEndpoints
         db.Payments.Add(payment);
         await db.SaveChangesAsync(cancellationToken);
 
-        var plans = await MemberPlanEndpoints.ForMemberAsync(db, tenancy, gymId, memberPlan.GymUserId, now, cancellationToken);
+        var plans = await MemberPlanEndpoints.ForMemberAsync(db, tenancy, identity, gymId, memberPlan.GymUserId, now, cancellationToken);
         return TypedResults.Ok(new SaleResponse(plans.Single(p => p.Id == memberPlan.Id), [PaymentResponse.From(payment)], payment.Amount));
     }
 

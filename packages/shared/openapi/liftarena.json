@@ -1937,22 +1937,22 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "400": {
             "description": "Bad Request",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2567,6 +2567,59 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/trainers": {
+      "get": {
+        "tags": [
+          "Memberships"
+        ],
+        "summary": "Trainers with room for semi-personal members on a day (?availableOn=YYYY-MM-DD, default today)",
+        "operationId": "GetTrainers",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "availableOn",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrainerResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/payments": {
       "get": {
         "tags": [
@@ -2903,6 +2956,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CardPurchaseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -4290,6 +4353,87 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SetStaffLocationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMemberResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/staff/{gymUserId}/profile": {
+      "put": {
+        "tags": [
+          "Staff"
+        ],
+        "summary": "A trainer's limit of semi-personal members (#37)",
+        "operationId": "SetStaffProfile",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gymUserId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetStaffProfileRequest"
               }
             }
           },
@@ -8111,7 +8255,9 @@
           "freezeDaysLeft",
           "freeze",
           "pastDueSince",
-          "paidByCard"
+          "paidByCard",
+          "trainerGymUserId",
+          "trainerName"
         ],
         "type": "object",
         "properties": {
@@ -8216,6 +8362,19 @@
           },
           "paidByCard": {
             "type": "boolean"
+          },
+          "trainerGymUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "trainerName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9364,6 +9523,13 @@
               "null",
               "string"
             ]
+          },
+          "trainerGymUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -9593,6 +9759,13 @@
               "string"
             ],
             "format": "date"
+          },
+          "trainerGymUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -9749,6 +9922,18 @@
           }
         }
       },
+      "SetStaffProfileRequest": {
+        "required": [
+          "maxSemiPersonalClients"
+        ],
+        "type": "object",
+        "properties": {
+          "maxSemiPersonalClients": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SetStaffRolesRequest": {
         "required": [
           "roles"
@@ -9901,7 +10086,8 @@
           "email",
           "status",
           "roles",
-          "locationIds"
+          "locationIds",
+          "maxSemiPersonalClients"
         ],
         "type": "object",
         "properties": {
@@ -9937,6 +10123,10 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "maxSemiPersonalClients": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -9983,6 +10173,40 @@
           "refreshTokenExpiresAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "TrainerResponse": {
+        "required": [
+          "gymUserId",
+          "firstName",
+          "lastName",
+          "clients",
+          "maxClients",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "gymUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "clients": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxClients": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available": {
+            "type": "boolean"
           }
         }
       },

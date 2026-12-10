@@ -24,6 +24,8 @@ internal sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> option
 
     public DbSet<StaffInvitation> StaffInvitations => Set<StaffInvitation>();
 
+    public DbSet<StaffProfile> StaffProfiles => Set<StaffProfile>();
+
     protected override string Schema => SchemaName;
 
     /// <summary>

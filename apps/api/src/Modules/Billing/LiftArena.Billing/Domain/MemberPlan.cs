@@ -94,6 +94,9 @@ internal sealed class MemberPlan : Entity, ITenantScoped
 
     public DateTimeOffset? FrozenUntil { get; private set; }
 
+    /// <summary>The trainer chosen for a semi-personal offer (#37); the assignment is created when the plan is paid.</summary>
+    public Guid? TrainerGymUserId { get; private set; }
+
     public bool IsIncomplete => Status == MemberPlanStatus.Incomplete;
 
     /// <summary>A purchase starting at <paramref name="startsAt"/>, for one billing period (recurring) or its validity (one-time).</summary>
@@ -125,6 +128,8 @@ internal sealed class MemberPlan : Entity, ITenantScoped
     }
 
     public void LinkSubscription(string subscriptionRef) => StripeSubscriptionRef = subscriptionRef;
+
+    public void ChooseTrainer(Guid? trainerGymUserId) => TrainerGymUserId = trainerGymUserId;
 
     /// <summary>
     /// Stripe confirmed a payment for the period [<paramref name="periodStart"/>, <paramref name="periodEnd"/>): the first

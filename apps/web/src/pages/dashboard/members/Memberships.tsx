@@ -13,6 +13,7 @@ import {
   useGetMemberPlans,
   useGetPayments,
   useGetPlans,
+  useGetTrainers,
   type MemberPlanResponse,
   type PaymentMethod,
   type PaymentResponse,
@@ -116,6 +117,7 @@ function PlanRow({ gymId, plan, canRenew }: { gymId: string; plan: MemberPlanRes
           )}
         </div>
       </div>
+      {plan.trainerName && <p className="text-sm">{t('desk.trainerOf', { name: plan.trainerName })}</p>}
       {(plan.cancelAtPeriodEnd || plan.freeze || committed) && (
         <ul className="space-y-0.5 text-sm">
           {plan.cancelAtPeriodEnd && running && (
@@ -189,15 +191,24 @@ function SellForm({ gymId, gymUserId, owned, onDone }: { gymId: string; gymUserI
   const [planId, setPlanId] = useState('');
   const [method, setMethod] = useState<DeskMethod>('Cash');
   const [startsOn, setStartsOn] = useState(today());
+  const [trainerId, setTrainerId] = useState('');
   const key = useMemo(() => crypto.randomUUID(), []); // one key per open form: retries of this sale reuse it
   const refresh = useRefresh(gymId, gymUserId);
   const offer: PlanResponse | undefined = offers.data?.find((o) => o.id === planId);
+  // Semi-personal training (#37): the desk chooses the trainer with the member; full trainers can't be chosen.
+  const needsTrainer = Boolean(offer?.entitlements.some((e) => e.serviceKind === 'SemiPersonal'));
+  const trainers = useGetTrainers(gymId, { availableOn: startsOn }, { query: { enabled: needsTrainer } });
   // The API charges the joining fee only the first time this person buys this offer.
   const joiningFee = offer && offer.joiningFee.amount > 0 && owned.every((p) => p.planId !== offer.id) ? offer.joiningFee : null;
   const total = offer ? { amount: offer.price.amount + (joiningFee?.amount ?? 0), currency: offer.price.currency } : null;
 
   const sell = useMutation({
-    mutationFn: () => sellPlan(gymId, gymUserId, { planId, method, startsOn: startsOn === today() ? null : startsOn }, { headers: { 'Idempotency-Key': key } }),
+    mutationFn: () => sellPlan(
+        gymId,
+        gymUserId,
+        { planId, method, startsOn: startsOn === today() ? null : startsOn, trainerGymUserId: needsTrainer ? trainerId : null },
+        { headers: { 'Idempotency-Key': key } },
+      ),
     meta: { handlesErrors: true },
     onSuccess: (sale) => {
       refresh();
@@ -211,7 +222,7 @@ function SellForm({ gymId, gymUserId, owned, onDone }: { gymId: string; gymUserI
       className="space-y-4 rounded-lg border bg-muted/40 p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (offer) sell.mutate();
+        if (offer && (!needsTrainer || trainerId)) sell.mutate();
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -229,6 +240,18 @@ function SellForm({ gymId, gymUserId, owned, onDone }: { gymId: string; gymUserI
           <Input id="sell-start" type="date" min={today()} value={startsOn} onChange={(e) => setStartsOn(e.target.value || today())} />
         </Field>
       </div>
+      {needsTrainer && (
+        <Field id="sell-trainer" label={t('desk.trainer')}>
+          <Select id="sell-trainer" value={trainerId} onChange={(e) => setTrainerId(e.target.value)}>
+            <option value="">—</option>
+            {trainers.data?.map((tr) => (
+              <option key={tr.gymUserId} value={tr.gymUserId} disabled={!tr.available}>
+                {`${tr.firstName} ${tr.lastName} · ${t(tr.available ? 'desk.trainerLoad' : 'desk.trainerFull', { clients: tr.clients, max: tr.maxClients })}`}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <MethodChoice value={method} onChange={setMethod} />
       {offer && total && (
         <dl className="space-y-1 rounded-md border bg-surface p-3 text-sm" aria-label={t('desk.summary')}>
@@ -250,7 +273,7 @@ function SellForm({ gymId, gymUserId, owned, onDone }: { gymId: string; gymUserI
       )}
       {sell.isError && <ErrorMessage error={sell.error} />}
       <div className="flex gap-2">
-        <Button type="submit" disabled={!offer || sell.isPending}>
+        <Button type="submit" disabled={!offer || (needsTrainer && !trainerId) || sell.isPending}>
           {total ? t('desk.takePayment', { total: formatMoney(total, language) }) : t('desk.sell')}
         </Button>
         <Button type="button" variant="ghost" onClick={onDone}>

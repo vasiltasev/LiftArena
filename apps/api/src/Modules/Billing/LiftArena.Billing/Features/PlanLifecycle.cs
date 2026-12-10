@@ -2,6 +2,7 @@ using FluentValidation;
 using LiftArena.Billing.Domain;
 using LiftArena.Billing.Payments.Stripe;
 using LiftArena.Billing.Persistence;
+using LiftArena.Identity.Contracts;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -92,7 +93,7 @@ internal static class PlanLifecycleEndpoints
     }
 
     private static async Task<Results<Ok<MemberPlanResponse>, ProblemHttpResult>> CancelAsync(
-        Guid id, CancelPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IServiceProvider services, TimeProvider clock,
+        Guid id, CancelPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, IServiceProvider services, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -119,11 +120,11 @@ internal static class PlanLifecycleEndpoints
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return TypedResults.Ok(await ResponseAsync(db, tenancy, tenant, memberPlan, now, cancellationToken)); // asking twice is fine
+        return TypedResults.Ok(await ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken)); // asking twice is fine
     }
 
     private static async Task<Results<Ok<MemberPlanResponse>, ProblemHttpResult>> UndoCancelAsync(
-        Guid id, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IServiceProvider services, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, IServiceProvider services, TimeProvider clock, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         if (await FindAsync(db, tenant, id, cancellationToken) is not { } memberPlan)
@@ -144,11 +145,11 @@ internal static class PlanLifecycleEndpoints
 
         memberPlan.UndoCancel();
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(await ResponseAsync(db, tenancy, tenant, memberPlan, now, cancellationToken));
+        return TypedResults.Ok(await ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken));
     }
 
     private static async Task<Results<Ok<MemberPlanResponse>, ProblemHttpResult>> OverrideCommitmentAsync(
-        Guid id, OverrideCommitmentRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, OverrideCommitmentRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         if (await db.MemberPlans.FirstOrDefaultAsync(m => m.Id == id && m.Status != MemberPlanStatus.Incomplete, cancellationToken) is not { } memberPlan)
@@ -164,11 +165,11 @@ internal static class PlanLifecycleEndpoints
         // Recorded on the plan (who, when, why) until the audit log arrives in Phase 4.
         memberPlan.OverrideCommitment(tenant.GymUserId!.Value, request.Reason.Trim(), now);
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(await ResponseAsync(db, tenancy, tenant, memberPlan, now, cancellationToken));
+        return TypedResults.Ok(await ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken));
     }
 
     private static async Task<Results<Ok<MemberPlanResponse>, ValidationProblem, ProblemHttpResult>> FreezeAsync(
-        Guid id, FreezePlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IServiceProvider services, TimeProvider clock,
+        Guid id, FreezePlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, IServiceProvider services, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -201,11 +202,11 @@ internal static class PlanLifecycleEndpoints
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
         db.Freezes.Add(MembershipFreeze.Create(memberPlan.GymId, memberPlan.Id, request.StartsOn, request.EndsOn, reason, tenant.GymUserId!.Value));
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(await ResponseAsync(db, tenancy, tenant, memberPlan, now, cancellationToken));
+        return TypedResults.Ok(await ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken));
     }
 
     private static async Task<Results<Ok<MemberPlanResponse>, ProblemHttpResult>> UnfreezeAsync(
-        Guid id, Guid freezeId, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IServiceProvider services, TimeProvider clock,
+        Guid id, Guid freezeId, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, IServiceProvider services, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -243,7 +244,7 @@ internal static class PlanLifecycleEndpoints
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(await ResponseAsync(db, tenancy, tenant, memberPlan, now, cancellationToken));
+        return TypedResults.Ok(await ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken));
     }
 
     private static async Task<Results<Ok<PaymentMethodSetupResponse>, ProblemHttpResult>> UpdateCardAsync(
@@ -297,6 +298,6 @@ internal static class PlanLifecycleEndpoints
         TimeZoneInfo.FindSystemTimeZoneById((await tenancy.GetGymByIdAsync(tenant.GymId!.Value, cancellationToken))?.DefaultTimeZone ?? "Europe/Skopje");
 
     private static async Task<MemberPlanResponse> ResponseAsync(
-        BillingDbContext db, ITenancyApi tenancy, ITenantContext tenant, MemberPlan memberPlan, DateTimeOffset now, CancellationToken cancellationToken) =>
-        (await MemberPlanEndpoints.ForMemberAsync(db, tenancy, tenant.GymId!.Value, memberPlan.GymUserId, now, cancellationToken)).Single(p => p.Id == memberPlan.Id);
+        BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, ITenantContext tenant, MemberPlan memberPlan, DateTimeOffset now, CancellationToken cancellationToken) =>
+        (await MemberPlanEndpoints.ForMemberAsync(db, tenancy, identity, tenant.GymId!.Value, memberPlan.GymUserId, now, cancellationToken)).Single(p => p.Id == memberPlan.Id);
 }

@@ -209,7 +209,7 @@ POST   /onboarding/staff/skip                "no staff to invite"               
 PUT    /staff/{id}/roles                                                            👑
 PUT    /staff/{id}/locations                                                        👑
 GET    /staff/{id}/profile                                                          all
-PUT    /staff/{id}/profile                                                          self, 👑🧑‍💼
+PUT    /staff/{id}/profile                   Phase 1: { maxSemiPersonalClients } (0–200) 👑🧑‍💼
 PUT    /staff/{id}/services                  appointment services offered           self, 👑🧑‍💼
 GET    /staff/{id}/availability                                                     all
 PUT    /staff/{id}/availability                                                     self, 👑🧑‍💼
@@ -234,9 +234,9 @@ GET    /plans/{id}                           (ETag)                             
 PUT    /plans/{id}                           with entitlements (If-Match)           👑🧑‍💼
 POST   /plans/{id}/archive | /restore                                               👑🧑‍💼
 POST   /catalog/starter-template             "Typical gym", only into an empty catalog 👑🧑‍💼
-GET    /trainers?availableOn=                trainers with semi-personal room       🙋 staff
-POST   /plans/{planId}/purchase              buy by card → Payment Sheet data; plan Incomplete until Stripe's webhook 🙋 (idempotent)
-POST   /members/{gymUserId}/plans            sell at the desk: Cash / BankTransfer  🛎️🧑‍💼👑 (idempotent)
+GET    /trainers?availableOn=                every trainer: clients that day, max, available (card checkouts hold a place 30 min) 🙋 staff
+POST   /plans/{planId}/purchase              { promoCode?, trainerGymUserId? } buy by card → Payment Sheet data; plan Incomplete until Stripe's webhook 🙋 (idempotent)
+POST   /members/{gymUserId}/plans            sell at the desk: Cash / BankTransfer; trainerGymUserId for semi-personal offers 🛎️🧑‍💼👑 (idempotent)
 GET    /me/plans                             my plans here + used / remaining per service (any role)   🙋
 GET    /member-plans/{id}                    details + usage                        plan owner, staff
 POST   /member-plans/{id}/cancel             { reason? } ends at the period end; 409 commitment_not_over plan owner, 🛎️🧑‍💼👑

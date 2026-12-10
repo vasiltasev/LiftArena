@@ -102,4 +102,6 @@ internal static class TenancyErrors
     public const string SlugReserved = "tenancy.slug_reserved";
     public const string LanguageInvalid = "tenancy.language_invalid";
     public const string SettingInvalid = "tenancy.setting_invalid";
+
+    public const string MaxClientsInvalid = "tenancy.max_clients_invalid";
 }

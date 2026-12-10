@@ -36,6 +36,9 @@ public static class Permissions
     /// <summary>Changing someone's roles and locations: Owner only, so a Manager can't promote themselves.</summary>
     public const string StaffAssignRoles = "Staff.AssignRoles";
 
+    /// <summary>Staff details such as a trainer's limit of semi-personal members (#37): Owners and Managers.</summary>
+    public const string StaffEditProfile = "Staff.EditProfile";
+
     /// <summary>Services and offers: every staff member sees them; Owners and Managers change them.</summary>
     public const string CatalogRead = "Catalog.Read";
     public const string CatalogManage = "Catalog.Manage";
@@ -94,6 +97,7 @@ public static class RolePermissions
         [Permissions.StaffInvite] = Management,
         [Permissions.StaffRemove] = Management,
         [Permissions.StaffAssignRoles] = OwnerOnly,
+        [Permissions.StaffEditProfile] = Management,
         [Permissions.CatalogRead] = Staff,
         [Permissions.CatalogManage] = Management,
         [Permissions.OwnPlansRead] = Everyone,

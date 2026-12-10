@@ -489,7 +489,11 @@
     "remove": "Remove",
     "removeConfirm": "Remove {{name}} from the staff? If they also train here, they stay a member.",
     "removeAction": "Remove {{name}}",
-    "removed": "{{name}} was removed from the staff."
+    "removed": "{{name}} was removed from the staff.",
+    "maxClients": "Semi-personal members at a time",
+    "maxClientsText_one": "Takes up to {{count}} semi-personal member",
+    "maxClientsText_other": "Takes up to {{count}} semi-personal members",
+    "maxClientsSaved": "Saved for {{name}}"
   },
   "members": {
     "title": "Members",
@@ -580,7 +584,11 @@
       "confirm": "Refund {{amount}}",
       "done": "Refunded {{amount}}",
       "refunded": "{{amount}} refunded"
-    }
+    },
+    "trainer": "Trainer",
+    "trainerLoad": "{{clients}} of {{max}} members",
+    "trainerFull": "full ({{clients}} of {{max}})",
+    "trainerOf": "Trainer: {{name}}"
   },
   "checkin": {
     "allowed": "Welcome in",
@@ -832,7 +840,11 @@
       "promoMonths_one": "For the first month, then the normal price.",
       "promoMonths_other": "For the first {{count}} months, then the normal price.",
       "promoOnce": "For the first payment, then the normal price.",
-      "removePromo": "Remove the code"
+      "removePromo": "Remove the code",
+      "chooseTrainer": "Choose your trainer",
+      "trainerHint": "Come any time during your trainer's working hours. You can change trainer when the membership renews.",
+      "noTrainers": "This gym has no trainers to choose yet. Ask at the reception.",
+      "trainerFull": "Full"
     },
     "payments": {
       "title": "My payments",
@@ -867,7 +879,8 @@
       "cancelTitle": "Cancel your membership?",
       "cancelBody": "It stays active until {{date}} and then ends. You can change your mind until then.",
       "reason": "Why are you leaving? (optional)",
-      "cancelConfirm": "Cancel on {{date}}"
+      "cancelConfirm": "Cancel on {{date}}",
+      "trainer": "Trainer: {{name}}"
     }
   },
   "errors": {
@@ -927,7 +940,8 @@
       "emergency_contact_required": "Add an emergency contact to your profile to join a gym.",
       "member_not_found": "This member doesn't exist at this gym.",
       "member_is_staff": "This person is on the staff. Manage them on the Staff page.",
-      "member_status_invalid": "Choose active or suspended."
+      "member_status_invalid": "Choose active or suspended.",
+      "max_clients_invalid": "Enter 0 to 200."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",
@@ -996,7 +1010,10 @@
       "cant_refund": "This payment has nothing left to refund.",
       "refund_amount_invalid": "Enter an amount up to what's left to refund.",
       "reason_required": "Enter a reason.",
-      "reason_too_long": "Keep the reason under 500 characters."
+      "reason_too_long": "Keep the reason under 500 characters.",
+      "trainer_full": "This trainer has no room for new members. Choose another one.",
+      "trainer_required": "Choose a trainer.",
+      "trainer_invalid": "Choose one of the gym's trainers."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",

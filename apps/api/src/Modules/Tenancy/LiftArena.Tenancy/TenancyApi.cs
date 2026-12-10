@@ -74,6 +74,20 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return [.. gymUsers.Select(g => new GymUserSummary(g.Id, g.UserId, g.Status.ToString(), [.. g.Roles.Select(r => r.Role.ToString())]))];
     }
 
+    public async Task<IReadOnlyList<TrainerSummary>> GetTrainersAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var trainers = await gymDb.GymUsers.AsNoTracking()
+            .Where(g => g.Status == GymUserStatus.Active && g.Roles.Any(r => r.Role == GymRole.Trainer))
+            .Select(g => new { g.Id, g.UserId }).ToListAsync(cancellationToken);
+        var ids = trainers.Select(t => t.Id).ToList();
+        var limits = await gymDb.StaffProfiles.AsNoTracking().Where(p => ids.Contains(p.GymUserId))
+            .ToDictionaryAsync(p => p.GymUserId, p => p.MaxSemiPersonalClients, cancellationToken);
+        return [.. trainers.Select(t => new TrainerSummary(t.Id, t.UserId, limits.GetValueOrDefault(t.Id, StaffProfile.DefaultMaxSemiPersonalClients)))];
+    }
+
     public async Task<string?> GetLocationTimeZoneAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();

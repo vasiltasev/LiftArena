@@ -68,3 +68,13 @@ internal sealed class StaffInvitationLocationConfiguration : IEntityTypeConfigur
         builder.HasOne<Location>().WithMany().HasForeignKey(l => l.LocationId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class StaffProfileConfiguration : IEntityTypeConfiguration<StaffProfile>
+{
+    public void Configure(EntityTypeBuilder<StaffProfile> builder)
+    {
+        builder.ToTable("staff_profiles");
+        builder.HasKey(p => p.GymUserId);
+        builder.HasOne<GymUser>().WithOne().HasForeignKey<StaffProfile>(p => p.GymUserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

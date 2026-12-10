@@ -31,6 +31,8 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<PaymentRefund> Refunds => Set<PaymentRefund>();
 
+    public DbSet<TrainerAssignment> TrainerAssignments => Set<TrainerAssignment>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -208,5 +210,18 @@ internal sealed class PaymentRefundConfiguration : IEntityTypeConfiguration<Paym
         builder.HasIndex(r => r.PaymentId);
         builder.Property(r => r.Reason).HasMaxLength(500);
         builder.Property(r => r.StripeRefundRef).HasMaxLength(64);
+    }
+}
+
+internal sealed class TrainerAssignmentConfiguration : IEntityTypeConfiguration<TrainerAssignment>
+{
+    public void Configure(EntityTypeBuilder<TrainerAssignment> builder)
+    {
+        builder.ToTable("trainer_assignments");
+        builder.Property(a => a.Type).HasMaxLength(20);
+        builder.HasOne<MemberPlan>().WithMany().HasForeignKey(a => a.MemberPlanId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => a.TrainerGymUserId); // "this trainer's members"
+        builder.HasIndex(a => a.MemberGymUserId);
+        builder.HasIndex(a => a.MemberPlanId).IsUnique().HasFilter("member_plan_id IS NOT NULL"); // one per plan: retried webhooks can't add a second
     }
 }

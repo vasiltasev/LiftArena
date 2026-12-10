@@ -798,6 +798,38 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                     b.ToTable("staff_locations", "tenancy");
                 });
 
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.StaffProfile", b =>
+                {
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<int>("MaxSemiPersonalClients")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_semi_personal_clients");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GymUserId")
+                        .HasName("pk_staff_profiles");
+
+                    b.ToTable("staff_profiles", "tenancy");
+                });
+
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.OutboxConsumer", b =>
                 {
                     b.HasOne("LiftArena.SharedKernel.Messaging.OutboxMessage", null)
@@ -910,6 +942,16 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_staff_locations_locations_location_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Tenancy.Domain.StaffProfile", b =>
+                {
+                    b.HasOne("LiftArena.Tenancy.Domain.GymUser", null)
+                        .WithOne()
+                        .HasForeignKey("LiftArena.Tenancy.Domain.StaffProfile", "GymUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_profiles_gym_users_gym_user_id");
                 });
 
             modelBuilder.Entity("LiftArena.Tenancy.Domain.GymUser", b =>
