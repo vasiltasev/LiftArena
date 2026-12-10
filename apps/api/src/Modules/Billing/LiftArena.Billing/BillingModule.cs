@@ -23,6 +23,7 @@ public static class BillingModule
         services.AddOptions<StripeOptions>().BindConfiguration(StripeOptions.Section);
         services.AddOptions<BillingWebOptions>().BindConfiguration("Auth"); // shares Auth:WebBaseUrl with Identity
         services.AddScoped<IStripeGateway, StripeGateway>(); // resolved only when Stripe is configured
+        services.AddExceptionHandler<StripeExceptionHandler>();
         services.AddScoped<IInboxHandler, AccountUpdatedHandler>();
         services.AddScoped<CardPaymentRecorder>();
         services.AddScoped<IInboxHandler, InvoicePaidHandler>();

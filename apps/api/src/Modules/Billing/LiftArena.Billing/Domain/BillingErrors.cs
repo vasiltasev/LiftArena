@@ -70,6 +70,9 @@ internal static class BillingErrors
 
     public static readonly Error TrainerFull = Error.Conflict("billing.trainer_full", "This trainer has no room for new members. Choose another one.");
 
+    /// <summary>Stripe refused the request or couldn't be reached (logged with Stripe's message).</summary>
+    public static readonly Error StripeError = Error.Failure("billing.stripe_error", "Stripe didn't accept the request. Try again in a moment.");
+
     public static readonly Error PlatformCardsUnavailable =
         Error.Conflict("billing.platform_cards_unavailable", "Card payments to LiftArena aren't set up on this server. Contact LiftArena to pay by bank transfer.");
 
