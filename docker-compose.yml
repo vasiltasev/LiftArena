@@ -93,7 +93,15 @@ services:
   stripe-cli:
     image: stripe/stripe-cli:v1.56.0
     profiles: ["stripe"]
-    command: ["listen", "--forward-to", "api:8080/api/v1/webhooks/stripe", "--forward-connect-to", "api:8080/api/v1/webhooks/stripe"]
+    # Newer CLI versions forward only the events named here: exactly the ones the API handles.
+    command:
+      - listen
+      - --forward-to
+      - api:8080/api/v1/webhooks/stripe
+      - --forward-connect-to
+      - api:8080/api/v1/webhooks/stripe
+      - --events
+      - account.updated,checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,payment_intent.succeeded,setup_intent.succeeded
     environment:
       STRIPE_API_KEY: ${STRIPE_API_KEY:-}
     depends_on:
