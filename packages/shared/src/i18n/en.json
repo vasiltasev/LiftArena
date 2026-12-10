@@ -559,7 +559,28 @@
     },
     "left_one": "{{count}} left of {{limit}}",
     "left_other": "{{count}} left of {{limit}}",
-    "payments": "Payments"
+    "payments": "Payments",
+    "lifecycle": {
+      "ending": "Ends on {{date}}: the member cancelled",
+      "frozen": "Frozen from {{from}} to {{to}}",
+      "commitment": "Minimum commitment until {{date}}",
+      "commitmentOverridden": "Minimum commitment until {{date}}: early cancellation allowed",
+      "allowCancel": "Allow early cancellation",
+      "allowHint": "The member will be able to cancel at the end of the current period. The reason is kept on the plan.",
+      "reason": "Reason",
+      "allowConfirm": "Allow cancelling {{plan}}",
+      "allowed": "Early cancellation allowed"
+    },
+    "refund": {
+      "action": "Refund",
+      "card": "The money goes back to the member's card through Stripe.",
+      "cash": "Hand the money back to the member; this records the refund.",
+      "amount": "Amount in denars (up to {{max}})",
+      "reason": "Reason (optional)",
+      "confirm": "Refund {{amount}}",
+      "done": "Refunded {{amount}}",
+      "refunded": "{{amount}} refunded"
+    }
   },
   "checkin": {
     "allowed": "Welcome in",
@@ -759,7 +780,8 @@
       "title": "Your membership",
       "none": "No active membership. Buy one here or at the reception.",
       "left_one": "{{count}} of {{total}} left",
-      "left_other": "{{count}} of {{total}} left"
+      "left_other": "{{count}} of {{total}} left",
+      "manage": "Manage"
     },
     "waiver": {
       "bannerTitle": "Sign the gym's waiver",
@@ -821,6 +843,31 @@
         "BankTransfer": "Bank transfer",
         "CardOnFile": "Saved card"
       }
+    },
+    "myPlan": {
+      "renewsOn": "Renews on {{date}}",
+      "endsOn": "Ends on {{date}}. It won't renew.",
+      "commitment": "Minimum commitment until {{date}}. To cancel earlier, ask the gym.",
+      "overdueCard": "Your last payment didn't go through. You can still come in for a few days: update your card to keep your membership.",
+      "overdueDesk": "Your payment is overdue. Please pay at the reception.",
+      "frozen": "Frozen from {{from}} to {{to}}. Your membership is moved on by those days.",
+      "endFreeze": "End the freeze today",
+      "removeFreeze": "Remove this freeze",
+      "cardSaved": "Card saved. It will be used for your next payment.",
+      "keep": "Keep my membership",
+      "freeze": "Freeze membership",
+      "freezeTitle": "Freeze your membership",
+      "freezeHint_one": "You can't come in while it's frozen, and your membership is moved on by the same days. {{count}} freeze day left this membership year.",
+      "freezeHint_other": "You can't come in while it's frozen, and your membership is moved on by the same days. {{count}} freeze days left this membership year.",
+      "freezeFrom": "First day",
+      "freezeTo": "Last day",
+      "freezeConfirm": "Freeze",
+      "updateCard": "Update card",
+      "cancel": "Cancel membership",
+      "cancelTitle": "Cancel your membership?",
+      "cancelBody": "It stays active until {{date}} and then ends. You can change your mind until then.",
+      "reason": "Why are you leaving? (optional)",
+      "cancelConfirm": "Cancel on {{date}}"
     }
   },
   "errors": {

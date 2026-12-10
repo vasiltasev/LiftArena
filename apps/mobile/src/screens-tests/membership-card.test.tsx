@@ -30,6 +30,9 @@ describe('membership card', () => {
     expect(screen.getByText('Sauna: 3 of 4 left')).toBeOnTheScreen();
     expect(screen.queryByText('Old one')).not.toBeOnTheScreen(); // expired plans aren't "your membership"
     expect(screen.queryByText(/Gym access:/)).not.toBeOnTheScreen(); // unlimited: nothing to count
+
+    await fireEvent.press(screen.getByText('Premium'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/membership/[id]', params: { id: 'mp-1' } });
   });
 
   it('says where to get a membership when there is none, and leads to the offers', async () => {
