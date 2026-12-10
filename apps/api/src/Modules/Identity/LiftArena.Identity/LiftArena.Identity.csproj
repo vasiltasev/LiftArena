@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" /> <!-- pins the JWT packages' dependency to a patched version -->
   </ItemGroup>
 
   <ItemGroup>
