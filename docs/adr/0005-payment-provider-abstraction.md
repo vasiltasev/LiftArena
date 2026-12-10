@@ -31,3 +31,17 @@ accounts for Macedonian businesses, and many local gyms are paid in cash or by b
 - Real-world cash and bank transfer flows are supported from day one.
 - A new provider is a new class behind the interface, not a rewrite of billing logic.
 - The interface must be designed around what all providers can do; Stripe-only features (e.g. automatic retries) need fallbacks for manual payments (e.g. expiry reminders).
+
+## Implementation notes (#34, 2026-12-10)
+
+- **Connected accounts by controller properties, not the deprecated account `type`:** full Stripe dashboard for the gym,
+  fees paid by the gym's account, Stripe carries payment losses and collects the identity requirements (hosted
+  onboarding). This is Stripe's "Standard-like" configuration: the gym is the merchant, members are charged directly
+  on its account, and LiftArena adds no application fee.
+- **Stripe behind `IStripeGateway`:** handlers never touch the SDK, and integration tests replace it with a fake; no
+  test calls Stripe. Webhooks are tested with payloads signed exactly as Stripe signs them.
+- **Webhooks → inbox:** one endpoint verifies the signature (platform and Connect endpoints have different secrets; any
+  configured secret is accepted) and stores the event; handlers run later from the inbox and are safe to repeat.
+- **Finding the gym from an event:** every Stripe object LiftArena creates carries `metadata.gym_id`. A handler selects
+  that gym before reading anything, so row-level security applies exactly as in a request, without a cross-gym
+  lookup table.

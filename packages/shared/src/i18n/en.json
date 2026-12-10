@@ -319,14 +319,6 @@
     "create": "Create gym",
     "created": "Your gym is created. Your 14-day free trial starts now.",
     "memberHint": "Want to train at a gym instead? Get the LiftArena app and find your gym there.",
-    "comingSoonTitle": "This step is coming soon",
-    "comingSoon": {
-      "catalog": "Here you'll start from a template (gym access, training with a trainer, personal training) and set your own names and prices.",
-      "payments": "Here you'll connect Stripe for card payments, or choose to take only cash and bank transfers.",
-      "waiver": "Here you'll write the waiver members sign before their first visit.",
-      "staff": "Here you'll invite your managers, front desk, trainers and specialists by email."
-    },
-    "comingSoonHint": "You can continue now and come back to it from the checklist on your dashboard.",
     "next": "Next",
     "skip": "Skip for now",
     "finish": "Go to the dashboard",
@@ -674,6 +666,22 @@
     "revokeConfirm": "Revoke “{{name}}”? The tablet stops checking people in at once.",
     "revokeAction": "Revoke {{name}}"
   },
+  "payments": {
+    "title": "Payments",
+    "hint": "How members pay your gym. LiftArena takes no fee on members' payments.",
+    "cardTitle": "Card payments with Stripe",
+    "cardHint": "Connect your gym's own Stripe account. Members pay by card in the app, and the money goes straight to your account.",
+    "notConfigured": "Card payments aren't set up on this server yet (no Stripe keys). Cash and bank transfer work.",
+    "ready": "Connected: members can pay by card.",
+    "readyNoPayouts": "Connected: members can pay by card. Stripe still needs your bank details before it can pay out.",
+    "detailsNeeded": "Stripe still needs some details from you before card payments can start.",
+    "connect": "Connect Stripe",
+    "continue": "Continue setting up Stripe",
+    "openStripe": "Open your Stripe dashboard",
+    "manualTitle": "Cash and bank transfer only",
+    "manualHint": "No card payments for now: the front desk records cash and bank transfers. You can connect Stripe later.",
+    "manualOnly": "Use cash and bank transfer only"
+  },
   "notFound": {
     "title": "Page not found",
     "back": "Go to the start page"
@@ -836,7 +844,8 @@
       "plan_already_active": "This member already has this offer. Renew it instead.",
       "cant_renew": "This plan can't be renewed at the desk. Sell the offer again.",
       "method_invalid": "Choose cash or bank transfer.",
-      "start_invalid": "Choose a start date from today up to 60 days ahead."
+      "start_invalid": "Choose a start date from today up to 60 days ahead.",
+      "stripe_not_configured": "Card payments aren't set up on this server."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",

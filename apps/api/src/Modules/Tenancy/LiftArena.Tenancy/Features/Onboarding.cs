@@ -41,8 +41,20 @@ internal static class OnboardingEndpoints
         gym.MapGet("/onboarding", GetAsync).WithName("GetOnboarding").WithSummary("Setup checklist").WithTags("Gym")
             .RequirePermission(Permissions.OnboardingRead);
 
+        gym.MapPost("/onboarding/payments/manual-only", ManualPaymentsOnlyAsync).WithName("ChooseManualPaymentsOnly")
+            .WithSummary("\"Cash and bank transfer only\": completes the checklist's payments step without Stripe").WithTags("Gym")
+            .RequirePermission(Permissions.BillingManage);
+
         gym.MapPost("/onboarding/staff/skip", SkipStaffAsync).WithName("SkipStaffStep")
             .WithSummary("\"No staff to invite\": completes the checklist's staff step").WithTags("Gym").RequirePermission(Permissions.GymEdit);
+    }
+
+    private static async Task<NoContent> ManualPaymentsOnlyAsync(ITenantContext tenant, TenancyDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var gym = await db.Gyms.SingleAsync(g => g.Id == tenant.GymId, cancellationToken);
+        gym.ChooseManualPaymentsOnly(clock.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.NoContent();
     }
 
     private static async Task<NoContent> SkipStaffAsync(ITenantContext tenant, TenancyDbContext db, TimeProvider clock, CancellationToken cancellationToken)
@@ -61,6 +73,10 @@ internal static class OnboardingEndpoints
         var brandingSaved = await db.Brandings.AnyAsync(cancellationToken);
         var hasLocation = await db.Locations.AnyAsync(l => l.IsActive, cancellationToken);
 
+        // Done when card payments work, or the owner chose cash and bank transfer only.
+        var paymentsDone = await billing.CardPaymentsReadyAsync(cancellationToken)
+            || await db.Gyms.AnyAsync(g => g.Id == tenant.GymId && g.ManualPaymentsOnlyAt != null, cancellationToken);
+
         // Done once anyone was invited, someone besides the owners is on the staff, or the owner skipped it (solo gym).
         var staffDone = await db.Gyms.AnyAsync(g => g.Id == tenant.GymId && g.StaffStepSkippedAt != null, cancellationToken)
             || await db.StaffInvitations.AnyAsync(cancellationToken)
@@ -72,7 +88,7 @@ internal static class OnboardingEndpoints
             new("branding", brandingSaved ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
             new("location", hasLocation ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
             new("catalog", hasOffers ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
-            new("payments", OnboardingStepStatus.ComingSoon), // Stripe or manual only: #33, #34
+            new("payments", paymentsDone ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
             new("waiver", hasWaiver ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
             new("staff", staffDone ? OnboardingStepStatus.Done : OnboardingStepStatus.Todo),
         ];

@@ -221,8 +221,9 @@ PUT    /staff/{id}/availability                                                 
 GET    /subscription                         our LiftArena plan                     👑
 POST   /subscription/checkout                Stripe Checkout for a platform plan    👑
 POST   /subscription/portal                  Stripe billing portal                  👑
-POST   /payments/connect                     Stripe Connect onboarding link         👑
-GET    /payments/account                     Connect status                         👑
+POST   /payments/connect                     create the gym's Stripe account (once) + onboarding link 👑
+GET    /payments/account?refresh=            Connect status (refresh=true asks Stripe now) 👑
+POST   /onboarding/payments/manual-only      "cash and bank transfer only" (checklist step done) 👑
 GET    /services?includeArchived=                                                   staff
 POST   /services                             kind fixed at creation                 👑🧑‍💼
 PUT    /services/{id}                        name, description, kind settings       👑🧑‍💼

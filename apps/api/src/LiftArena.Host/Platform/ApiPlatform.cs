@@ -107,7 +107,8 @@ public static class ApiPlatform
             Gym: api.MapGroup("/gyms/{gymId:guid}").WithTags("Gym").RequireAuthorization(),
             Kiosk: api.MapGroup("/kiosk").WithTags("Kiosk"),
             Admin: api.MapGroup("/admin").WithTags("Admin").RequireAuthorization(AuthorizationPolicies.PlatformAdmin),
-            Invitations: api.MapGroup("/invitations").WithTags("Invitations"));
+            Invitations: api.MapGroup("/invitations").WithTags("Invitations"),
+            Webhooks: api.MapGroup("/webhooks").WithTags("Webhooks").ExcludeFromDescription());
     }
 
     private static string DefaultCode(int? status) => status switch

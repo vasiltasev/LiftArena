@@ -90,6 +90,21 @@ docker compose down -v                # ...and wipe the database
 docker compose --profile stripe up    # also forward Stripe test webhooks (needs STRIPE_API_KEY in .env)
 ```
 
+### Card payments locally (Stripe test mode, optional)
+
+Without Stripe keys everything works except card payments (cash and bank transfer only). To try cards:
+
+1. Create a free Stripe account, switch to **test mode** and turn on **Connect**.
+2. Put the test keys into `.env`: `STRIPE_API_KEY=sk_test_...` and `STRIPE_PUBLISHABLE_KEY=pk_test_...`.
+3. `docker compose --profile stripe up -d --build`, then `docker compose logs stripe-cli` shows
+   `Your webhook signing secret is whsec_...`: put it into `.env` as `STRIPE_WEBHOOK_SECRET` and run
+   `docker compose up -d api` again. The CLI forwards both platform and Connect (gym) events to the API.
+4. With `dotnet run` instead of Compose, set the same values as user secrets:
+   `dotnet user-secrets --project apps/api/src/LiftArena.Host set Stripe:SecretKey sk_test_...`
+   (and `Stripe:PublishableKey`, `Stripe:WebhookSecrets:0`).
+
+Keys never go into the repository: `.env` and user secrets stay on your computer.
+
 Working on the backend with `dotnet run` (faster edit-run loop) against the same database:
 
 ```bash

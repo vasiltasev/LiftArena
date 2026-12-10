@@ -238,7 +238,7 @@ public class GymOnboardingTests(DatabaseFixture fixture)
         before.ShouldBe(new Dictionary<string, string>
         {
             ["details"] = "Done", ["branding"] = "Todo", ["location"] = "Todo",
-            ["catalog"] = "Todo", ["payments"] = "ComingSoon", ["waiver"] = "Todo", ["staff"] = "Todo",
+            ["catalog"] = "Todo", ["payments"] = "Todo", ["waiver"] = "Todo", ["staff"] = "Todo",
         });
 
         var branding = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/gyms/{gymId}/branding")
@@ -262,7 +262,12 @@ public class GymOnboardingTests(DatabaseFixture fixture)
         await client.PutAsJsonAsync($"/api/v1/gyms/{gymId}/waiver/draft", new { title = "Waiver", body = "Train safely.", requiresResign = false }, Ct);
         (await client.PostAsync(new Uri($"/api/v1/gyms/{gymId}/waiver/draft/publish", UriKind.Relative), null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gymId}/onboarding", Ct)).GetProperty("completed").GetBoolean()
-            .ShouldBeTrue("every step that exists today is done");
+            .ShouldBeFalse("payments still to do");
+
+        // Cash and bank transfer only (no Stripe account): the last step.
+        (await client.PostAsync(new Uri($"/api/v1/gyms/{gymId}/onboarding/payments/manual-only", UriKind.Relative), null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gymId}/onboarding", Ct)).GetProperty("completed").GetBoolean()
+            .ShouldBeTrue("every step is done");
     }
 
     [Fact]

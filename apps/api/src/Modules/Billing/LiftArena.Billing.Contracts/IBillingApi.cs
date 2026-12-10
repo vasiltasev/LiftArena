@@ -6,6 +6,9 @@ public interface IBillingApi
     /// <summary>Whether the gym offers anything members can buy (the onboarding checklist's "Services and offers" step).</summary>
     Task<bool> HasActiveOffersAsync(Guid gymId, CancellationToken cancellationToken);
 
+    /// <summary>The gym's Stripe account can take card payments (the checklist's payments step). Inside the gym's request.</summary>
+    Task<bool> CardPaymentsReadyAsync(CancellationToken cancellationToken);
+
     /// <summary>The gym's active Access services (gym floor, pool, ...), oldest first: what an entrance scan checks. Inside the gym's request.</summary>
     Task<IReadOnlyList<ServiceSummary>> GetAccessServicesAsync(CancellationToken cancellationToken);
 

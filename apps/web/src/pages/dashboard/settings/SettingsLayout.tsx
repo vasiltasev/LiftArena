@@ -10,6 +10,7 @@ const pages = [
   { path: 'waiver', labelKey: 'waiver.settingsTitle' },
   { path: 'locations', labelKey: 'settings.locations' },
   { path: 'kiosks', labelKey: 'kiosks.title' },
+  { path: 'payments', labelKey: 'payments.title' },
 ] as const;
 
 export default function SettingsLayout() {

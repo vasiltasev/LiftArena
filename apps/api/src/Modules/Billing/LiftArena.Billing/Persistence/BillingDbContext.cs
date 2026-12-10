@@ -21,6 +21,8 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<Payment> Payments => Set<Payment>();
 
+    public DbSet<GymPaymentAccount> PaymentAccounts => Set<GymPaymentAccount>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -111,5 +113,17 @@ internal sealed class PlanLocationConfiguration : IEntityTypeConfiguration<PlanL
     {
         builder.ToTable("plan_locations");
         builder.HasKey(l => new { l.PlanId, l.LocationId }); // no FK: locations live in another module (IDs only)
+    }
+}
+
+internal sealed class GymPaymentAccountConfiguration : IEntityTypeConfiguration<GymPaymentAccount>
+{
+    public void Configure(EntityTypeBuilder<GymPaymentAccount> builder)
+    {
+        builder.ToTable("gym_payment_accounts");
+        builder.HasKey(a => a.GymId); // one per gym
+        builder.Property(a => a.StripeAccountRef).HasMaxLength(64);
+        builder.HasIndex(a => a.StripeAccountRef).IsUnique();
+        builder.Ignore(a => a.Status);
     }
 }

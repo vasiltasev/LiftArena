@@ -85,6 +85,57 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.ToTable("entitlement_usages", "billing");
                 });
 
+            modelBuilder.Entity("LiftArena.Billing.Domain.GymPaymentAccount", b =>
+                {
+                    b.Property<Guid>("GymId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<bool>("ChargesEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("charges_enabled");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("DetailsSubmitted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("details_submitted");
+
+                    b.Property<DateTimeOffset?>("OnboardingCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("onboarding_completed_at");
+
+                    b.Property<bool>("PayoutsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("payouts_enabled");
+
+                    b.Property<string>("StripeAccountRef")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_account_ref");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GymId")
+                        .HasName("pk_gym_payment_accounts");
+
+                    b.HasIndex("StripeAccountRef")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gym_payment_accounts_stripe_account_ref");
+
+                    b.ToTable("gym_payment_accounts", "billing");
+                });
+
             modelBuilder.Entity("LiftArena.Billing.Domain.MemberPlan", b =>
                 {
                     b.Property<Guid>("Id")

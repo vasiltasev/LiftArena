@@ -264,6 +264,10 @@ namespace LiftArena.Tenancy.Persistence.Migrations
                         .HasDefaultValue("Europe/Skopje")
                         .HasColumnName("default_time_zone");
 
+                    b.Property<DateTimeOffset?>("ManualPaymentsOnlyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("manual_payments_only_at");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
