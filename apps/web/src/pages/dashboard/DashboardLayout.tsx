@@ -87,6 +87,11 @@ export default function DashboardLayout() {
               <div>
                 <p className="font-semibold">{t('dashboard.readOnlyTitle')}</p>
                 <p className="text-sm">{t('dashboard.readOnlyBody')}</p>
+                {access.can('Billing.Manage') && (
+                  <Link to="/dashboard/settings/subscription" className="mt-1 inline-block text-sm font-medium underline">
+                    {t('dashboard.choosePlan')}
+                  </Link>
+                )}
               </div>
             </div>
           )}
