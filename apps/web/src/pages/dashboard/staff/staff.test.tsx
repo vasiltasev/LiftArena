@@ -16,7 +16,7 @@ const managerPermissions = ['Gym.Read', 'Staff.Read', 'Staff.Invite', 'Staff.Rem
 
 const person = (over: Partial<StaffMemberResponse>): StaffMemberResponse => ({
   gymUserId: 'gu-x', userId: 'u-x', firstName: 'Marko', lastName: 'Trajkovski', email: 'marko@example.com', status: 'Active',
-  roles: ['Trainer'], locationIds: ['loc-1'], ...over,
+  roles: ['Trainer'], locationIds: ['loc-1'], maxSemiPersonalClients: 15, ...over,
 });
 
 function staffApi({ roles = ['Owner'], permissions = ownerPermissions, locationIds = [] as string[], staff = [] as StaffMemberResponse[], invitations = [] as InvitationResponse[] } = {}) {
@@ -227,5 +227,39 @@ describe('wizard staff step', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'));
     expect(skipped).toBe(true);
+  });
+});
+
+describe('trainer limits', () => {
+  it('a manager sets how many semi-personal members a trainer takes', async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    signedIn();
+    server.use(
+      http.put(api(`/api/v1/gyms/${gymId}/staff/gu-x/profile`), async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(person({ maxSemiPersonalClients: 10 }));
+      }),
+      ...staffApi({ roles: ['Manager'], permissions: [...managerPermissions, 'Staff.EditProfile'], locationIds: ['loc-1'], staff: [person({})] }),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/staff');
+
+    const limit = await screen.findByRole('spinbutton', { name: /Semi-personal members at a time/ });
+    expect(limit).toHaveValue(15);
+    await user.clear(limit);
+    await user.type(limit, '10');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(body).toEqual({ maxSemiPersonalClients: 10 }));
+  });
+
+  it('others only read the limit', async () => {
+    signedIn();
+    server.use(...staffApi({ roles: ['Manager'], permissions: managerPermissions, locationIds: ['loc-1'], staff: [person({ maxSemiPersonalClients: 8 })] }), ...accountApi());
+    await renderRoute('/dashboard/staff');
+
+    expect(await screen.findByText('Takes up to 8 semi-personal members')).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
   });
 });

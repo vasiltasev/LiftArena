@@ -403,6 +403,7 @@ erDiagram
         text CommitmentOverrideReason
         timestamptz FrozenFrom "current or next freeze (status Frozen in between)"
         timestamptz FrozenUntil
+        uuid TrainerGymUserId FK "semi-personal: chosen at purchase (#37)"
     }
     EntitlementUsage {
         uuid Id PK
@@ -440,9 +441,9 @@ erDiagram
         uuid TrainerGymUserId FK
         uuid MemberGymUserId FK
         text Type "SemiPersonal|Personal"
-        uuid MemberPlanId FK "semi-personal"
-        timestamptz StartsAt
-        timestamptz EndsAt
+        uuid MemberPlanId FK "semi-personal; unique: one per plan"
+        timestamptz StartsAt "when the plan is paid (desk sale or Stripe's first paid invoice)"
+        timestamptz EndsAt "null while it runs; set when Stripe ends the subscription"
     }
     Payment {
         uuid Id PK
@@ -627,7 +628,7 @@ erDiagram
         text Specialties
         text PhotoUrl
         bool IsBookable
-        int MaxSemiPersonalClients "trainers"
+        int MaxSemiPersonalClients "trainers; default 15. Phase 1: tenancy.staff_profiles holds only this column (Bio etc. join in Phase 2)"
     }
     ServiceProvider {
         uuid ServiceId PK, FK

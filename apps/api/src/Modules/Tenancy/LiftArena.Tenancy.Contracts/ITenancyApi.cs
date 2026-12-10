@@ -36,7 +36,13 @@ public interface ITenancyApi
 
     /// <summary>The gym's look for emails: name, primary colour and public logo address. Null if the gym doesn't exist.</summary>
     Task<GymBrandingSummary?> GetBrandingAsync(Guid gymId, CancellationToken cancellationToken);
+
+    /// <summary>The gym's active trainers and how many semi-personal members each takes on (#37).</summary>
+    Task<IReadOnlyList<TrainerSummary>> GetTrainersAsync(Guid gymId, CancellationToken cancellationToken);
 }
+
+/// <param name="MaxSemiPersonalClients">The trainer's limit of semi-personal members at a time (staff profile, default 15).</param>
+public sealed record TrainerSummary(Guid GymUserId, Guid UserId, int MaxSemiPersonalClients);
 
 /// <param name="Currency">ISO 4217: every price at this gym is in it.</param>
 /// <param name="DefaultLanguage">"mk" or "en", e.g. for names in the starter template.</param>

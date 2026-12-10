@@ -91,7 +91,13 @@ internal sealed class SubscriptionDeletedHandler(IStripeGateway gateway, Subscri
             return; // already done, or a checkout that was never paid
         }
 
-        memberPlan.Cancel(clock.GetUtcNow(), memberPlan.Status == MemberPlanStatus.PastDue ? "Payment failed" : null);
+        var now = clock.GetUtcNow();
+        memberPlan.Cancel(now, memberPlan.Status == MemberPlanStatus.PastDue ? "Payment failed" : null);
+        foreach (var assignment in await db.TrainerAssignments.Where(a => a.MemberPlanId == memberPlan.Id && a.EndsAt == null).ToListAsync(cancellationToken))
+        {
+            assignment.End(now); // the trainer's place frees up (#37)
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 }

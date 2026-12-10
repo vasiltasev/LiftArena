@@ -68,6 +68,10 @@ internal static class BillingErrors
 
     public static readonly Error CantRefund = Error.Conflict("billing.cant_refund", "This payment has nothing left to refund.");
 
+    public static readonly Error TrainerFull = Error.Conflict("billing.trainer_full", "This trainer has no room for new members. Choose another one.");
+
+    public const string TrainerRequired = "billing.trainer_required";
+    public const string TrainerInvalid = "billing.trainer_invalid";
     public const string MethodInvalid = "billing.method_invalid";
     public const string StartInvalid = "billing.start_invalid";
     public const string KindInvalid = "billing.kind_invalid";

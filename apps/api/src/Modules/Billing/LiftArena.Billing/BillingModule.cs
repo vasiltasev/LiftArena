@@ -46,6 +46,7 @@ public static class BillingModule
         MemberPlanEndpoints.Map(groups.Gym);
         DeskSalesEndpoints.Map(groups.Gym);
         PlanLifecycleEndpoints.Map(groups.Gym);
+        TrainerEndpoints.Map(groups.Gym);
         PaymentsListEndpoint.Map(groups.Gym);
         PaymentAccountEndpoints.Map(groups.Gym);
         CardPurchaseEndpoints.Map(groups.Gym);

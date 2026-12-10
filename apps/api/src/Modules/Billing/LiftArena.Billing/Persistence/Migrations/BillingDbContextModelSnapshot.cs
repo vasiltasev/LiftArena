@@ -237,6 +237,10 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("stripe_subscription_ref");
 
+                    b.Property<Guid?>("TrainerGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trainer_gym_user_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -974,6 +978,71 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.ToTable("stripe_customers", "billing");
                 });
 
+            modelBuilder.Entity("LiftArena.Billing.Domain.TrainerAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("MemberGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_gym_user_id");
+
+                    b.Property<Guid?>("MemberPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_plan_id");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<Guid>("TrainerGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trainer_gym_user_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trainer_assignments");
+
+                    b.HasIndex("MemberGymUserId")
+                        .HasDatabaseName("ix_trainer_assignments_member_gym_user_id");
+
+                    b.HasIndex("MemberPlanId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trainer_assignments_member_plan_id")
+                        .HasFilter("member_plan_id IS NOT NULL");
+
+                    b.HasIndex("TrainerGymUserId")
+                        .HasDatabaseName("ix_trainer_assignments_trainer_gym_user_id");
+
+                    b.ToTable("trainer_assignments", "billing");
+                });
+
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1274,6 +1343,15 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_promo_code_plans_promo_codes_promo_code_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.TrainerAssignment", b =>
+                {
+                    b.HasOne("LiftArena.Billing.Domain.MemberPlan", null)
+                        .WithMany()
+                        .HasForeignKey("MemberPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trainer_assignments_member_plans_member_plan_id");
                 });
 
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.OutboxConsumer", b =>

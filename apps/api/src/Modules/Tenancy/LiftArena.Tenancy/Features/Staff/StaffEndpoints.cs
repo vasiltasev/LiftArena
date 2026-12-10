@@ -14,9 +14,18 @@ using Microsoft.EntityFrameworkCore;
 namespace LiftArena.Tenancy.Features.Staff;
 
 /// <param name="Roles">All roles here, Member included (a trainer who also trains here).</param>
+/// <param name="MaxSemiPersonalClients">Trainers: semi-personal members at a time (#37).</param>
 internal sealed record StaffMemberResponse(
     Guid GymUserId, Guid UserId, string FirstName, string LastName, string Email, string Status,
-    IReadOnlyList<GymRole> Roles, IReadOnlyList<Guid> LocationIds);
+    IReadOnlyList<GymRole> Roles, IReadOnlyList<Guid> LocationIds, int MaxSemiPersonalClients);
+
+internal sealed record SetStaffProfileRequest(int MaxSemiPersonalClients);
+
+internal sealed class SetStaffProfileValidator : AbstractValidator<SetStaffProfileRequest>
+{
+    public SetStaffProfileValidator() =>
+        RuleFor(r => r.MaxSemiPersonalClients).InclusiveBetween(0, 200).WithErrorCode(TenancyErrors.MaxClientsInvalid);
+}
 
 /// <summary>The staff roles to have (Member, if they have it, is kept). At least one: removing everyone is DELETE.</summary>
 internal sealed record SetStaffRolesRequest(IReadOnlyList<GymRole> Roles);
@@ -57,6 +66,10 @@ internal static class StaffEndpoints
             .WithValidation<SetStaffLocationsRequest>().RequirePermission(Permissions.StaffAssignRoles)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        staff.MapPut("/{gymUserId:guid}/profile", SetProfileAsync).WithName("SetStaffProfile")
+            .WithSummary("A trainer's limit of semi-personal members (#37)").WithValidation<SetStaffProfileRequest>()
+            .RequirePermission(Permissions.StaffEditProfile).ProducesProblem(StatusCodes.Status404NotFound);
+
         staff.MapDelete("/{gymUserId:guid}", RemoveAsync).WithName("RemoveStaffMember")
             .WithSummary("Remove someone from the staff (a member stays a member)").RequirePermission(Permissions.StaffRemove)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
@@ -70,9 +83,10 @@ internal static class StaffEndpoints
     {
         var staff = await StaffQuery(db).AsNoTracking().ToListAsync(cancellationToken);
         var contacts = (await identity.GetContactsAsync([.. staff.Select(s => s.UserId)], cancellationToken)).ToDictionary(c => c.UserId);
+        var limits = await db.StaffProfiles.AsNoTracking().ToDictionaryAsync(p => p.GymUserId, p => p.MaxSemiPersonalClients, cancellationToken);
 
         return TypedResults.Ok(staff
-            .Select(s => ToResponse(s, contacts.GetValueOrDefault(s.UserId)))
+            .Select(s => ToResponse(s, contacts.GetValueOrDefault(s.UserId), limits.GetValueOrDefault(s.Id, StaffProfile.DefaultMaxSemiPersonalClients)))
             .OrderBy(s => s.Roles.Min()) // Owners first, then Managers, ...
             .ThenBy(s => s.FirstName, StringComparer.CurrentCultureIgnoreCase)
             .ToList());
@@ -115,6 +129,27 @@ internal static class StaffEndpoints
         return TypedResults.Ok(ToResponse(member, await identity.GetContactAsync(member.UserId, cancellationToken)));
     }
 
+    private static async Task<Results<Ok<StaffMemberResponse>, ProblemHttpResult>> SetProfileAsync(
+        Guid gymUserId, SetStaffProfileRequest request, TenancyDbContext db, IIdentityApi identity, CancellationToken cancellationToken)
+    {
+        if (await StaffQuery(db).FirstOrDefaultAsync(g => g.Id == gymUserId, cancellationToken) is not { } member)
+        {
+            return TenancyErrors.StaffNotFound.ToProblem();
+        }
+
+        var profile = await db.StaffProfiles.FirstOrDefaultAsync(p => p.GymUserId == gymUserId, cancellationToken);
+        if (profile is null)
+        {
+            profile = StaffProfile.For(member.GymId, member.Id);
+            db.StaffProfiles.Add(profile);
+        }
+
+        // Lowering the limit below the current number of members takes no one away: it only stops new ones.
+        profile.SetMaxSemiPersonalClients(request.MaxSemiPersonalClients);
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(ToResponse(member, await identity.GetContactAsync(member.UserId, cancellationToken), profile.MaxSemiPersonalClients));
+    }
+
     private static async Task<Results<NoContent, ProblemHttpResult>> RemoveAsync(
         Guid gymUserId, ITenantContext tenant, TenancyDbContext db, CancellationToken cancellationToken)
     {
@@ -139,7 +174,7 @@ internal static class StaffEndpoints
     }
 
 
-    private static StaffMemberResponse ToResponse(GymUser s, UserContact? contact) => new(
+    private static StaffMemberResponse ToResponse(GymUser s, UserContact? contact, int maxClients = StaffProfile.DefaultMaxSemiPersonalClients) => new(
         s.Id, s.UserId, contact?.FirstName ?? "", contact?.LastName ?? "", contact?.Email ?? "", s.Status.ToString(),
-        [.. s.Roles.Select(r => r.Role).Order()], [.. s.Locations.Select(l => l.LocationId)]);
+        [.. s.Roles.Select(r => r.Role).Order()], [.. s.Locations.Select(l => l.LocationId)], maxClients);
 }

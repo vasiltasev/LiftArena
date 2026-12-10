@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -69,7 +69,7 @@ describe('selling at the desk', () => {
     await waitFor(() => expect(calls).toBe(2));
     expect(keys[0]).not.toBe('');
     expect(keys[1]).toBe(keys[0]); // same sale, same key: the API sells it once
-    expect(body).toEqual({ planId: 'p-1', method: 'BankTransfer', startsOn: null });
+    expect(body).toEqual({ planId: 'p-1', method: 'BankTransfer', startsOn: null, trainerGymUserId: null });
   });
 
   it('doesn’t add the joining fee for an offer the member already had', async () => {
@@ -234,5 +234,42 @@ describe('plan lifecycle at the desk', () => {
     expect(await screen.findByText(/MKD\s500\.00 refunded/)).toBeInTheDocument();
     expect(body).toEqual({ amount: mkd(500), reason: 'Left early' });
     expect(keys[0]).not.toBe('');
+  });
+});
+
+describe('semi-personal at the desk', () => {
+  it('needs a trainer with room and sends the choice with the sale', async () => {
+    const user = userEvent.setup();
+    let body: Record<string, unknown> = {};
+    const withTrainer = {
+      ...offer('p-3', 'Monthly with trainer', 3000),
+      entitlements: [{ serviceId: 's-3', serviceName: 'Training with a trainer', serviceKind: 'SemiPersonal', allowanceType: 'Unlimited', quantity: null, period: null }],
+    };
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/plans`), () => HttpResponse.json([withTrainer])),
+      http.get(api(`/api/v1/gyms/${gymId}/trainers`), () =>
+        HttpResponse.json([
+          { gymUserId: 'gu-t1', firstName: 'Marko', lastName: 'Ilievski', clients: 15, maxClients: 15, available: false },
+          { gymUserId: 'gu-t2', firstName: 'Elena', lastName: 'Stojanova', clients: 3, maxClients: 15, available: true },
+        ])),
+      http.post(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ plan: memberPlan(), payments: [], total: mkd(3000) }, { status: 201 });
+      }),
+      ...base(),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/members/gu-1');
+
+    await user.click(await screen.findByRole('button', { name: 'Sell offer' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Offer' }), 'p-3');
+    const trainer = await screen.findByRole('combobox', { name: 'Trainer' });
+    expect(await within(trainer).findByRole('option', { name: /Marko Ilievski · full/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Take payment/ })).toBeDisabled();
+    await user.selectOptions(trainer, 'gu-t2');
+    await user.click(screen.getByRole('button', { name: /Take payment/ }));
+
+    await waitFor(() => expect(body).toEqual({ planId: 'p-3', method: 'Cash', startsOn: null, trainerGymUserId: 'gu-t2' }));
   });
 });

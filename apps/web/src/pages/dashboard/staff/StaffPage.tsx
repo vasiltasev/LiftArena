@@ -7,6 +7,7 @@ import {
   getGetStaffQueryKey,
   removeStaffMember,
   setStaffLocations,
+  setStaffProfile,
   setStaffRoles,
   useGetLocations,
   useGetStaff,
@@ -19,6 +20,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { InviteForm, LocationChoice, PendingInvitations } from './InviteStaff';
 
@@ -158,12 +160,57 @@ function StaffRow({ gymId, member, locations }: { gymId: string; member: StaffMe
         </div>
       )}
       {remove.isError && <ErrorMessage error={remove.error} />}
+      {member.roles.includes('Trainer') && <ClientLimit gymId={gymId} member={member} name={name} canEdit={access.can('Staff.EditProfile')} />}
       {mode === 'edit' && <EditStaff gymId={gymId} member={member} locations={locations} onDone={() => setMode('view')} />}
     </li>
   );
 }
 
 /** Owner only: roles (Member, if they have it, stays) and locations, saved together. */
+/** A trainer's limit of semi-personal members at a time (#37); members choose among trainers with room. */
+function ClientLimit({ gymId, member, name, canEdit }: { gymId: string; member: StaffMemberResponse; name: string; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [value, setValue] = useState(String(member.maxSemiPersonalClients));
+  const id = `max-clients-${member.gymUserId}`;
+  const max = Number(value);
+  const valid = Number.isInteger(max) && max >= 0 && max <= 200;
+  const save = useMutation({
+    mutationFn: () => setStaffProfile(gymId, member.gymUserId, { maxSemiPersonalClients: max }),
+    meta: { handlesErrors: true },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: getGetStaffQueryKey(gymId) });
+      toast.success(t('staff.maxClientsSaved', { name }));
+    },
+  });
+
+  if (!canEdit) {
+    return <p className="text-sm text-muted-foreground">{t('staff.maxClientsText', { count: member.maxSemiPersonalClients })}</p>;
+  }
+
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) save.mutate();
+      }}
+    >
+      <div className="space-y-1">
+        <label htmlFor={id} className="text-sm font-medium">
+          {t('staff.maxClients')}
+          <span className="sr-only">: {name}</span>
+        </label>
+        <Input id={id} type="number" inputMode="numeric" min={0} max={200} step={1} className="w-28" value={value} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      <Button type="submit" size="sm" variant="outline" disabled={!valid || max === member.maxSemiPersonalClients || save.isPending}>
+        {t('common.save')}
+      </Button>
+      {save.isError && <ErrorMessage error={save.error} />}
+    </form>
+  );
+}
+
 function EditStaff({ gymId, member, locations, onDone }: { gymId: string; member: StaffMemberResponse; locations: LocationResponse[]; onDone: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();

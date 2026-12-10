@@ -129,6 +129,7 @@ export default function MyMembership() {
                 ? t('mobile.myPlan.renewsOn', { date: endDate })
                 : t('desk.validUntil', { date: endDate })}
         </Text>
+        {plan.trainerName && <Text className="font-inter text-sm text-foreground">{t('mobile.myPlan.trainer', { name: plan.trainerName })}</Text>}
         {committed && plan.commitmentEndsAt && (
           <Text className="font-inter text-sm text-muted-foreground">{t('mobile.myPlan.commitment', { date: formatDate(day(plan.commitmentEndsAt), language) })}</Text>
         )}

@@ -63,6 +63,11 @@ internal sealed class CardPaymentRecorder(TenantContext tenant, BillingDbContext
 
         memberPlan.Paid(receiptId, now); // the receipt email, through the outbox
         db.Payments.AddRange(payments);
+        if (first && memberPlan.TrainerGymUserId is { } trainerId)
+        {
+            db.TrainerAssignments.Add(TrainerAssignment.SemiPersonal(memberPlan, trainerId)); // semi-personal (#37): starts once paid
+        }
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);

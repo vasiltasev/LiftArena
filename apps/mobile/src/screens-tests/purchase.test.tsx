@@ -107,4 +107,34 @@ describe('buying an offer by card', () => {
     expect(await screen.findByText("This gym doesn't take card payments yet. Pay at the reception.")).toBeOnTheScreen();
     expect(initPaymentSheet).not.toHaveBeenCalled();
   });
+
+  it('a semi-personal offer needs a trainer; full trainers can’t be chosen', async () => {
+    let purchaseBody: unknown;
+    const withTrainer = { ...offer, joiningFee: mkd(0), entitlements: [{ serviceId: 's-3', serviceName: 'Training with a trainer', serviceKind: 'SemiPersonal', allowanceType: 'Unlimited', quantity: null, period: null }] };
+    fakeApi(
+      on('GET', '/api/v1/public/gyms/iron-peak/offers', { status: 200, body: [withTrainer] }),
+      on('GET', '/api/v1/gyms/g-1/trainers', {
+        status: 200,
+        body: [
+          { gymUserId: 'gu-t1', firstName: 'Marko', lastName: 'Ilievski', clients: 15, maxClients: 15, available: false },
+          { gymUserId: 'gu-t2', firstName: 'Elena', lastName: 'Stojanova', clients: 3, maxClients: 15, available: true },
+        ],
+      }),
+      on('POST', '/api/v1/gyms/g-1/plans/p-1/purchase', (request) => {
+        purchaseBody = request.body;
+        return { status: 200, body: checkout };
+      }),
+      on('GET', '/api/v1/gyms/g-1/me/plans', { status: 200, body: [] }),
+    );
+    await renderScreen(<OfferDetail />);
+
+    expect(await screen.findByText('Choose your trainer')).toBeOnTheScreen();
+    const pay = screen.getByRole('button', { name: /^Pay/ });
+    expect(pay).toBeDisabled();
+    expect(await screen.findByRole('radio', { name: 'Marko Ilievski, Full' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Elena Stojanova' }));
+    await fireEvent.press(pay);
+
+    await waitFor(() => expect(purchaseBody).toEqual({ promoCode: null, trainerGymUserId: 'gu-t2' }));
+  });
 });

@@ -34,7 +34,8 @@ internal sealed record CardPurchaseResponse(
 internal sealed record MyPaymentsResponse(IReadOnlyList<PaymentResponse> Items);
 
 /// <param name="PromoCode">Optional; the discount applies to the offer's price, not the joining fee.</param>
-internal sealed record PurchasePlanRequest(string? PromoCode);
+/// <param name="TrainerGymUserId">Required for offers with semi-personal training (#37).</param>
+internal sealed record PurchasePlanRequest(string? PromoCode, Guid? TrainerGymUserId = null);
 
 /// <summary>What the member will pay now and later, with a promo code if given (shown before paying).</summary>
 internal sealed record PlanQuoteResponse(
@@ -84,7 +85,7 @@ internal static class CardPurchaseEndpoints
         return TypedResults.Ok(new PlanQuoteResponse(plan.Price, price, fee, (price ?? plan.Price) + fee, promo?.Duration, promo?.DurationMonths));
     }
 
-    private static async Task<Results<Ok<CardPurchaseResponse>, ProblemHttpResult>> PurchaseAsync(
+    private static async Task<Results<Ok<CardPurchaseResponse>, ValidationProblem, ProblemHttpResult>> PurchaseAsync(
         Guid planId, PurchasePlanRequest? request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, IServiceProvider services,
         IOptions<StripeOptions> stripe, TimeProvider clock, CancellationToken cancellationToken)
     {
@@ -131,9 +132,26 @@ internal static class CardPurchaseEndpoints
         var customerRef = await CustomerAsync(db, gateway, identity, account.StripeAccountRef, gymId, gymUserId, member.UserId, cancellationToken);
 
         var couponRef = promo is null ? null : await CouponAsync(db, gateway, account.StripeAccountRef, promo, plan.Price.Currency, cancellationToken);
+        // The chosen trainer is checked and held (an Incomplete plan with a trainer counts for a while) in one transaction.
         var memberPlan = MemberPlan.StartByCard(gymId, gymUserId, plan, joiningFee, now, promo?.Id);
-        db.MemberPlans.Add(memberPlan);
-        await db.SaveChangesAsync(cancellationToken);
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            var (trainer, trainerError, trainerField) = await TrainerChoice.CheckAsync(db, tenancy, gymId, plan, request?.TrainerGymUserId, now, now, cancellationToken);
+            if (trainerField is not null)
+            {
+                return ValidationProblems.Field(trainerField, request?.TrainerGymUserId is null ? BillingErrors.TrainerRequired : BillingErrors.TrainerInvalid);
+            }
+
+            if (trainerError is not null)
+            {
+                return trainerError.ToProblem();
+            }
+
+            memberPlan.ChooseTrainer(trainer);
+            db.MemberPlans.Add(memberPlan);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         var metadata = new Dictionary<string, string>
         {

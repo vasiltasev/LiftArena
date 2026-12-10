@@ -1,5 +1,6 @@
 using LiftArena.Billing.Domain;
 using LiftArena.Billing.Persistence;
+using LiftArena.Identity.Contracts;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
@@ -32,7 +33,7 @@ internal sealed record MemberPlanResponse(
     PaymentProviderKind Provider, DateTimeOffset StartedAt, DateTimeOffset CurrentPeriodStart, DateTimeOffset CurrentPeriodEnd,
     DateTimeOffset? CommitmentEndsAt, bool CancelAtPeriodEnd, IReadOnlyList<AllowanceResponse> Allowances,
     string? CancellationReason, bool CommitmentOverridden, int MaxFreezeDaysPerYear, int FreezeDaysLeft, FreezeResponse? Freeze,
-    DateTimeOffset? PastDueSince, bool PaidByCard);
+    DateTimeOffset? PastDueSince, bool PaidByCard, Guid? TrainerGymUserId, string? TrainerName);
 
 /// <summary>
 /// A member's plans and what's left of them (#32): the member's own (GET /me/plans, in the gym), and one plan for its
@@ -52,11 +53,11 @@ internal static class MemberPlanEndpoints
     }
 
     private static async Task<Ok<List<MemberPlanResponse>>> MineAsync(
-        ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await ForMemberAsync(db, tenancy, tenant.GymId!.Value, tenant.GymUserId!.Value, clock.GetUtcNow(), cancellationToken));
+        ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await ForMemberAsync(db, tenancy, identity, tenant.GymId!.Value, tenant.GymUserId!.Value, clock.GetUtcNow(), cancellationToken));
 
     private static async Task<Results<Ok<MemberPlanResponse>, ProblemHttpResult>> GetAsync(
-        Guid id, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock, CancellationToken cancellationToken)
     {
         var plan = await db.MemberPlans.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id && m.Status != MemberPlanStatus.Incomplete, cancellationToken);
 
@@ -66,13 +67,13 @@ internal static class MemberPlanEndpoints
             return BillingErrors.MemberPlanNotFound.ToProblem();
         }
 
-        var all = await ForMemberAsync(db, tenancy, tenant.GymId!.Value, plan.GymUserId, clock.GetUtcNow(), cancellationToken);
+        var all = await ForMemberAsync(db, tenancy, identity, tenant.GymId!.Value, plan.GymUserId, clock.GetUtcNow(), cancellationToken);
         return TypedResults.Ok(all.Single(p => p.Id == id));
     }
 
     /// <summary>All plans of one member with their allowances now (also used by the desk's member detail).</summary>
     internal static async Task<List<MemberPlanResponse>> ForMemberAsync(
-        BillingDbContext db, ITenancyApi tenancy, Guid gymId, Guid gymUserId, DateTimeOffset now, CancellationToken cancellationToken)
+        BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, Guid gymId, Guid gymUserId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // Card purchases still waiting for Stripe (Incomplete) aren't plans yet: not listed.
         var memberPlans = await db.MemberPlans.AsNoTracking()
@@ -84,6 +85,7 @@ internal static class MemberPlanEndpoints
         var ids = memberPlans.Select(m => m.Id).ToList();
         var usages = await db.Usages.AsNoTracking().Where(u => ids.Contains(u.MemberPlanId)).ToListAsync(cancellationToken);
         var freezes = await db.Freezes.AsNoTracking().Where(f => ids.Contains(f.MemberPlanId)).ToListAsync(cancellationToken);
+        var trainerNames = await TrainerNamesAsync(tenancy, identity, gymId, [.. memberPlans.Select(m => m.TrainerGymUserId).OfType<Guid>()], cancellationToken);
         var zone = TimeZoneInfo.FindSystemTimeZoneById((await tenancy.GetGymByIdAsync(gymId, cancellationToken))?.DefaultTimeZone ?? "Europe/Skopje");
 
         return [.. memberPlans.Select(m =>
@@ -100,7 +102,21 @@ internal static class MemberPlanEndpoints
                 m.Id, m.GymUserId, m.PlanId, offer.Name, offer.BillingType, offer.Interval, m.Price, m.EffectiveStatus(now) ?? m.Status, m.Provider,
                 m.StartedAt, m.CurrentPeriodStart, m.CurrentPeriodEnd, m.CommitmentEndsAt, m.CancelAtPeriodEnd, allowances,
                 m.CancellationReason, m.CommitmentOverriddenAt is not null, offer.MaxFreezeDaysPerYear, FreezeRules.DaysLeft(m, offer, freezes, now, zone),
-                freeze is null ? null : new FreezeResponse(freeze.Id, freeze.StartsOn, freeze.EndsOn, freeze.Days), m.PastDueSince, m.StripeSubscriptionRef is not null);
+                freeze is null ? null : new FreezeResponse(freeze.Id, freeze.StartsOn, freeze.EndsOn, freeze.Days), m.PastDueSince, m.StripeSubscriptionRef is not null,
+                m.TrainerGymUserId, m.TrainerGymUserId is { } t ? trainerNames.GetValueOrDefault(t) : null);
         })];
+    }
+
+    private static async Task<Dictionary<Guid, string>> TrainerNamesAsync(
+        ITenancyApi tenancy, IIdentityApi identity, Guid gymId, IReadOnlyCollection<Guid> trainerIds, CancellationToken cancellationToken)
+    {
+        if (trainerIds.Count == 0)
+        {
+            return [];
+        }
+
+        var people = await tenancy.GetGymUsersAsync(gymId, [.. trainerIds.Distinct()], cancellationToken);
+        var contacts = (await identity.GetContactsAsync([.. people.Select(p => p.UserId)], cancellationToken)).ToDictionary(c => c.UserId);
+        return people.Where(p => contacts.ContainsKey(p.UserId)).ToDictionary(p => p.Id, p => $"{contacts[p.UserId].FirstName} {contacts[p.UserId].LastName}");
     }
 }

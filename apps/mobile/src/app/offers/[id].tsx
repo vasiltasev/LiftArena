@@ -1,11 +1,11 @@
 import { initPaymentSheet, initStripe, presentPaymentSheet } from '@stripe/stripe-react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CircleCheck, Hourglass } from 'lucide-react-native';
+import { Check, CircleCheck, Hourglass } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { getGetMyPaymentsQueryKey, purchasePlan, quotePlan, useGetMyPlans, useGetPublicOffers, type PlanQuoteResponse } from '@liftarena/shared/api';
+import { getGetMyPaymentsQueryKey, purchasePlan, quotePlan, useGetMyPlans, useGetPublicOffers, useGetTrainers, type PlanQuoteResponse } from '@liftarena/shared/api';
 import { formatMoney, type Language } from '@liftarena/shared/format';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -42,6 +42,11 @@ export default function OfferDetail() {
   const [promoOpen, setPromoOpen] = useState(false);
   const [promoText, setPromoText] = useState('');
   const [quote, setQuote] = useState<{ code: string; value: PlanQuoteResponse } | null>(null);
+  const [trainerId, setTrainerId] = useState<string | null>(null);
+
+  // Semi-personal training (#37): the member chooses their trainer before paying; full trainers can't be chosen.
+  const needsTrainer = Boolean(offer?.entitlements.some((e) => e.serviceKind === 'SemiPersonal'));
+  const trainers = useGetTrainers(gymId, undefined, { query: { enabled: needsTrainer } });
 
   // The server checks the code and prices it; the app only shows the answer.
   const applyPromo = useMutation({
@@ -57,7 +62,8 @@ export default function OfferDetail() {
   const buy = useMutation({
     mutationFn: async () => {
       setSheetError(null);
-      const checkout = await purchasePlan(gymId, id, quote ? { promoCode: quote.code } : null, { headers: { 'Idempotency-Key': key } });
+      const body = quote || trainerId ? { promoCode: quote?.code ?? null, ...(trainerId ? { trainerGymUserId: trainerId } : {}) } : null;
+      const checkout = await purchasePlan(gymId, id, body, { headers: { 'Idempotency-Key': key } });
       // Direct charge: Stripe is initialised with the gym's own connected account.
       await initStripe({ publishableKey: checkout.publishableKey, stripeAccountId: checkout.stripeAccountRef, urlScheme: 'liftarena' });
       const init = await initPaymentSheet({
@@ -168,13 +174,44 @@ export default function OfferDetail() {
               </Pressable>
             </View>
           )}
+          {needsTrainer && (
+            <View className="gap-2">
+              <Text accessibilityRole="header" className="font-inter-semibold text-lg text-foreground">
+                {t('mobile.offers.chooseTrainer')}
+              </Text>
+              <Text className="font-inter text-sm text-muted-foreground">{t('mobile.offers.trainerHint')}</Text>
+              {trainers.isError && <ErrorMessage error={trainers.error} onRetry={() => void trainers.refetch()} />}
+              {trainers.data?.length === 0 && <Text className="font-inter text-base text-muted-foreground">{t('mobile.offers.noTrainers')}</Text>}
+              <View accessibilityRole="radiogroup" accessibilityLabel={t('mobile.offers.chooseTrainer')} className="gap-2">
+                {trainers.data?.map((trainer) => {
+                  const selected = trainer.gymUserId === trainerId;
+                  const name = `${trainer.firstName} ${trainer.lastName}`;
+                  return (
+                    <Pressable
+                      key={trainer.gymUserId}
+                      accessibilityRole="radio"
+                      accessibilityLabel={trainer.available ? name : `${name}, ${t('mobile.offers.trainerFull')}`}
+                      accessibilityState={{ selected, disabled: !trainer.available }}
+                      disabled={!trainer.available}
+                      onPress={() => setTrainerId(trainer.gymUserId)}
+                      className={`min-h-12 flex-row items-center justify-between rounded-md border px-3 ${selected ? 'border-foreground bg-muted' : 'border-strong'} ${trainer.available ? '' : 'opacity-50'}`}
+                    >
+                      <Text className={`text-base text-foreground ${selected ? 'font-inter-semibold' : 'font-inter'}`}>{name}</Text>
+                      {selected && <Check size={20} color={palette['--color-text-primary']} />}
+                      {!trainer.available && <Text className="font-inter text-sm text-muted-foreground">{t('mobile.offers.trainerFull')}</Text>}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
           {buy.isError && <ErrorMessage error={buy.error} />}
           {sheetError && (
             <Text accessibilityRole="alert" className="font-inter text-base text-danger-text">
               {sheetError}
             </Text>
           )}
-          <Button onPress={() => buy.mutate()} loading={buy.isPending}>
+          <Button onPress={() => buy.mutate()} loading={buy.isPending} disabled={needsTrainer && !trainerId}>
             {t('mobile.offers.buy', {
               amount: formatMoney(
                 quote ? quote.value.firstPayment : offer.joiningFee.amount > 0 ? { amount: offer.price.amount + offer.joiningFee.amount, currency: offer.price.currency } : offer.price,
