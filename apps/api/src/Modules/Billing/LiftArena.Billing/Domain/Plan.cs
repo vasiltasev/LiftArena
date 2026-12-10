@@ -103,6 +103,30 @@ internal sealed class Plan : Entity, ITenantScoped, IVersioned
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>The offer as a Stripe product on the gym's connected account (#35), created at the first card purchase.</summary>
+    public string? StripeProductRef { get; private set; }
+
+    /// <summary>
+    /// The Stripe price for the current price and interval. Stripe prices can't change, so a new one is created when
+    /// <see cref="StripePriceKey"/> no longer matches; members on the old price keep paying it (the price snapshot rule).
+    /// </summary>
+    public string? StripePriceRef { get; private set; }
+
+    /// <summary>What <see cref="StripePriceRef"/> was made for, e.g. "180000 MKD Month".</summary>
+    public string? StripePriceKey { get; private set; }
+
+    public string CurrentPriceKey => $"{Price.Amount} {Price.Currency} {(BillingType == BillingType.Recurring ? Interval?.ToString() : "Once")}";
+
+    public bool NeedsStripePrice => StripePriceRef is null || StripePriceKey != CurrentPriceKey;
+
+    public void LinkStripeProduct(string productRef) => StripeProductRef = productRef;
+
+    public void LinkStripePrice(string priceRef)
+    {
+        StripePriceRef = priceRef;
+        StripePriceKey = CurrentPriceKey;
+    }
+
     public uint Version { get; private set; }
 
     public IReadOnlyCollection<PlanEntitlement> Entitlements => _entitlements.AsReadOnly();

@@ -158,28 +158,4 @@ public sealed class PaymentAccountTests(DatabaseFixture fixture) : IAsyncLifetim
         client.DefaultRequestHeaders.Add(TestLogin.Header, userId.ToString());
         return client;
     }
-
-    /// <summary>Stands in for Stripe: account IDs derived from the gym, so a test can send a matching webhook.</summary>
-    private sealed class FakeStripe : IStripeGateway
-    {
-        public List<Guid> AccountsCreated { get; } = [];
-
-        public List<(string Account, Uri RefreshUrl, Uri ReturnUrl)> Links { get; } = [];
-
-        public ConnectedAccountState State { get; set; } = new(false, false, false);
-
-        public Task<string> CreateConnectedAccountAsync(Guid gymId, string gymName, string? email, CancellationToken cancellationToken)
-        {
-            AccountsCreated.Add(gymId);
-            return Task.FromResult($"acct_{gymId:N}");
-        }
-
-        public Task<Uri> CreateOnboardingLinkAsync(string accountRef, Uri refreshUrl, Uri returnUrl, CancellationToken cancellationToken)
-        {
-            Links.Add((accountRef, refreshUrl, returnUrl));
-            return Task.FromResult(new Uri($"https://connect.stripe.test/setup/{accountRef}/{Links.Count}"));
-        }
-
-        public Task<ConnectedAccountState> GetAccountStateAsync(string accountRef, CancellationToken cancellationToken) => Task.FromResult(State);
-    }
 }

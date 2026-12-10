@@ -235,7 +235,7 @@ PUT    /plans/{id}                           with entitlements (If-Match)       
 POST   /plans/{id}/archive | /restore                                               👑🧑‍💼
 POST   /catalog/starter-template             "Typical gym", only into an empty catalog 👑🧑‍💼
 GET    /trainers?availableOn=                trainers with semi-personal room       🙋 staff
-POST   /plans/{planId}/purchase              buy by card → Payment Sheet data       🙋 (idempotent)
+POST   /plans/{planId}/purchase              buy by card → Payment Sheet data; plan Incomplete until Stripe's webhook 🙋 (idempotent)
 POST   /members/{gymUserId}/plans            sell at the desk: Cash / BankTransfer  🛎️🧑‍💼👑 (idempotent)
 GET    /me/plans                             my plans here + used / remaining per service (any role)   🙋
 GET    /member-plans/{id}                    details + usage                        plan owner, staff

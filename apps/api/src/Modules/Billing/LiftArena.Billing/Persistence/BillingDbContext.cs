@@ -23,6 +23,8 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<GymPaymentAccount> PaymentAccounts => Set<GymPaymentAccount>();
 
+    public DbSet<StripeCustomer> StripeCustomers => Set<StripeCustomer>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -49,6 +51,11 @@ internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
         builder.Property(p => p.LocationAccess).HasMaxLength(20);
         builder.HasMany(p => p.Entitlements).WithOne().HasForeignKey(e => e.PlanId);
         builder.HasMany(p => p.Locations).WithOne().HasForeignKey(l => l.PlanId);
+        builder.Property(p => p.StripeProductRef).HasMaxLength(64);
+        builder.Property(p => p.StripePriceRef).HasMaxLength(64);
+        builder.Property(p => p.StripePriceKey).HasMaxLength(64);
+        builder.Ignore(p => p.CurrentPriceKey);
+        builder.Ignore(p => p.NeedsStripePrice);
     }
 }
 
@@ -74,6 +81,9 @@ internal sealed class MemberPlanConfiguration : IEntityTypeConfiguration<MemberP
         builder.Property(m => m.Provider).HasMaxLength(20);
         builder.Property(m => m.Status).HasMaxLength(20);
         builder.Property(m => m.CancellationReason).HasMaxLength(500);
+        builder.Property(m => m.StripeSubscriptionRef).HasMaxLength(64);
+        builder.HasIndex(m => m.StripeSubscriptionRef).IsUnique().HasFilter("stripe_subscription_ref IS NOT NULL");
+        builder.Ignore(m => m.IsIncomplete);
     }
 }
 
@@ -104,6 +114,12 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.Method).HasMaxLength(20);
         builder.Property(p => p.Status).HasMaxLength(20);
         builder.Property(p => p.Description).HasMaxLength(200);
+        builder.Property(p => p.StripeInvoiceRef).HasMaxLength(64);
+        builder.Property(p => p.StripePaymentIntentRef).HasMaxLength(64);
+
+        // A Stripe payment is recorded once, however often its webhook arrives (price and joining fee are two kinds).
+        builder.HasIndex(p => new { p.StripeInvoiceRef, p.Kind }).IsUnique().HasFilter("stripe_invoice_ref IS NOT NULL");
+        builder.HasIndex(p => new { p.StripePaymentIntentRef, p.Kind }).IsUnique().HasFilter("stripe_payment_intent_ref IS NOT NULL");
     }
 }
 
@@ -125,5 +141,15 @@ internal sealed class GymPaymentAccountConfiguration : IEntityTypeConfiguration<
         builder.Property(a => a.StripeAccountRef).HasMaxLength(64);
         builder.HasIndex(a => a.StripeAccountRef).IsUnique();
         builder.Ignore(a => a.Status);
+    }
+}
+
+internal sealed class StripeCustomerConfiguration : IEntityTypeConfiguration<StripeCustomer>
+{
+    public void Configure(EntityTypeBuilder<StripeCustomer> builder)
+    {
+        builder.ToTable("stripe_customers");
+        builder.HasKey(c => c.GymUserId);
+        builder.Property(c => c.CustomerRef).HasMaxLength(64);
     }
 }

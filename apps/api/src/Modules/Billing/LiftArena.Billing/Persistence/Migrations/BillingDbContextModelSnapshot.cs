@@ -207,9 +207,30 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<string>("StripeSubscriptionRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_subscription_ref");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "FirstJoiningFee", "LiftArena.Billing.Domain.MemberPlan.FirstJoiningFee#Money", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("bigint")
+                                .HasColumnName("first_joining_fee_amount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character(3)")
+                                .HasColumnName("first_joining_fee_currency")
+                                .IsFixedLength();
+                        });
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Price", "LiftArena.Billing.Domain.MemberPlan.Price#Money", b1 =>
                         {
@@ -235,6 +256,11 @@ namespace LiftArena.Billing.Persistence.Migrations
 
                     b.HasIndex("PlanId")
                         .HasDatabaseName("ix_member_plans_plan_id");
+
+                    b.HasIndex("StripeSubscriptionRef")
+                        .IsUnique()
+                        .HasDatabaseName("ix_member_plans_stripe_subscription_ref")
+                        .HasFilter("stripe_subscription_ref IS NOT NULL");
 
                     b.ToTable("member_plans", "billing");
                 });
@@ -301,6 +327,16 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<string>("StripeInvoiceRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_invoice_ref");
+
+                    b.Property<string>("StripePaymentIntentRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_payment_intent_ref");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -351,6 +387,16 @@ namespace LiftArena.Billing.Persistence.Migrations
 
                     b.HasIndex("GymId", "PaidAt")
                         .HasDatabaseName("ix_payments_gym_id_paid_at");
+
+                    b.HasIndex("StripeInvoiceRef", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_stripe_invoice_ref_kind")
+                        .HasFilter("stripe_invoice_ref IS NOT NULL");
+
+                    b.HasIndex("StripePaymentIntentRef", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_stripe_payment_intent_ref_kind")
+                        .HasFilter("stripe_payment_intent_ref IS NOT NULL");
 
                     b.ToTable("payments", "billing");
                 });
@@ -412,6 +458,21 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
+
+                    b.Property<string>("StripePriceKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_price_key");
+
+                    b.Property<string>("StripePriceRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_price_ref");
+
+                    b.Property<string>("StripeProductRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_product_ref");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -606,6 +667,41 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasName("pk_services");
 
                     b.ToTable("services", "billing");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.StripeCustomer", b =>
+                {
+                    b.Property<Guid>("GymUserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CustomerRef")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("customer_ref");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GymUserId")
+                        .HasName("pk_stripe_customers");
+
+                    b.ToTable("stripe_customers", "billing");
                 });
 
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.InboxMessage", b =>

@@ -318,10 +318,15 @@ erDiagram
         text Interval "Month|Year"
         text Provider "Stripe|Manual"
         text StripeCustomerId
-        text StripeSubscriptionId
+        text StripeSubscriptionRef "card plans: the subscription on the gym's account"
         text Status
         timestamptz CurrentPeriodEnd
         bool CancelAtPeriodEnd
+    }
+    StripeCustomer {
+        uuid GymUserId PK
+        uuid GymId FK
+        text CustomerRef "cus_..., on the gym's connected account"
     }
     GymPaymentAccount {
         uuid GymId PK, FK
@@ -355,8 +360,9 @@ erDiagram
         int MinimumCommitmentMonths
         int MaxFreezeDaysPerYear
         bigint JoiningFee
-        text StripeProductId
-        text StripePriceId
+        text StripeProductRef
+        text StripePriceRef
+        text StripePriceKey "price + interval the Stripe price was made for; changed = new price"
         bool IsActive
     }
     PlanEntitlement {
@@ -380,7 +386,7 @@ erDiagram
         text Provider "Stripe|Manual"
         text StripeSubscriptionId
         bigint Price "snapshot at purchase"
-        text Status "Active|PastDue|Frozen|Cancelled|Expired"
+        text Status "Incomplete|Active|PastDue|Frozen|Cancelled|Expired (Incomplete = card payment not confirmed yet)"
         timestamptz StartedAt
         timestamptz CurrentPeriodStart
         timestamptz CurrentPeriodEnd "or expiry for one-time"
@@ -388,6 +394,7 @@ erDiagram
         bool CancelAtPeriodEnd
         timestamptz CancelledAt
         text CancellationReason
+        bigint FirstJoiningFee "charged with the first card payment, split into its own Payment"
     }
     EntitlementUsage {
         uuid Id PK
@@ -431,8 +438,8 @@ erDiagram
         text Method "Card|Cash|BankTransfer|CardOnFile"
         text Status "Succeeded|Failed|Refunded|PartiallyRefunded"
         bigint RefundedAmount
-        text StripePaymentIntentId
-        text StripeInvoiceId
+        text StripePaymentIntentRef "unique per kind"
+        text StripeInvoiceRef "unique per kind: a webhook records it once"
         uuid RecordedByGymUserId FK "manual payments"
         text Description
         timestamptz CreatedAt

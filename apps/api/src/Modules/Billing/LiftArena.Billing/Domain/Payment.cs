@@ -73,6 +73,11 @@ internal sealed class Payment : Entity, ITenantScoped
 
     public DateTimeOffset PaidAt { get; private set; }
 
+    /// <summary>Card payments: the Stripe invoice (subscriptions) or payment intent (one-time) it came from.</summary>
+    public string? StripeInvoiceRef { get; private set; }
+
+    public string? StripePaymentIntentRef { get; private set; }
+
     public static Payment Manual(
         Guid gymId, Guid gymUserId, Guid memberPlanId, Guid receiptId, Money amount, PaymentKind kind, PaymentMethod method, Guid recordedBy, string description, DateTimeOffset at) =>
         new(gymId, gymUserId, description)
@@ -87,6 +92,32 @@ internal sealed class Payment : Entity, ITenantScoped
             RecordedByGymUserId = recordedBy,
             PaidAt = at,
         };
+
+    internal static Payment ForCard(
+        Guid gymId, Guid gymUserId, Guid memberPlanId, Guid receiptId, Money amount, PaymentKind kind, string description, DateTimeOffset at,
+        string? invoiceRef, string? paymentIntentRef) =>
+        new(gymId, gymUserId, description)
+        {
+            MemberPlanId = memberPlanId,
+            ReceiptId = receiptId,
+            Amount = amount,
+            Kind = kind,
+            Method = PaymentMethod.Card,
+            Status = PaymentStatus.Succeeded,
+            RefundedAmount = Money.Zero(amount.Currency),
+            PaidAt = at,
+            StripeInvoiceRef = invoiceRef,
+            StripePaymentIntentRef = paymentIntentRef,
+        };
+}
+
+internal static class CardPayment
+{
+    /// <summary>A card payment confirmed by Stripe's webhook (#35): never created from what an app says.</summary>
+    public static Payment Create(
+        Guid gymId, Guid gymUserId, Guid memberPlanId, Guid receiptId, Money amount, PaymentKind kind, string description, DateTimeOffset at,
+        string? invoiceRef, string? paymentIntentRef) =>
+        Payment.ForCard(gymId, gymUserId, memberPlanId, receiptId, amount, kind, description, at, invoiceRef, paymentIntentRef);
 }
 
 /// <summary>Internal: Billing's own handler emails the receipt (one per sale or renewal).</summary>

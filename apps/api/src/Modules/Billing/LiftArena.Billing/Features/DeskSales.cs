@@ -112,7 +112,7 @@ internal static class DeskSalesEndpoints
         var startsAt = request.StartsOn is { } later && later > today ? LocalMidnight(later, zone) : now;
 
         // A running plan of the same offer that overlaps the new one: renew that instead.
-        var history = await db.MemberPlans.Where(m => m.GymUserId == gymUserId).ToListAsync(cancellationToken);
+        var history = await db.MemberPlans.Where(m => m.GymUserId == gymUserId && m.Status != MemberPlanStatus.Incomplete).ToListAsync(cancellationToken);
         if (history.Any(m => m.PlanId == plan.Id && m.Status is not (MemberPlanStatus.Cancelled or MemberPlanStatus.Expired) && m.CurrentPeriodEnd > startsAt))
         {
             return BillingErrors.PlanAlreadyActive.ToProblem();
@@ -152,7 +152,7 @@ internal static class DeskSalesEndpoints
     {
         var gymId = tenant.GymId!.Value;
         var now = clock.GetUtcNow();
-        if (await db.MemberPlans.FirstOrDefaultAsync(m => m.Id == id, cancellationToken) is not { } memberPlan)
+        if (await db.MemberPlans.FirstOrDefaultAsync(m => m.Id == id && m.Status != MemberPlanStatus.Incomplete, cancellationToken) is not { } memberPlan)
         {
             return BillingErrors.MemberPlanNotFound.ToProblem();
         }

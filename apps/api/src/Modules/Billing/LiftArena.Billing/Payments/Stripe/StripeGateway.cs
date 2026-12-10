@@ -26,6 +26,16 @@ internal sealed class StripeOptions
 
 internal sealed record ConnectedAccountState(bool ChargesEnabled, bool PayoutsEnabled, bool DetailsSubmitted);
 
+/// <summary>What the Payment Sheet needs: the client secret of the payment to confirm on the phone.</summary>
+internal sealed record CardCheckout(string ObjectRef, string ClientSecret);
+
+/// <summary>A paid invoice of a subscription, as Stripe reports it (amounts in minor units, period of the subscription line).</summary>
+internal sealed record PaidInvoice(
+    string InvoiceRef, string? SubscriptionRef, bool IsPaid, long AmountPaid, string Currency, DateTimeOffset? PeriodStart, DateTimeOffset? PeriodEnd,
+    IReadOnlyDictionary<string, string> Metadata);
+
+internal sealed record PaidIntent(string IntentRef, bool Succeeded, long Amount, string Currency, IReadOnlyDictionary<string, string> Metadata);
+
 /// <summary>
 /// The calls Billing makes to Stripe, behind our own interface (ports and adapters, ADR 0005): handlers and tests don't
 /// depend on Stripe's SDK, and integration tests use a fake instead of the network.
@@ -39,6 +49,31 @@ internal interface IStripeGateway
     Task<Uri> CreateOnboardingLinkAsync(string accountRef, Uri refreshUrl, Uri returnUrl, CancellationToken cancellationToken);
 
     Task<ConnectedAccountState> GetAccountStateAsync(string accountRef, CancellationToken cancellationToken);
+
+    // Everything below runs on the gym's connected account (direct charges).
+    Task<string> CreateCustomerAsync(string accountRef, Guid gymId, Guid gymUserId, string name, string email, CancellationToken cancellationToken);
+
+    Task<string> CreateProductAsync(string accountRef, Guid gymId, Guid planId, string name, CancellationToken cancellationToken);
+
+    /// <summary>A price for the product: recurring (month / year) when <paramref name="interval"/> is set, else one-time.</summary>
+    Task<string> CreatePriceAsync(string accountRef, string productRef, long amount, string currency, string? interval, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A subscription waiting for its first payment (default_incomplete): the Payment Sheet confirms the first invoice. A
+    /// joining fee is added to that first invoice only.
+    /// </summary>
+    Task<CardCheckout> CreateSubscriptionAsync(
+        string accountRef, string customerRef, string priceRef, long joiningFee, string currency, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
+        CancellationToken cancellationToken);
+
+    Task<CardCheckout> CreatePaymentIntentAsync(
+        string accountRef, string customerRef, long amount, string currency, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
+        CancellationToken cancellationToken);
+
+    /// <summary>Read back from Stripe with this SDK's API version, so handlers never depend on a webhook's payload shape.</summary>
+    Task<PaidInvoice> GetInvoiceAsync(string accountRef, string invoiceRef, CancellationToken cancellationToken);
+
+    Task<PaidIntent> GetPaymentIntentAsync(string accountRef, string intentRef, CancellationToken cancellationToken);
 }
 
 /// <summary>Stripe.net calls. Only constructed when a secret key is configured.</summary>
@@ -89,10 +124,119 @@ internal sealed class StripeGateway(IOptions<StripeOptions> options) : IStripeGa
         var account = await new AccountService(_client).GetAsync(accountRef, cancellationToken: cancellationToken);
         return new ConnectedAccountState(account.ChargesEnabled, account.PayoutsEnabled, account.DetailsSubmitted);
     }
+
+    public async Task<string> CreateCustomerAsync(string accountRef, Guid gymId, Guid gymUserId, string name, string email, CancellationToken cancellationToken)
+    {
+        var customer = await new CustomerService(_client).CreateAsync(
+            new CustomerCreateOptions
+            {
+                Name = name,
+                Email = email,
+                Metadata = new Dictionary<string, string> { [StripeMetadata.GymId] = gymId.ToString(), [StripeMetadata.GymUserId] = gymUserId.ToString() },
+            },
+            On(accountRef, $"customer-{gymUserId}"),
+            cancellationToken);
+        return customer.Id;
+    }
+
+    public async Task<string> CreateProductAsync(string accountRef, Guid gymId, Guid planId, string name, CancellationToken cancellationToken)
+    {
+        var product = await new ProductService(_client).CreateAsync(
+            new ProductCreateOptions { Name = name, Metadata = new Dictionary<string, string> { [StripeMetadata.GymId] = gymId.ToString(), [StripeMetadata.PlanId] = planId.ToString() } },
+            On(accountRef, $"product-{planId}"),
+            cancellationToken);
+        return product.Id;
+    }
+
+    public async Task<string> CreatePriceAsync(string accountRef, string productRef, long amount, string currency, string? interval, CancellationToken cancellationToken)
+    {
+        var price = await new PriceService(_client).CreateAsync(
+            new PriceCreateOptions
+            {
+                Product = productRef,
+                UnitAmount = amount,
+                Currency = currency.ToLowerInvariant(),
+                Recurring = interval is null ? null : new PriceRecurringOptions { Interval = interval },
+            },
+            On(accountRef, $"price-{productRef}-{amount}-{currency}-{interval ?? "once"}"),
+            cancellationToken);
+        return price.Id;
+    }
+
+    public async Task<CardCheckout> CreateSubscriptionAsync(
+        string accountRef, string customerRef, string priceRef, long joiningFee, string currency, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        var options = new SubscriptionCreateOptions
+        {
+            Customer = customerRef,
+            Items = [new SubscriptionItemOptions { Price = priceRef }],
+            PaymentBehavior = "default_incomplete", // the Payment Sheet confirms the first invoice
+            PaymentSettings = new SubscriptionPaymentSettingsOptions { SaveDefaultPaymentMethod = "on_subscription" },
+            Metadata = new Dictionary<string, string>(metadata),
+            Expand = ["latest_invoice.confirmation_secret"],
+        };
+        if (joiningFee > 0)
+        {
+            options.AddInvoiceItems = [new SubscriptionAddInvoiceItemOptions { PriceData = new SubscriptionAddInvoiceItemPriceDataOptions { Currency = currency.ToLowerInvariant(), UnitAmount = joiningFee, Product = await JoiningFeeProductAsync(accountRef, cancellationToken) } }];
+        }
+
+        var subscription = await new SubscriptionService(_client).CreateAsync(options, On(accountRef, idempotencyKey), cancellationToken);
+        return new CardCheckout(subscription.Id, subscription.LatestInvoice.ConfirmationSecret.ClientSecret);
+    }
+
+    public async Task<CardCheckout> CreatePaymentIntentAsync(
+        string accountRef, string customerRef, long amount, string currency, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        var intent = await new PaymentIntentService(_client).CreateAsync(
+            new PaymentIntentCreateOptions
+            {
+                Customer = customerRef,
+                Amount = amount,
+                Currency = currency.ToLowerInvariant(),
+                AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions { Enabled = true },
+                Metadata = new Dictionary<string, string>(metadata),
+            },
+            On(accountRef, idempotencyKey),
+            cancellationToken);
+        return new CardCheckout(intent.Id, intent.ClientSecret);
+    }
+
+    public async Task<PaidInvoice> GetInvoiceAsync(string accountRef, string invoiceRef, CancellationToken cancellationToken)
+    {
+        var invoice = await new InvoiceService(_client).GetAsync(invoiceRef, null, On(accountRef), cancellationToken);
+        var details = invoice.Parent?.SubscriptionDetails;
+        var line = invoice.Lines?.Data?.FirstOrDefault(l => l.Parent?.SubscriptionItemDetails is not null) ?? invoice.Lines?.Data?.FirstOrDefault();
+        return new PaidInvoice(
+            invoice.Id, details?.SubscriptionId, invoice.Status == "paid", invoice.AmountPaid, invoice.Currency.ToUpperInvariant(),
+            line?.Period?.Start is { } start ? new DateTimeOffset(start, TimeSpan.Zero) : null,
+            line?.Period?.End is { } end ? new DateTimeOffset(end, TimeSpan.Zero) : null,
+            details?.Metadata ?? new Dictionary<string, string>());
+    }
+
+    public async Task<PaidIntent> GetPaymentIntentAsync(string accountRef, string intentRef, CancellationToken cancellationToken)
+    {
+        var intent = await new PaymentIntentService(_client).GetAsync(intentRef, null, On(accountRef), cancellationToken);
+        return new PaidIntent(intent.Id, intent.Status == "succeeded", intent.Amount, intent.Currency.ToUpperInvariant(), intent.Metadata ?? new Dictionary<string, string>());
+    }
+
+    /// <summary>One "Joining fee" product per connected account (the idempotency key makes repeated calls return the same one).</summary>
+    private async Task<string> JoiningFeeProductAsync(string accountRef, CancellationToken cancellationToken) =>
+        (await new ProductService(_client).CreateAsync(new ProductCreateOptions { Name = "Joining fee" }, On(accountRef, $"joining-fee-product-{accountRef}"), cancellationToken)).Id;
+
+    /// <summary>A call made on the gym's connected account (Stripe-Account header), optionally idempotent.</summary>
+    private static RequestOptions On(string accountRef, string? idempotencyKey = null) => new() { StripeAccount = accountRef, IdempotencyKey = idempotencyKey };
 }
 
 /// <summary>Metadata keys LiftArena puts on Stripe objects, so a webhook event can be traced back to a gym.</summary>
 internal static class StripeMetadata
 {
     public const string GymId = "gym_id";
+    public const string GymUserId = "gym_user_id";
+    public const string PlanId = "plan_id";
+    public const string MemberPlanId = "member_plan_id";
+
+    /// <summary>"one_time" on a payment intent that pays a whole purchase (subscription invoices' intents don't have it).</summary>
+    public const string Purchase = "purchase";
 }

@@ -43,6 +43,9 @@ public static class Permissions
     /// <summary>A person's own plans and what's left of them (members included).</summary>
     public const string OwnPlansRead = "OwnPlans.Read";
 
+    /// <summary>Buy an offer for oneself by card (#35): anyone who is a member at the gym.</summary>
+    public const string PlansPurchase = "Plans.Purchase";
+
     /// <summary>Writing and publishing the gym's waiver: Owner only (it's a legal document of the business).</summary>
     public const string WaiverManage = "Waiver.Manage";
 
@@ -91,6 +94,7 @@ public static class RolePermissions
         [Permissions.CatalogRead] = Staff,
         [Permissions.CatalogManage] = Management,
         [Permissions.OwnPlansRead] = Everyone,
+        [Permissions.PlansPurchase] = Everyone,
         [Permissions.WaiverManage] = OwnerOnly,
         [Permissions.WaiverSign] = Everyone,
         [Permissions.OwnCheckInCode] = Everyone,

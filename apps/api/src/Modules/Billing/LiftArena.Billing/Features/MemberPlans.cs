@@ -49,7 +49,7 @@ internal static class MemberPlanEndpoints
     private static async Task<Results<Ok<MemberPlanResponse>, ProblemHttpResult>> GetAsync(
         Guid id, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var plan = await db.MemberPlans.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+        var plan = await db.MemberPlans.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id && m.Status != MemberPlanStatus.Incomplete, cancellationToken);
 
         // Someone else's plan looks exactly like a missing one, unless the caller works at the desk.
         if (plan is null || (plan.GymUserId != tenant.GymUserId && !tenant.HasPermission(Permissions.MembersRead)))
@@ -65,7 +65,10 @@ internal static class MemberPlanEndpoints
     internal static async Task<List<MemberPlanResponse>> ForMemberAsync(
         BillingDbContext db, ITenancyApi tenancy, Guid gymId, Guid gymUserId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var memberPlans = await db.MemberPlans.AsNoTracking().Where(m => m.GymUserId == gymUserId).OrderByDescending(m => m.StartedAt).ToListAsync(cancellationToken);
+        // Card purchases still waiting for Stripe (Incomplete) aren't plans yet: not listed.
+        var memberPlans = await db.MemberPlans.AsNoTracking()
+            .Where(m => m.GymUserId == gymUserId && m.Status != MemberPlanStatus.Incomplete)
+            .OrderByDescending(m => m.StartedAt).ToListAsync(cancellationToken);
         var planIds = memberPlans.Select(m => m.PlanId).Distinct().ToList();
         var offers = await db.Plans.AsNoTracking().Include(p => p.Entitlements).Where(p => planIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
         var services = await db.Services.AsNoTracking().ToDictionaryAsync(s => s.Id, cancellationToken);
