@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { setupApi } from '@/lib/api';
 import { i18n } from '@/lib/i18n';
 import { MembershipCard } from '@/components/MembershipCard';
@@ -31,10 +32,12 @@ describe('membership card', () => {
     expect(screen.queryByText(/Gym access:/)).not.toBeOnTheScreen(); // unlimited: nothing to count
   });
 
-  it('says where to get a membership when there is none', async () => {
+  it('says where to get a membership when there is none, and leads to the offers', async () => {
     fakeApi(on('GET', '/api/v1/gyms/g-1/me/plans', { status: 200, body: [] }));
     await renderScreen(<MembershipCard gymId="g-1" />);
 
-    expect(await screen.findByText(/You can buy one at the reception/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Buy one here or at the reception/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'See offers' }));
+    expect(router.push).toHaveBeenCalledWith('/offers');
   });
 });

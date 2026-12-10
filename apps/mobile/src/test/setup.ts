@@ -21,4 +21,10 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+// Stripe's native SDK (Payment Sheet): tests decide what the sheet answers.
+jest.mock('@stripe/stripe-react-native', () => ({
+  initStripe: jest.fn(() => Promise.resolve()),
+  initPaymentSheet: jest.fn(() => Promise.resolve({})),
+  presentPaymentSheet: jest.fn(() => Promise.resolve({})),
+}));
 jest.mock('expo-image-manipulator', () => ({ ImageManipulator: { manipulate: jest.fn() }, SaveFormat: { JPEG: 'jpeg' } }));
