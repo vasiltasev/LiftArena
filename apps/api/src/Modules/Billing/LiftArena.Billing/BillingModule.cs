@@ -44,6 +44,7 @@ public static class BillingModule
         PaymentsListEndpoint.Map(groups.Gym);
         PaymentAccountEndpoints.Map(groups.Gym);
         CardPurchaseEndpoints.Map(groups.Gym);
+        PromoCodeEndpoints.Map(groups.Gym);
         StripeWebhookEndpoint.Map(groups.Webhooks);
         return groups;
     }

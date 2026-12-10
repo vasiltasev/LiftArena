@@ -29,6 +29,16 @@ internal static class BillingErrors
     public static readonly Error AlreadyHavePlan =
         Error.Conflict("billing.already_have_plan", "You already have this offer.");
 
+    public static readonly Error PromoInvalid = Error.Validation("billing.promo_invalid", "This promo code isn't valid for this offer.");
+
+    public static readonly Error PromoUsedUp = Error.Conflict("billing.promo_used_up", "This promo code has been used up.");
+
+    public static readonly Error PromoAlreadyUsed = Error.Conflict("billing.promo_already_used", "You've already used this promo code.");
+
+    public static readonly Error PromoCodeTaken = Error.Conflict("billing.promo_code_taken", "This gym already has a promo code with that name.");
+
+    public static readonly Error PromoCodeNotFound = Error.NotFound("billing.promo_code_not_found", "No such promo code.");
+
     public static readonly Error PlanAlreadyActive = Error.Conflict("billing.plan_already_active", "This member already has this offer. Renew it instead.");
 
     /// <summary>Only recurring plans paid at the desk are renewed by hand; one-time offers are sold again.</summary>

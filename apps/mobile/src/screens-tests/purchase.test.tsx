@@ -68,6 +68,34 @@ describe('buying an offer by card', () => {
     expect(screen.queryByText(/canceled/)).toBeNull();
   });
 
+  it('a promo code is priced by the server and sent with the purchase', async () => {
+    let purchaseBody: unknown;
+    fakeApi(
+      on('GET', '/api/v1/public/gyms/iron-peak/offers', { status: 200, body: [offer] }),
+      on('GET', '/api/v1/gyms/g-1/plans/p-1/quote', (request) =>
+        new URL(request.url).searchParams.get('promoCode') === 'SPRING'
+          ? { status: 200, body: { price: mkd(1800), discountedPrice: mkd(1440), joiningFee: mkd(500), firstPayment: mkd(1940), promoDuration: 'Repeating', promoDurationMonths: 3 } }
+          : { status: 400, body: { status: 400, code: 'billing.promo_invalid' } }),
+      on('POST', '/api/v1/gyms/g-1/plans/p-1/purchase', (request) => {
+        purchaseBody = request.body;
+        return { status: 200, body: checkout };
+      }),
+    );
+    await renderScreen(<OfferDetail />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Have a promo code?' }));
+    await fireEvent.changeText(screen.getByLabelText('Promo code'), 'NOPE');
+    await fireEvent.press(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText("This promo code isn't valid for this offer.")).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText('Promo code'), 'SPRING');
+    await fireEvent.press(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText(/For the first 3 months, then the normal price/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^Pay .*1[.,]940/ }));
+
+    await waitFor(() => expect(purchaseBody).toEqual({ promoCode: 'SPRING' }));
+  });
+
   it('a gym without card payments says to pay at the reception', async () => {
     fakeApi(
       on('GET', '/api/v1/public/gyms/iron-peak/offers', { status: 200, body: [offer] }),

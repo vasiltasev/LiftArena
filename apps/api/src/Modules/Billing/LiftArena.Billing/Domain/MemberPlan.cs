@@ -79,6 +79,9 @@ internal sealed class MemberPlan : Entity, ITenantScoped
     /// <summary>The joining fee charged with the first payment (0 = none): split into its own Payment row when it's paid.</summary>
     public Money FirstJoiningFee { get; private set; }
 
+    /// <summary>The promo code used for this purchase (#35), if any. Counts towards the code's limit once the plan is paid.</summary>
+    public Guid? PromoCodeId { get; private set; }
+
     public bool IsIncomplete => Status == MemberPlanStatus.Incomplete;
 
     /// <summary>A purchase starting at <paramref name="startsAt"/>, for one billing period (recurring) or its validity (one-time).</summary>
@@ -100,11 +103,12 @@ internal sealed class MemberPlan : Entity, ITenantScoped
     }
 
     /// <summary>A card purchase (#35): waits as Incomplete until Stripe's paid webhook calls <see cref="ActivateByCard"/>.</summary>
-    public static MemberPlan StartByCard(Guid gymId, Guid gymUserId, Plan plan, Money joiningFee, DateTimeOffset at)
+    public static MemberPlan StartByCard(Guid gymId, Guid gymUserId, Plan plan, Money joiningFee, DateTimeOffset at, Guid? promoCodeId = null)
     {
         var memberPlan = Start(gymId, gymUserId, plan, PaymentProviderKind.Stripe, at);
         memberPlan.Status = MemberPlanStatus.Incomplete;
         memberPlan.FirstJoiningFee = joiningFee;
+        memberPlan.PromoCodeId = promoCodeId;
         return memberPlan;
     }
 

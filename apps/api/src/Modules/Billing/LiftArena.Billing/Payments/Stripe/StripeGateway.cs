@@ -63,8 +63,12 @@ internal interface IStripeGateway
     /// joining fee is added to that first invoice only.
     /// </summary>
     Task<CardCheckout> CreateSubscriptionAsync(
-        string accountRef, string customerRef, string priceRef, long joiningFee, string currency, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
-        CancellationToken cancellationToken);
+        string accountRef, string customerRef, string priceRef, long joiningFee, string currency, string? couponRef, IReadOnlyDictionary<string, string> metadata,
+        string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>A coupon on the gym's account for a promo code: percent or amount off, once / for N months / forever.</summary>
+    Task<string> CreateCouponAsync(
+        string accountRef, Guid promoCodeId, string name, int? percentOff, long? amountOff, string currency, string duration, int? durationMonths, CancellationToken cancellationToken);
 
     Task<CardCheckout> CreatePaymentIntentAsync(
         string accountRef, string customerRef, long amount, string currency, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
@@ -164,13 +168,14 @@ internal sealed class StripeGateway(IOptions<StripeOptions> options) : IStripeGa
     }
 
     public async Task<CardCheckout> CreateSubscriptionAsync(
-        string accountRef, string customerRef, string priceRef, long joiningFee, string currency, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
-        CancellationToken cancellationToken)
+        string accountRef, string customerRef, string priceRef, long joiningFee, string currency, string? couponRef, IReadOnlyDictionary<string, string> metadata,
+        string idempotencyKey, CancellationToken cancellationToken)
     {
         var options = new SubscriptionCreateOptions
         {
             Customer = customerRef,
-            Items = [new SubscriptionItemOptions { Price = priceRef }],
+            // The discount sits on the offer's item only, so the joining fee (a separate one-off item) is never discounted.
+            Items = [new SubscriptionItemOptions { Price = priceRef, Discounts = couponRef is null ? null : [new SubscriptionItemDiscountOptions { Coupon = couponRef }] }],
             PaymentBehavior = "default_incomplete", // the Payment Sheet confirms the first invoice
             PaymentSettings = new SubscriptionPaymentSettingsOptions { SaveDefaultPaymentMethod = "on_subscription" },
             Metadata = new Dictionary<string, string>(metadata),
@@ -183,6 +188,24 @@ internal sealed class StripeGateway(IOptions<StripeOptions> options) : IStripeGa
 
         var subscription = await new SubscriptionService(_client).CreateAsync(options, On(accountRef, idempotencyKey), cancellationToken);
         return new CardCheckout(subscription.Id, subscription.LatestInvoice.ConfirmationSecret.ClientSecret);
+    }
+
+    public async Task<string> CreateCouponAsync(
+        string accountRef, Guid promoCodeId, string name, int? percentOff, long? amountOff, string currency, string duration, int? durationMonths, CancellationToken cancellationToken)
+    {
+        var coupon = await new CouponService(_client).CreateAsync(
+            new CouponCreateOptions
+            {
+                Name = name,
+                PercentOff = percentOff,
+                AmountOff = percentOff is null ? amountOff : null,
+                Currency = percentOff is null ? currency.ToLowerInvariant() : null,
+                Duration = duration,
+                DurationInMonths = durationMonths,
+            },
+            On(accountRef, $"coupon-{promoCodeId}"),
+            cancellationToken);
+        return coupon.Id;
     }
 
     public async Task<CardCheckout> CreatePaymentIntentAsync(

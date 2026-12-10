@@ -15,7 +15,9 @@ internal sealed class FakeStripe : IStripeGateway
 
     public ConnectedAccountState State { get; set; } = new(false, false, false);
 
-    public ConcurrentDictionary<string, (string Account, string Customer, string Price, long JoiningFee, IReadOnlyDictionary<string, string> Metadata)> Subscriptions { get; } = new();
+    public ConcurrentDictionary<string, (string Account, string Customer, string Price, long JoiningFee, string? Coupon, IReadOnlyDictionary<string, string> Metadata)> Subscriptions { get; } = new();
+
+    public List<(Guid PromoCodeId, int? PercentOff, long? AmountOff, string Duration, int? Months)> Coupons { get; } = [];
 
     public ConcurrentDictionary<string, (string Account, long Amount, IReadOnlyDictionary<string, string> Metadata)> Intents { get; } = new();
 
@@ -57,12 +59,19 @@ internal sealed class FakeStripe : IStripeGateway
     }
 
     public Task<CardCheckout> CreateSubscriptionAsync(
-        string accountRef, string customerRef, string priceRef, long joiningFee, string currency, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
-        CancellationToken cancellationToken)
+        string accountRef, string customerRef, string priceRef, long joiningFee, string currency, string? couponRef, IReadOnlyDictionary<string, string> metadata,
+        string idempotencyKey, CancellationToken cancellationToken)
     {
         var id = $"sub_{idempotencyKey}";
-        Subscriptions[id] = (accountRef, customerRef, priceRef, joiningFee, new Dictionary<string, string>(metadata));
+        Subscriptions[id] = (accountRef, customerRef, priceRef, joiningFee, couponRef, new Dictionary<string, string>(metadata));
         return Task.FromResult(new CardCheckout(id, $"pi_secret_{id}"));
+    }
+
+    public Task<string> CreateCouponAsync(
+        string accountRef, Guid promoCodeId, string name, int? percentOff, long? amountOff, string currency, string duration, int? durationMonths, CancellationToken cancellationToken)
+    {
+        Coupons.Add((promoCodeId, percentOff, amountOff, duration, durationMonths));
+        return Task.FromResult($"coupon_{promoCodeId:N}");
     }
 
     public Task<CardCheckout> CreatePaymentIntentAsync(

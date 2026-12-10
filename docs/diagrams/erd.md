@@ -395,6 +395,7 @@ erDiagram
         timestamptz CancelledAt
         text CancellationReason
         bigint FirstJoiningFee "charged with the first card payment, split into its own Payment"
+        uuid PromoCodeId FK "card purchases with a promo code"
     }
     EntitlementUsage {
         uuid Id PK
@@ -452,9 +453,10 @@ erDiagram
         bigint AmountOff
         text Duration "Once|Repeating|Forever"
         int DurationMonths
-        int MaxRedemptions
+        int MaxRedemptions "counted from paid purchases (MemberPlan.PromoCodeId)"
         timestamptz ExpiresAt
-        text StripeCouponId
+        bool IsActive "switched off, never deleted"
+        text StripeCouponRef "coupon on the gym's connected account, made at first use"
     }
     PromoCodePlan {
         uuid PromoCodeId PK, FK
