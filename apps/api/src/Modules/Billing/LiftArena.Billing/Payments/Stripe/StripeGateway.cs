@@ -118,37 +118,54 @@ internal sealed class StripeGateway(IOptions<StripeOptions> options) : IStripeGa
 
     public async Task<string> CreateConnectedAccountAsync(Guid gymId, string gymName, string? email, CancellationToken cancellationToken)
     {
-        // Controller properties instead of the deprecated account "type": the gym gets its own full Stripe dashboard,
-        // pays Stripe's fees itself, Stripe collects the identity requirements (hosted onboarding) and carries the
-        // payment losses. That is what Stripe calls a Standard-like account; LiftArena takes no application fee.
-        var account = await new AccountService(_client).CreateAsync(
-            new AccountCreateOptions
+        // Accounts v2 (Stripe refuses v1 account creation for new Connect platforms). Same arrangement as before: the gym
+        // gets its own full Stripe dashboard, pays Stripe's fees itself, Stripe carries payment losses and collects the
+        // identity requirements in its hosted onboarding. LiftArena takes no application fee. The country is the
+        // platform's own (in test mode a gym in North Macedonia can't have a Stripe account of its own country).
+        var platform = await new AccountService(_client).GetSelfAsync(cancellationToken: cancellationToken);
+        var account = await _client.V2.Core.Accounts.CreateAsync(
+            new global::Stripe.V2.Core.AccountCreateOptions
             {
-                Email = email,
-                BusinessProfile = new AccountBusinessProfileOptions { Name = gymName },
-                Controller = new AccountControllerOptions
+                DisplayName = gymName,
+                ContactEmail = email,
+                Dashboard = "full",
+                Identity = new global::Stripe.V2.Core.AccountCreateIdentityOptions { Country = platform.Country?.ToLowerInvariant() },
+                Defaults = new global::Stripe.V2.Core.AccountCreateDefaultsOptions
                 {
-                    StripeDashboard = new AccountControllerStripeDashboardOptions { Type = "full" },
-                    Fees = new AccountControllerFeesOptions { Payer = "account" },
-                    Losses = new AccountControllerLossesOptions { Payments = "stripe" },
-                    RequirementCollection = "stripe",
+                    Responsibilities = new global::Stripe.V2.Core.AccountCreateDefaultsResponsibilitiesOptions { FeesCollector = "stripe", LossesCollector = "stripe" },
+                },
+                Configuration = new global::Stripe.V2.Core.AccountCreateConfigurationOptions
+                {
+                    Merchant = new global::Stripe.V2.Core.AccountCreateConfigurationMerchantOptions
+                    {
+                        Capabilities = new global::Stripe.V2.Core.AccountCreateConfigurationMerchantCapabilitiesOptions
+                        {
+                            CardPayments = new global::Stripe.V2.Core.AccountCreateConfigurationMerchantCapabilitiesCardPaymentsOptions { Requested = true },
+                        },
+                    },
                 },
                 Metadata = new Dictionary<string, string> { [StripeMetadata.GymId] = gymId.ToString() },
             },
-            new RequestOptions { IdempotencyKey = $"connect-account-{gymId}" },
+            new RequestOptions { IdempotencyKey = $"connect-account-v2-{gymId}" },
             cancellationToken);
         return account.Id;
     }
 
     public async Task<Uri> CreateOnboardingLinkAsync(string accountRef, Uri refreshUrl, Uri returnUrl, CancellationToken cancellationToken)
     {
-        var link = await new AccountLinkService(_client).CreateAsync(
-            new AccountLinkCreateOptions
+        var link = await _client.V2.Core.AccountLinks.CreateAsync(
+            new global::Stripe.V2.Core.AccountLinkCreateOptions
             {
                 Account = accountRef,
-                RefreshUrl = refreshUrl.ToString(),
-                ReturnUrl = returnUrl.ToString(),
-                Type = "account_onboarding",
+                UseCase = new global::Stripe.V2.Core.AccountLinkCreateUseCaseOptions
+                {
+                    Type = "account_onboarding",
+                    AccountOnboarding = new global::Stripe.V2.Core.AccountLinkCreateUseCaseAccountOnboardingOptions
+                    {
+                        RefreshUrl = refreshUrl.ToString(),
+                        ReturnUrl = returnUrl.ToString(),
+                    },
+                },
             },
             cancellationToken: cancellationToken);
         return new Uri(link.Url);
@@ -156,8 +173,17 @@ internal sealed class StripeGateway(IOptions<StripeOptions> options) : IStripeGa
 
     public async Task<ConnectedAccountState> GetAccountStateAsync(string accountRef, CancellationToken cancellationToken)
     {
-        var account = await new AccountService(_client).GetAsync(accountRef, cancellationToken: cancellationToken);
-        return new ConnectedAccountState(account.ChargesEnabled, account.PayoutsEnabled, account.DetailsSubmitted);
+        var account = await _client.V2.Core.Accounts.GetAsync(
+            accountRef,
+            new global::Stripe.V2.Core.AccountGetOptions { Include = ["configuration.merchant", "requirements"] },
+            cancellationToken: cancellationToken);
+        var capabilities = account.Configuration?.Merchant?.Capabilities;
+        var charges = capabilities?.CardPayments?.Status == "active";
+        var payouts = capabilities?.StripeBalance?.Payouts?.Status == "active";
+
+        // "Details submitted": nothing left that the gym itself has to provide (Stripe may still be reviewing).
+        var waitingForGym = account.Requirements?.Entries?.Any(e => e.AwaitingActionFrom == "user") ?? true;
+        return new ConnectedAccountState(charges, payouts, charges || !waitingForGym);
     }
 
     public async Task<string> CreateCustomerAsync(string accountRef, Guid gymId, Guid gymUserId, string name, string email, CancellationToken cancellationToken)

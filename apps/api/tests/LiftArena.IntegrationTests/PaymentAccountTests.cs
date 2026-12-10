@@ -84,6 +84,17 @@ public sealed class PaymentAccountTests(DatabaseFixture fixture) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_request_Stripe_refuses_becomes_a_translatable_error_not_a_crash()
+    {
+        var gym = await TestData.CreateGymAsync(Admin);
+        var owner = Client((await TestData.AddPersonAsync(Admin, gym, roles: ["Owner"])).UserId);
+        _stripe.RefuseAccounts = new StripeException("Stripe no longer recommends Accounts v1 for new Connect integrations.");
+
+        (await owner.PostAsync(new Uri($"/api/v1/gyms/{gym}/payments/connect", UriKind.Relative), null, Ct))
+            .ShouldBeProblem(HttpStatusCode.BadGateway, "billing.stripe_error");
+    }
+
+    [Fact]
     public async Task Unsigned_or_forged_webhooks_are_refused_and_stored_nowhere()
     {
         var gym = await TestData.CreateGymAsync(Admin);

@@ -15,6 +15,9 @@ internal sealed class FakeStripe : IStripeGateway, IPlatformStripeGateway
 
     public ConnectedAccountState State { get; set; } = new(false, false, false);
 
+    /// <summary>Set to make the next connected-account creation fail the way Stripe refuses a request.</summary>
+    public Exception? RefuseAccounts { get; set; }
+
     public ConcurrentDictionary<string, (string Account, string Customer, string Price, long JoiningFee, string? Coupon, IReadOnlyDictionary<string, string> Metadata)> Subscriptions { get; } = new();
 
     public List<(Guid PromoCodeId, int? PercentOff, long? AmountOff, string Duration, int? Months)> Coupons { get; } = [];
@@ -57,6 +60,11 @@ internal sealed class FakeStripe : IStripeGateway, IPlatformStripeGateway
 
     public Task<string> CreateConnectedAccountAsync(Guid gymId, string gymName, string? email, CancellationToken cancellationToken)
     {
+        if (RefuseAccounts is { } refusal)
+        {
+            throw refusal;
+        }
+
         AccountsCreated.Add(gymId);
         return Task.FromResult($"acct_{gymId:N}");
     }

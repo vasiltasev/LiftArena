@@ -1022,7 +1022,8 @@
       "platform_already_subscribed": "You already pay by card. Change the plan in the billing portal.",
       "platform_no_customer": "Choose a plan first.",
       "platform_gym_not_found": "This gym doesn't exist.",
-      "platform_paid_until_invalid": "The paid-until day can't be in the past."
+      "platform_paid_until_invalid": "The paid-until day can't be in the past.",
+      "stripe_error": "Stripe didn't accept the request. Try again in a moment; if it keeps happening, contact LiftArena."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",
