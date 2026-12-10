@@ -725,7 +725,7 @@
     },
     "membership": {
       "title": "Your membership",
-      "none": "No active membership yet. You can buy one at the reception.",
+      "none": "No active membership. Buy one here or at the reception.",
       "left_one": "{{count}} of {{total}} left",
       "left_other": "{{count}} of {{total}} left"
     },
@@ -746,6 +746,41 @@
       "resetTitle": "Reset your QR code?",
       "resetBody": "Do this if you lost your phone or got a new one. Codes from the old one stop working.",
       "resetConfirm": "Reset"
+    },
+    "offers": {
+      "title": "Offers",
+      "see": "See offers",
+      "none": "This gym has no offers in the app yet. Ask at the reception.",
+      "includes": "What's included",
+      "unlimited": "unlimited",
+      "total_one": "{{count}} in total",
+      "total_other": "{{count}} in total",
+      "perDay_one": "{{count}} a day",
+      "perDay_other": "{{count}} a day",
+      "perWeek_one": "{{count}} a week",
+      "perWeek_other": "{{count}} a week",
+      "perMonth_one": "{{count}} a month",
+      "perMonth_other": "{{count}} a month",
+      "joiningFee": "Plus a one-time joining fee of {{amount}} with the first payment.",
+      "commitment_one": "Minimum {{count}} month before you can cancel.",
+      "commitment_other": "Minimum {{count}} months before you can cancel.",
+      "renews": "Renews automatically with your card. You can cancel any time; it ends with the paid period.",
+      "buy": "Pay {{amount}}",
+      "activatingTitle": "Payment received",
+      "activatingBody": "Activating your membership. This takes a few seconds.",
+      "activeTitle": "You're in!",
+      "activeBody": "Your membership is active. Show your QR code at the reception.",
+      "backHome": "Back to Home"
+    },
+    "payments": {
+      "title": "My payments",
+      "none": "No payments yet.",
+      "methods": {
+        "Card": "Card",
+        "Cash": "Cash",
+        "BankTransfer": "Bank transfer",
+        "CardOnFile": "Saved card"
+      }
     }
   },
   "errors": {

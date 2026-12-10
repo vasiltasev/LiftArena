@@ -11,11 +11,11 @@ import {
   useGetPublicGym,
   useGetPublicOffers,
   type DayHoursDto,
-  type PublicOfferResponse,
 } from '@liftarena/shared/api';
-import { formatMoney, type Language } from '@liftarena/shared/format';
+import type { Language } from '@liftarena/shared/format';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { OfferCard } from '@/components/OfferCard';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { reachableStorageUrl } from '@/lib/env';
@@ -104,7 +104,7 @@ export default function GymPreview() {
             {t('gymPage.offers')}
           </Text>
           {offers.data.map((offer) => (
-            <Offer key={offer.id} offer={offer} language={language} />
+            <OfferCard key={offer.id} offer={offer} language={language} />
           ))}
         </View>
       )}
@@ -122,22 +122,6 @@ export default function GymPreview() {
         </View>
       ))}
     </Screen>
-  );
-}
-
-function Offer({ offer, language }: { offer: PublicOfferResponse; language: Language }) {
-  const { t } = useTranslation();
-  return (
-    <View className="gap-1 rounded-lg border border-border bg-surface p-4">
-      <Text className="font-inter-semibold text-base text-foreground">{offer.name}</Text>
-      <Text className="font-inter-bold text-xl text-foreground">{formatMoney(offer.price, language)}</Text>
-      <Text className="font-inter text-sm text-muted-foreground">
-        {offer.billingType === 'Recurring'
-          ? t(offer.interval === 'Year' ? 'gymPage.everyYear' : 'gymPage.everyMonth')
-          : t('gymPage.validDays', { count: offer.validityDays ?? 0 })}
-      </Text>
-      <Text className="font-inter text-sm text-foreground">{offer.entitlements.map((e) => e.serviceName).join(' · ')}</Text>
-    </View>
   );
 }
 

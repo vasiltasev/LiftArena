@@ -1,8 +1,10 @@
+import { router } from 'expo-router';
 import { CreditCard } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import { useGetMyPlans, type MemberPlanResponse } from '@liftarena/shared/api';
 import { formatDate, type Language } from '@liftarena/shared/format';
+import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -10,8 +12,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 const current = (plan: MemberPlanResponse) => plan.status === 'Active' || plan.status === 'PastDue' || plan.status === 'Frozen';
 
 /**
- * "Your membership" on Home (#32): what the member has, until when, and what's left. Read-only; buying, freezing and
- * cancelling come with #35 / #36. Without a plan it says where to get one (the reception, until card payments exist).
+ * "Your membership" on Home (#32): what the member has, until when, and what's left, with a way to the gym's offers
+ * (buying by card, #35). Freezing and cancelling come with #36.
  */
 export function MembershipCard({ gymId }: { gymId: string }) {
   const { t, i18n } = useTranslation();
@@ -30,6 +32,11 @@ export function MembershipCard({ gymId }: { gymId: string }) {
       </View>
       {plans.isError && <ErrorMessage error={plans.error} onRetry={() => void plans.refetch()} />}
       {plans.data && mine.length === 0 && <Text className="font-inter text-base text-muted-foreground">{t('mobile.membership.none')}</Text>}
+      {plans.data && (
+        <Button variant={mine.length === 0 ? 'primary' : 'outline'} onPress={() => router.push('/offers')}>
+          {t('mobile.offers.see')}
+        </Button>
+      )}
       {mine.map((plan) => (
         <View key={plan.id} className="gap-1">
           <View className="flex-row items-center justify-between gap-2">
