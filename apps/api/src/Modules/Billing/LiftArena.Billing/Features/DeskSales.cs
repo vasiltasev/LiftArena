@@ -20,12 +20,13 @@ internal sealed record SellPlanRequest(Guid PlanId, PaymentMethod Method, DateOn
 
 internal sealed record RenewPlanRequest(PaymentMethod Method);
 
+/// <param name="RefundedAmount">Given back so far (#36); zero if nothing.</param>
 internal sealed record PaymentResponse(
     Guid Id, Guid GymUserId, Guid? MemberPlanId, Guid ReceiptId, Money Amount, PaymentKind Kind, PaymentMethod Method, PaymentStatus Status,
-    string Description, DateTimeOffset PaidAt)
+    string Description, DateTimeOffset PaidAt, Money RefundedAmount)
 {
     public static PaymentResponse From(Payment p) =>
-        new(p.Id, p.GymUserId, p.MemberPlanId, p.ReceiptId, p.Amount, p.Kind, p.Method, p.Status, p.Description, p.PaidAt);
+        new(p.Id, p.GymUserId, p.MemberPlanId, p.ReceiptId, p.Amount, p.Kind, p.Method, p.Status, p.Description, p.PaidAt, p.RefundedAmount);
 }
 
 internal sealed record SaleResponse(MemberPlanResponse Plan, IReadOnlyList<PaymentResponse> Payments, Money Total);

@@ -239,19 +239,19 @@ POST   /plans/{planId}/purchase              buy by card → Payment Sheet data;
 POST   /members/{gymUserId}/plans            sell at the desk: Cash / BankTransfer  🛎️🧑‍💼👑 (idempotent)
 GET    /me/plans                             my plans here + used / remaining per service (any role)   🙋
 GET    /member-plans/{id}                    details + usage                        plan owner, staff
-POST   /member-plans/{id}/cancel                                                    plan owner, 🛎️🧑‍💼👑
-POST   /member-plans/{id}/undo-cancel                                               plan owner, 🛎️🧑‍💼👑
+POST   /member-plans/{id}/cancel             { reason? } ends at the period end; 409 commitment_not_over plan owner, 🛎️🧑‍💼👑
+POST   /member-plans/{id}/undo-cancel        keep a plan that was set to end        plan owner, 🛎️🧑‍💼👑
 POST   /member-plans/{id}/renew              manual renewal                         🛎️🧑‍💼👑 (idempotent)
-POST   /member-plans/{id}/freeze                                                    plan owner, 🛎️🧑‍💼👑
-DELETE /member-plans/{id}/freezes/{freezeId}                                        plan owner, 🛎️🧑‍💼👑
+POST   /member-plans/{id}/freeze             { startsOn, endsOn, reason? } local dates; period end moves plan owner, 🛎️🧑‍💼👑
+DELETE /member-plans/{id}/freezes/{freezeId} remove an upcoming freeze / end the current one today plan owner, 🛎️🧑‍💼👑
 POST   /member-plans/{id}/trainer-change     switch at renewal                      plan owner
 DELETE /member-plans/{id}/trainer-change     cancel the pending switch              plan owner
 POST   /member-plans/{id}/reassign-trainer   immediate, audit-logged                👑🧑‍💼
-POST   /member-plans/{id}/override-commitment                                       👑🧑‍💼
-POST   /me/payment-method                    update card (Stripe SetupIntent)       🙋
+POST   /member-plans/{id}/override-commitment { reason } kept on the plan          👑🧑‍💼
+POST   /me/payment-method                    update card: SetupIntent; setup_intent.succeeded switches the card subscriptions 🙋
 GET    /payments?member=&from=&to=&page=                                            👑🧑‍💼🛎️
 GET    /me/payments                          my receipts                            🙋
-POST   /payments/{id}/refund                                                        👑🧑‍💼
+POST   /payments/{id}/refund                 { amount?, reason? } Stripe for cards, recorded for cash; plan keeps running 👑🧑‍💼 (idempotent)
 GET    /promo-codes                          with how often each was used (paid purchases) 👑🧑‍💼
 POST   /promo-codes                          percent or amount off the offer price, chosen offers 👑🧑‍💼
 PATCH  /promo-codes/{id}                     switch off / on (never deleted)        👑🧑‍💼

@@ -90,7 +90,8 @@ internal sealed class InvoicePaidHandler(IStripeGateway gateway, CardPaymentReco
         }
 
         var invoice = await gateway.GetInvoiceAsync(accountRef, invoiceRef, cancellationToken);
-        if (!invoice.IsPaid || invoice.SubscriptionRef is null)
+        // A zero invoice is the "trial" a freeze creates (#36): nothing was paid, and our dates already moved.
+        if (!invoice.IsPaid || invoice.SubscriptionRef is null || invoice.AmountPaid == 0)
         {
             return;
         }

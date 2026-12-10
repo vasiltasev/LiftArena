@@ -29,6 +29,21 @@ internal sealed class FakeStripe : IStripeGateway
 
     public int CustomersCreated { get; private set; }
 
+    public ConcurrentDictionary<string, SubscriptionState> SubscriptionStates { get; } = new();
+
+    /// <summary>Subscription → cancel at period end (true) or undone (false), in call order.</summary>
+    public ConcurrentQueue<(string Subscription, bool Cancel)> CancelChanges { get; } = new();
+
+    public ConcurrentQueue<(string Subscription, DateTimeOffset NextCharge)> NextChargeMoves { get; } = new();
+
+    public ConcurrentDictionary<string, (string Customer, IReadOnlyDictionary<string, string> Metadata)> SetupIntents { get; } = new();
+
+    public ConcurrentDictionary<string, SavedCard> SavedCards { get; } = new();
+
+    public ConcurrentQueue<(string Customer, string PaymentMethod, IReadOnlyList<string> Subscriptions)> CardsUsed { get; } = new();
+
+    public ConcurrentQueue<(string? Invoice, string? Intent, long Amount, string IdempotencyKey)> Refunds { get; } = new();
+
     public Task<string> CreateConnectedAccountAsync(Guid gymId, string gymName, string? email, CancellationToken cancellationToken)
     {
         AccountsCreated.Add(gymId);
@@ -86,4 +101,40 @@ internal sealed class FakeStripe : IStripeGateway
     public Task<PaidInvoice> GetInvoiceAsync(string accountRef, string invoiceRef, CancellationToken cancellationToken) => Task.FromResult(Invoices[invoiceRef]);
 
     public Task<PaidIntent> GetPaymentIntentAsync(string accountRef, string intentRef, CancellationToken cancellationToken) => Task.FromResult(PaidIntents[intentRef]);
+
+    public Task<SubscriptionState> GetSubscriptionAsync(string accountRef, string subscriptionRef, CancellationToken cancellationToken) =>
+        Task.FromResult(SubscriptionStates[subscriptionRef]);
+
+    public Task SetCancelAtPeriodEndAsync(string accountRef, string subscriptionRef, bool cancel, CancellationToken cancellationToken)
+    {
+        CancelChanges.Enqueue((subscriptionRef, cancel));
+        return Task.CompletedTask;
+    }
+
+    public Task MoveNextChargeAsync(string accountRef, string subscriptionRef, DateTimeOffset nextChargeAt, CancellationToken cancellationToken)
+    {
+        NextChargeMoves.Enqueue((subscriptionRef, nextChargeAt));
+        return Task.CompletedTask;
+    }
+
+    public Task<CardCheckout> CreateSetupIntentAsync(string accountRef, string customerRef, IReadOnlyDictionary<string, string> metadata, CancellationToken cancellationToken)
+    {
+        var id = $"seti_{SetupIntents.Count + 1}";
+        SetupIntents[id] = (customerRef, new Dictionary<string, string>(metadata));
+        return Task.FromResult(new CardCheckout(id, $"seti_secret_{id}"));
+    }
+
+    public Task<SavedCard> GetSetupIntentAsync(string accountRef, string setupIntentRef, CancellationToken cancellationToken) => Task.FromResult(SavedCards[setupIntentRef]);
+
+    public Task UseCardAsync(string accountRef, string customerRef, string paymentMethodRef, IReadOnlyList<string> subscriptionRefs, CancellationToken cancellationToken)
+    {
+        CardsUsed.Enqueue((customerRef, paymentMethodRef, subscriptionRefs));
+        return Task.CompletedTask;
+    }
+
+    public Task<string> RefundAsync(string accountRef, string? invoiceRef, string? intentRef, long amount, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        Refunds.Enqueue((invoiceRef, intentRef, amount, idempotencyKey));
+        return Task.FromResult($"re_{Refunds.Count}");
+    }
 }

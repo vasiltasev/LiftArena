@@ -934,7 +934,22 @@
       "promo_amount_invalid": "The amount must be more than 0.",
       "promo_months_range": "Choose 1 to 36 months.",
       "promo_limit_invalid": "The limit must be at least 1.",
-      "promo_offers_required": "Choose at least one offer."
+      "promo_offers_required": "Choose at least one offer.",
+      "cant_cancel": "This plan can't be cancelled.",
+      "commitment_not_over": "This plan has a minimum commitment that isn't over yet. Ask the gym.",
+      "not_cancelling": "This plan isn't set to end.",
+      "no_commitment": "This plan has no commitment left to override.",
+      "cant_freeze": "This plan can't be frozen.",
+      "freeze_exists": "This plan already has a freeze. Remove it first.",
+      "freeze_limit": "Not enough freeze days left this membership year.",
+      "freeze_not_found": "This freeze doesn't exist or has already ended.",
+      "freeze_dates_invalid": "Choose dates from today, starting before the plan's paid period ends.",
+      "no_card_plan": "You have no plan paid by card at this gym.",
+      "payment_not_found": "This payment doesn't exist.",
+      "cant_refund": "This payment has nothing left to refund.",
+      "refund_amount_invalid": "Enter an amount up to what's left to refund.",
+      "reason_required": "Enter a reason.",
+      "reason_too_long": "Keep the reason under 500 characters."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",

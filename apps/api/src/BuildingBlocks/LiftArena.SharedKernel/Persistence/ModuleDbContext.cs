@@ -68,7 +68,8 @@ public abstract class ModuleDbContext(DbContextOptions options, ITenantContext t
 
             // Money → two columns, e.g. price_amount bigint (minor units) + price_currency char(3). Mapped here so no
             // module can store money as numeric/float by accident.
-            foreach (var property in entityType.ClrType.GetProperties().Where(p => p.PropertyType == typeof(Money)))
+            // Read-only Money (computed, e.g. "what can still be refunded") isn't stored.
+            foreach (var property in entityType.ClrType.GetProperties().Where(p => p.PropertyType == typeof(Money) && p.CanWrite))
             {
                 entity.ComplexProperty(typeof(Money), property.Name, money =>
                 {

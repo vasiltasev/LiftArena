@@ -27,6 +27,10 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
 
+    public DbSet<MembershipFreeze> Freezes => Set<MembershipFreeze>();
+
+    public DbSet<PaymentRefund> Refunds => Set<PaymentRefund>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -87,6 +91,7 @@ internal sealed class MemberPlanConfiguration : IEntityTypeConfiguration<MemberP
         builder.HasIndex(m => m.StripeSubscriptionRef).IsUnique().HasFilter("stripe_subscription_ref IS NOT NULL");
         builder.Ignore(m => m.IsIncomplete);
         builder.HasIndex(m => m.PromoCodeId).HasFilter("promo_code_id IS NOT NULL");
+        builder.Property(m => m.CommitmentOverrideReason).HasMaxLength(500);
     }
 }
 
@@ -179,5 +184,29 @@ internal sealed class PromoCodePlanConfiguration : IEntityTypeConfiguration<Prom
         builder.ToTable("promo_code_plans");
         builder.HasKey(p => new { p.PromoCodeId, p.PlanId });
         builder.HasOne<Plan>().WithMany().HasForeignKey(p => p.PlanId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class MembershipFreezeConfiguration : IEntityTypeConfiguration<MembershipFreeze>
+{
+    public void Configure(EntityTypeBuilder<MembershipFreeze> builder)
+    {
+        builder.ToTable("membership_freezes");
+        builder.HasOne<MemberPlan>().WithMany().HasForeignKey(f => f.MemberPlanId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(f => f.MemberPlanId);
+        builder.Property(f => f.Reason).HasMaxLength(500);
+        builder.Ignore(f => f.Days);
+    }
+}
+
+internal sealed class PaymentRefundConfiguration : IEntityTypeConfiguration<PaymentRefund>
+{
+    public void Configure(EntityTypeBuilder<PaymentRefund> builder)
+    {
+        builder.ToTable("payment_refunds");
+        builder.HasOne<Payment>().WithMany().HasForeignKey(r => r.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(r => r.PaymentId);
+        builder.Property(r => r.Reason).HasMaxLength(500);
+        builder.Property(r => r.StripeRefundRef).HasMaxLength(64);
     }
 }

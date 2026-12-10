@@ -27,6 +27,10 @@ public static class BillingModule
         services.AddScoped<CardPaymentRecorder>();
         services.AddScoped<IInboxHandler, InvoicePaidHandler>();
         services.AddScoped<IInboxHandler, PaymentIntentSucceededHandler>();
+        services.AddScoped<SubscriptionPlans>();
+        services.AddScoped<IInboxHandler, InvoicePaymentFailedHandler>();
+        services.AddScoped<IInboxHandler, SubscriptionDeletedHandler>();
+        services.AddScoped<IInboxHandler, SetupIntentSucceededHandler>();
         services.AddDomainEventHandler<PaymentsRecorded, SendReceiptEmail>();
         services.AddValidatorsFromAssembly(typeof(BillingModule).Assembly, includeInternalTypes: true);
         return services;
@@ -41,6 +45,7 @@ public static class BillingModule
         PublicOffersEndpoint.Map(groups.Public);
         MemberPlanEndpoints.Map(groups.Gym);
         DeskSalesEndpoints.Map(groups.Gym);
+        PlanLifecycleEndpoints.Map(groups.Gym);
         PaymentsListEndpoint.Map(groups.Gym);
         PaymentAccountEndpoints.Map(groups.Gym);
         CardPurchaseEndpoints.Map(groups.Gym);

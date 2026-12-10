@@ -62,6 +62,9 @@ public static class Permissions
     public const string PaymentsRecord = "Payments.Record";
     public const string PaymentsRefund = "Payments.Refund";
 
+    /// <summary>Letting a member cancel before their minimum commitment ends (#36): Owners and Managers.</summary>
+    public const string CommitmentOverride = "Commitment.Override";
+
     /// <summary>The gym's LiftArena subscription and payouts: Owner only (CLAUDE.md, Manager role).</summary>
     public const string BillingManage = "Billing.Manage";
 }
@@ -102,6 +105,7 @@ public static class RolePermissions
         [Permissions.KiosksManage] = Management,
         [Permissions.PaymentsRecord] = Desk,
         [Permissions.PaymentsRefund] = Management,
+        [Permissions.CommitmentOverride] = Management,
         [Permissions.BillingManage] = OwnerOnly,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

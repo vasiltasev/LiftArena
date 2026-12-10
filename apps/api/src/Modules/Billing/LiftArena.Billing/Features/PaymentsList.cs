@@ -1,4 +1,6 @@
+using FluentValidation;
 using LiftArena.Billing.Domain;
+using LiftArena.Billing.Payments.Stripe;
 using LiftArena.Billing.Persistence;
 using LiftArena.Identity.Contracts;
 using LiftArena.SharedKernel.Authorization;
@@ -10,6 +12,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using LiftArena.SharedKernel.Domain;
 
 namespace LiftArena.Billing.Features;
 
@@ -19,12 +23,76 @@ internal sealed record PaymentListItem(PaymentResponse Payment, string MemberNam
 
 internal sealed record PaymentPage(IReadOnlyList<PaymentListItem> Items, int Page, int PageSize, int TotalCount);
 
+/// <param name="Amount">Empty = everything not refunded yet.</param>
+internal sealed record RefundPaymentRequest(Money? Amount, string? Reason);
+
+internal sealed class RefundPaymentValidator : AbstractValidator<RefundPaymentRequest>
+{
+    public RefundPaymentValidator()
+    {
+        RuleFor(r => r.Amount!.Value.Amount).GreaterThan(0).WithErrorCode(BillingErrors.RefundAmountInvalid).OverridePropertyName("amount").When(r => r.Amount is not null);
+        RuleFor(r => r.Reason).MaximumLength(500).WithErrorCode(BillingErrors.ReasonTooLong);
+    }
+}
+
 /// <summary>Payments for the desk (#33): newest first, by member and date range, in pages. Names come from Tenancy + Identity.</summary>
 internal static class PaymentsListEndpoint
 {
-    public static void Map(RouteGroupBuilder gym) =>
+    public static void Map(RouteGroupBuilder gym)
+    {
         gym.MapGet("/payments", ListAsync).WithName("GetPayments").WithTags("Memberships")
             .WithSummary("Payments, newest first: ?gymUserId=&from=&to=&page=&pageSize=").RequirePermission(Permissions.PaymentsRecord);
+
+        gym.MapPost("/payments/{id:guid}/refund", RefundAsync).WithName("RefundPayment").WithTags("Memberships")
+            .WithSummary("Refund all or part of a payment: through Stripe for cards, recorded for cash (Owner, Manager; Idempotency-Key required)")
+            .RequirePermission(Permissions.PaymentsRefund).WithValidation<RefundPaymentRequest>().WithIdempotency<BillingDbContext>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    /// <summary>
+    /// A refund (#36). The payment row is locked until commit, so two refunds at once can't give back more than was paid.
+    /// The Stripe idempotency key is made from the payment and what was refunded before: if saving fails after Stripe
+    /// refunded, a retry sends the same key and Stripe returns the same refund instead of paying out twice. The plan keeps
+    /// running: cancelling is a separate decision.
+    /// </summary>
+    private static async Task<Results<Ok<PaymentResponse>, ValidationProblem, ProblemHttpResult>> RefundAsync(
+        Guid id, RefundPaymentRequest request, ITenantContext tenant, BillingDbContext db, IServiceProvider services, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM billing.payments WHERE id = {id} FOR UPDATE", cancellationToken);
+        if (await db.Payments.FirstOrDefaultAsync(p => p.Id == id, cancellationToken) is not { } payment)
+        {
+            return BillingErrors.PaymentNotFound.ToProblem();
+        }
+
+        if (!payment.CanRefund)
+        {
+            return BillingErrors.CantRefund.ToProblem();
+        }
+
+        var amount = request.Amount ?? payment.Refundable;
+        if (amount.Currency != payment.Amount.Currency || amount.Amount > payment.Refundable.Amount)
+        {
+            return ValidationProblems.Field("amount", BillingErrors.RefundAmountInvalid);
+        }
+
+        string? refundRef = null;
+        if (payment.Method is PaymentMethod.Card or PaymentMethod.CardOnFile)
+        {
+            var account = await db.PaymentAccounts.SingleAsync(cancellationToken);
+            refundRef = await services.GetRequiredService<IStripeGateway>().RefundAsync(
+                account.StripeAccountRef, payment.StripeInvoiceRef, payment.StripePaymentIntentRef, amount.Amount,
+                $"refund-{payment.Id}-{payment.RefundedAmount.Amount}-{amount.Amount}", cancellationToken);
+        }
+
+        var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+        payment.Refund(amount);
+        db.Refunds.Add(PaymentRefund.Create(payment.GymId, payment.Id, amount, reason, tenant.GymUserId!.Value, refundRef, clock.GetUtcNow()));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(PaymentResponse.From(payment));
+    }
 
     private static async Task<Ok<PaymentPage>> ListAsync(
         ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, CancellationToken cancellationToken,

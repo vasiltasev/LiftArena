@@ -159,6 +159,19 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("commitment_ends_at");
 
+                    b.Property<DateTimeOffset?>("CommitmentOverriddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("commitment_overridden_at");
+
+                    b.Property<Guid?>("CommitmentOverriddenByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commitment_overridden_by_gym_user_id");
+
+                    b.Property<string>("CommitmentOverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("commitment_override_reason");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -174,6 +187,14 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.Property<DateTimeOffset>("CurrentPeriodStart")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("current_period_start");
+
+                    b.Property<DateTimeOffset?>("FrozenFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("frozen_from");
+
+                    b.Property<DateTimeOffset?>("FrozenUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("frozen_until");
 
                     b.Property<Guid>("GymId")
                         .HasColumnType("uuid")
@@ -271,6 +292,58 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasFilter("stripe_subscription_ref IS NOT NULL");
 
                     b.ToTable("member_plans", "billing");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.MembershipFreeze", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("MemberPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_plan_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RequestedByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_gym_user_id");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_membership_freezes");
+
+                    b.HasIndex("MemberPlanId")
+                        .HasDatabaseName("ix_membership_freezes_member_plan_id");
+
+                    b.ToTable("membership_freezes", "billing");
                 });
 
             modelBuilder.Entity("LiftArena.Billing.Domain.Payment", b =>
@@ -407,6 +480,75 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasFilter("stripe_payment_intent_ref IS NOT NULL");
 
                     b.ToTable("payments", "billing");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.PaymentRefund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
+
+                    b.Property<Guid>("RefundedByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("refunded_by_gym_user_id");
+
+                    b.Property<string>("StripeRefundRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_refund_ref");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "LiftArena.Billing.Domain.PaymentRefund.Amount#Money", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("bigint")
+                                .HasColumnName("amount_amount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character(3)")
+                                .HasColumnName("amount_currency")
+                                .IsFixedLength();
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_payment_refunds");
+
+                    b.HasIndex("PaymentId")
+                        .HasDatabaseName("ix_payment_refunds_payment_id");
+
+                    b.ToTable("payment_refunds", "billing");
                 });
 
             modelBuilder.Entity("LiftArena.Billing.Domain.Plan", b =>
@@ -1061,6 +1203,16 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasConstraintName("fk_member_plans_plans_plan_id");
                 });
 
+            modelBuilder.Entity("LiftArena.Billing.Domain.MembershipFreeze", b =>
+                {
+                    b.HasOne("LiftArena.Billing.Domain.MemberPlan", null)
+                        .WithMany()
+                        .HasForeignKey("MemberPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_membership_freezes_member_plans_member_plan_id");
+                });
+
             modelBuilder.Entity("LiftArena.Billing.Domain.Payment", b =>
                 {
                     b.HasOne("LiftArena.Billing.Domain.MemberPlan", null)
@@ -1068,6 +1220,16 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasForeignKey("MemberPlanId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_payments_member_plans_member_plan_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.PaymentRefund", b =>
+                {
+                    b.HasOne("LiftArena.Billing.Domain.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_refunds_payments_payment_id");
                 });
 
             modelBuilder.Entity("LiftArena.Billing.Domain.PlanEntitlement", b =>

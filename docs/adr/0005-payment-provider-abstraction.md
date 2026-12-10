@@ -45,3 +45,28 @@ accounts for Macedonian businesses, and many local gyms are paid in cash or by b
 - **Finding the gym from an event:** every Stripe object LiftArena creates carries `metadata.gym_id`. A handler selects
   that gym before reading anything, so row-level security applies exactly as in a request, without a cross-gym
   lookup table.
+
+## Implementation notes (#36, 2026-12-10)
+
+- **Freeze = move the next charge.** A freeze of N days moves the plan's paid period N days later at the moment it is
+  requested; the plan is Frozen only between its start and end (computed from `FrozenFrom` / `FrozenUntil`, no
+  background job). On Stripe the next charge moves with `trial_end` = the new period end and `proration_behavior =
+  none` (nothing charged or credited now). `pause_collection` was not used: it keeps the old billing dates and skips
+  or voids invoices instead of moving them. Stripe answers the trial with a zero invoice, which the `invoice.paid`
+  handler ignores.
+- **Freeze limit per membership year:** the days of freezes starting in the same membership year (counted in the gym's
+  local dates from the plan's first day) must stay within the offer's `MaxFreezeDaysPerYear`. One freeze at a time.
+- **Cancel at period end:** `cancel_at_period_end` on Stripe, a flag for desk plans (the desk doesn't renew; renewing
+  clears it). Refused while the period it would end with is before `CommitmentEndsAt`, unless an Owner or Manager
+  overrode the commitment (who, when and why are kept on the plan until the audit log exists).
+- **Stripe first, our row second** for cancel and freeze: the values sent are absolute ("cancel at period end", "next
+  charge on date X"), so repeating a request after a failed save sets the same thing again.
+- **Failed payments:** `invoice.payment_failed` → PastDue (the grace period counts from the first failure);
+  `invoice.paid` → Active again; `customer.subscription.deleted` → Cancelled (end of period after a cancellation, or
+  all retries failed).
+- **New card:** a SetupIntent confirmed by the Payment Sheet in setup mode; `setup_intent.succeeded` makes the card the
+  default of the customer and of each card subscription (subscriptions keep their own default card), and pays an
+  overdue invoice with it straight away.
+- **Refunds:** the payment row is locked (`FOR UPDATE`) so parallel refunds can't exceed what was paid; the Stripe
+  idempotency key is built from the payment and the amount refunded before, so a retry after a failed save returns the
+  same Stripe refund. Refunds made in Stripe's dashboard are not synced back yet.

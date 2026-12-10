@@ -24,6 +24,8 @@
     <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
     <!-- Hangfire.Core asks for Newtonsoft.Json >= 11.0.1, which has a known high-severity vulnerability; pin a fixed one. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- JwtBearer → Microsoft.IdentityModel.Tokens asks for Microsoft.Bcl.Cryptography 10.0.2 (CVE-2026-128145, high); pin a fixed one. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Files">
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
