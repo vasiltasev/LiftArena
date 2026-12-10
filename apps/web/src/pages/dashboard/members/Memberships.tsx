@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Banknote, CreditCard, Plus, RotateCw } from 'lucide-react';
+import { Banknote, CreditCard, Plus, RotateCw, Undo2, Unlock } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   getGetMemberPlansQueryKey,
   getGetPaymentsQueryKey,
+  overrideCommitment,
+  refundPayment,
   renewPlan,
   sellPlan,
   useGetMemberPlans,
@@ -13,6 +15,7 @@ import {
   useGetPlans,
   type MemberPlanResponse,
   type PaymentMethod,
+  type PaymentResponse,
   type PlanResponse,
 } from '@liftarena/shared/api';
 import { formatDate, formatMoney, type Language } from '@liftarena/shared/format';
@@ -23,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useGymAccess } from '@/gym/useGymAccess';
 import { useAllowanceText } from '@/pages/dashboard/catalog/OffersPanel';
 
 type DeskMethod = Extract<PaymentMethod, 'Cash' | 'BankTransfer'>;
@@ -40,7 +44,8 @@ const today = () => new Date().toLocaleDateString('sv-SE');
 
 /**
  * A member's plans at the desk (#32, #33): what they have, what's left, Renew for plans paid at the desk, Sell offer,
- * and their payments. Every sale and renewal sends an Idempotency-Key made when the form opens, so a double click or a
+ * and their payments. #36 adds what happened to a plan (ending, frozen, payment overdue), "allow early cancellation" for
+ * Owners and Managers during a minimum commitment, and refunds. Every sale and renewal sends an Idempotency-Key made when the form opens, so a double click or a
  * retry after a lost answer sells once.
  */
 export function Memberships({ gymId, gymUserId, canSell }: { gymId: string; gymUserId: string; canSell: boolean }) {
@@ -81,8 +86,13 @@ function PlanRow({ gymId, plan, canRenew }: { gymId: string; plan: MemberPlanRes
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const allowance = useAllowanceText();
+  const access = useGymAccess();
   const [renewing, setRenewing] = useState(false);
+  const [overriding, setOverriding] = useState(false);
   const renewable = canRenew && plan.billingType === 'Recurring' && plan.provider === 'Manual' && plan.status !== 'Cancelled';
+  const running = plan.status === 'Active' || plan.status === 'PastDue' || plan.status === 'Frozen';
+  const committed = running && Boolean(plan.commitmentEndsAt && plan.commitmentEndsAt > plan.currentPeriodEnd);
+  const day = (iso: string) => formatDate(iso.slice(0, 10), language);
 
   return (
     <li className="space-y-2 rounded-lg border p-3">
@@ -106,6 +116,31 @@ function PlanRow({ gymId, plan, canRenew }: { gymId: string; plan: MemberPlanRes
           )}
         </div>
       </div>
+      {(plan.cancelAtPeriodEnd || plan.freeze || committed) && (
+        <ul className="space-y-0.5 text-sm">
+          {plan.cancelAtPeriodEnd && running && (
+            <li>
+              {t('desk.lifecycle.ending', { date: day(plan.currentPeriodEnd) })}
+              {plan.cancellationReason && <span className="text-muted-foreground"> · “{plan.cancellationReason}”</span>}
+            </li>
+          )}
+          {plan.freeze && <li>{t('desk.lifecycle.frozen', { from: formatDate(plan.freeze.startsOn, language), to: formatDate(plan.freeze.endsOn, language) })}</li>}
+          {committed && plan.commitmentEndsAt && (
+            <li className="flex flex-wrap items-center gap-2">
+              <span>
+                {t(plan.commitmentOverridden ? 'desk.lifecycle.commitmentOverridden' : 'desk.lifecycle.commitment', { date: day(plan.commitmentEndsAt) })}
+              </span>
+              {!plan.commitmentOverridden && access.can('Commitment.Override') && !overriding && (
+                <Button variant="outline" size="sm" onClick={() => setOverriding(true)}>
+                  <Unlock aria-hidden />
+                  {t('desk.lifecycle.allowCancel')}
+                </Button>
+              )}
+            </li>
+          )}
+        </ul>
+      )}
+      {overriding && <OverrideForm gymId={gymId} plan={plan} onDone={() => setOverriding(false)} />}
       <ul className="space-y-0.5 text-sm">
         {plan.allowances.map((a) => (
           <li key={a.serviceId} className="flex justify-between gap-3">
@@ -257,10 +292,105 @@ function RenewForm({ gymId, plan, onDone }: { gymId: string; plan: MemberPlanRes
   );
 }
 
+/** Owners and Managers let a member cancel before the minimum commitment ends; the reason is kept on the plan. */
+function OverrideForm({ gymId, plan, onDone }: { gymId: string; plan: MemberPlanResponse; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const refresh = useRefresh(gymId, plan.gymUserId);
+  const save = useMutation({
+    mutationFn: () => overrideCommitment(gymId, plan.id, { reason: reason.trim() }),
+    meta: { handlesErrors: true },
+    onSuccess: () => {
+      refresh();
+      toast.success(t('desk.lifecycle.allowed'));
+      onDone();
+    },
+  });
+  return (
+    <form
+      className="space-y-3 border-t pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (reason.trim()) save.mutate();
+      }}
+    >
+      <p className="text-sm text-muted-foreground">{t('desk.lifecycle.allowHint')}</p>
+      <Field id={`override-${plan.id}`} label={t('desk.lifecycle.reason')}>
+        <Input id={`override-${plan.id}`} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      {save.isError && <ErrorMessage error={save.error} />}
+      <div className="flex gap-2">
+        <Button size="sm" type="submit" disabled={!reason.trim() || save.isPending}>
+          {t('desk.lifecycle.allowConfirm', { plan: plan.planName })}
+        </Button>
+        <Button size="sm" type="button" variant="ghost" onClick={onDone}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * A refund (Owners, Managers): all or part of what's left, in whole denars. Cards go back through Stripe; cash is handed
+ * back and recorded. One Idempotency-Key per open form, so a double click refunds once.
+ */
+function RefundForm({ gymId, payment, onDone }: { gymId: string; payment: PaymentResponse; onDone: () => void }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const left = payment.amount.amount - payment.refundedAmount.amount;
+  const [denars, setDenars] = useState(String(Math.floor(left / 100)));
+  const [reason, setReason] = useState('');
+  const key = useMemo(() => crypto.randomUUID(), []);
+  const refresh = useRefresh(gymId, payment.gymUserId);
+  const amount = Math.round(Number(denars) * 100);
+  const valid = Number.isFinite(amount) && amount > 0 && amount <= left;
+  const money = { amount: valid ? amount : 0, currency: payment.amount.currency };
+  const refund = useMutation({
+    mutationFn: () => refundPayment(gymId, payment.id, { amount: money, reason: reason.trim() || null }, { headers: { 'Idempotency-Key': key } }),
+    meta: { handlesErrors: true },
+    onSuccess: () => {
+      refresh();
+      toast.success(t('desk.refund.done', { amount: formatMoney(money, language) }));
+      onDone();
+    },
+  });
+  return (
+    <form
+      className="w-full space-y-3 rounded-md border bg-muted/40 p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) refund.mutate();
+      }}
+    >
+      <p className="text-sm text-muted-foreground">{t(payment.method === 'Card' || payment.method === 'CardOnFile' ? 'desk.refund.card' : 'desk.refund.cash')}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id={`refund-amount-${payment.id}`} label={t('desk.refund.amount', { max: formatMoney({ amount: left, currency: payment.amount.currency }, language) })}>
+          <Input id={`refund-amount-${payment.id}`} type="number" inputMode="numeric" min={1} step={1} value={denars} onChange={(e) => setDenars(e.target.value)} />
+        </Field>
+        <Field id={`refund-reason-${payment.id}`} label={t('desk.refund.reason')}>
+          <Input id={`refund-reason-${payment.id}`} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </div>
+      {refund.isError && <ErrorMessage error={refund.error} />}
+      <div className="flex gap-2">
+        <Button size="sm" type="submit" disabled={!valid || refund.isPending}>
+          {t('desk.refund.confirm', { amount: formatMoney(money, language) })}
+        </Button>
+        <Button size="sm" type="button" variant="ghost" onClick={onDone}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function MemberPayments({ gymId, gymUserId }: { gymId: string; gymUserId: string }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const payments = useGetPayments(gymId, { gymUserId, pageSize: 10 }, { query: { enabled: Boolean(gymId) } });
+  const canRefund = useGymAccess().can('Payments.Refund');
+  const [refunding, setRefunding] = useState<string | null>(null);
   if (!payments.data || payments.data.items.length === 0) {
     return null;
   }
@@ -274,7 +404,20 @@ function MemberPayments({ gymId, gymUserId }: { gymId: string; gymUserId: string
               {formatDate(payment.paidAt.slice(0, 10), language)} · {payment.description}
               <span className="text-muted-foreground"> · {t(`desk.methods.${payment.method}`)}{recordedByName ? ` · ${recordedByName}` : ''}</span>
             </span>
-            <span className="tabular-nums">{formatMoney(payment.amount, language)}</span>
+            <span className="flex items-center gap-2">
+              {payment.refundedAmount.amount > 0 && (
+                <span className="text-muted-foreground">{t('desk.refund.refunded', { amount: formatMoney(payment.refundedAmount, language) })}</span>
+              )}
+              <span className="tabular-nums">{formatMoney(payment.amount, language)}</span>
+              {canRefund && (payment.status === 'Succeeded' || payment.status === 'PartiallyRefunded') && refunding !== payment.id && (
+                <Button variant="outline" size="sm" onClick={() => setRefunding(payment.id)}>
+                  <Undo2 aria-hidden />
+                  {t('desk.refund.action')}
+                  <span className="sr-only">: {payment.description}</span>
+                </Button>
+              )}
+            </span>
+            {refunding === payment.id && <RefundForm gymId={gymId} payment={payment} onDone={() => setRefunding(null)} />}
           </li>
         ))}
       </ul>

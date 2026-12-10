@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { CreditCard } from 'lucide-react-native';
+import { ChevronRight, CreditCard } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useGetMyPlans, type MemberPlanResponse } from '@liftarena/shared/api';
 import { formatDate, type Language } from '@liftarena/shared/format';
 import { Button } from '@/components/Button';
@@ -13,7 +13,7 @@ const current = (plan: MemberPlanResponse) => plan.status === 'Active' || plan.s
 
 /**
  * "Your membership" on Home (#32): what the member has, until when, and what's left, with a way to the gym's offers
- * (buying by card, #35). Freezing and cancelling come with #36.
+ * (buying by card, #35). Tapping a plan opens My membership (#36: cancel, freeze, new card).
  */
 export function MembershipCard({ gymId }: { gymId: string }) {
   const { t, i18n } = useTranslation();
@@ -38,14 +38,21 @@ export function MembershipCard({ gymId }: { gymId: string }) {
         </Button>
       )}
       {mine.map((plan) => (
-        <View key={plan.id} className="gap-1">
+        <Pressable
+          key={plan.id}
+          accessibilityRole="button"
+          accessibilityHint={t('mobile.membership.manage')}
+          onPress={() => router.push({ pathname: '/membership/[id]', params: { id: plan.id } })}
+          className="gap-1 rounded-lg active:bg-muted"
+        >
           <View className="flex-row items-center justify-between gap-2">
-            <Text className="font-inter-semibold text-base text-foreground">{plan.planName}</Text>
+            <Text className="flex-1 font-inter-semibold text-base text-foreground">{plan.planName}</Text>
             <Text
               className={`rounded-full px-2 py-0.5 font-inter-medium text-xs ${plan.status === 'Active' ? 'bg-success-subtle text-success-text' : 'bg-warning-subtle text-warning-text'}`}
             >
               {t(`desk.statuses.${plan.status}`)}
             </Text>
+            <ChevronRight size={20} color={palette['--color-text-secondary']} />
           </View>
           <Text className="font-inter text-sm text-muted-foreground">
             {t('desk.validUntil', { date: formatDate(plan.currentPeriodEnd.slice(0, 10), language) })}
@@ -57,7 +64,7 @@ export function MembershipCard({ gymId }: { gymId: string }) {
                 {a.serviceName}: {t('mobile.membership.left', { count: a.remaining ?? 0, total: a.quantity ?? 0 })}
               </Text>
             ))}
-        </View>
+        </Pressable>
       ))}
     </View>
   );

@@ -129,3 +129,110 @@ describe('front desk', () => {
     expect(await screen.findByRole('link', { name: /Ana Petrovska/ })).toHaveAttribute('href', '/dashboard/members/gu-1');
   });
 });
+
+const manager = http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+  HttpResponse.json({
+    gymId, gymUserId: 'gu-manager', roles: ['Manager'], locationIds: [], gymReadOnly: false,
+    permissions: ['Members.Read', 'Payments.Record', 'Payments.Refund', 'Commitment.Override', 'CheckIns.Scan', 'Catalog.Read'],
+  }),
+);
+const payment = (over: Record<string, unknown> = {}) => ({
+  id: 'pay-1', gymUserId: 'gu-1', memberPlanId: 'mp-1', receiptId: 'r-1', amount: mkd(1800), kind: 'Plan', method: 'Cash', status: 'Succeeded',
+  description: 'Monthly', paidAt: '2026-12-01T10:00:00Z', refundedAmount: mkd(0), ...over,
+});
+const lifecyclePlan = (over: Record<string, unknown> = {}) =>
+  memberPlan({ cancellationReason: null, commitmentOverridden: false, maxFreezeDaysPerYear: 30, freezeDaysLeft: 30, freeze: null, pastDueSince: null, paidByCard: false, ...over });
+
+describe('plan lifecycle at the desk', () => {
+  it('shows an ending and frozen plan, and lets a manager allow early cancellation with a reason', async () => {
+    const user = userEvent.setup();
+    let body: Record<string, unknown> = {};
+    let overridden = false;
+    signedIn();
+    server.use(
+      http.post(api(`/api/v1/gyms/${gymId}/member-plans/mp-1/override-commitment`), async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        overridden = true;
+        return HttpResponse.json(lifecyclePlan({ commitmentEndsAt: '2027-06-01T10:00:00Z', commitmentOverridden: true }));
+      }),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () =>
+        HttpResponse.json([
+          lifecyclePlan({ commitmentEndsAt: '2027-06-01T10:00:00Z', commitmentOverridden: overridden }),
+          lifecyclePlan({ id: 'mp-2', planName: 'Sauna 10', cancelAtPeriodEnd: true, cancellationReason: 'Moving away', freeze: { id: 'f-1', startsOn: '2026-12-20', endsOn: '2026-12-24', days: 5 } }),
+        ])),
+      manager,
+      ...base(),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/members/gu-1');
+
+    expect(await screen.findByText(/the member cancelled/)).toBeInTheDocument();
+    expect(screen.getByText(/Moving away/)).toBeInTheDocument();
+    expect(screen.getByText(/^Frozen from/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Allow early cancellation' }));
+    const confirm = screen.getByRole('button', { name: 'Allow cancelling Monthly' });
+    expect(confirm).toBeDisabled(); // a reason is required
+    await user.type(screen.getByLabelText('Reason'), 'Injury');
+    await user.click(confirm);
+
+    expect(await screen.findByText(/early cancellation allowed$/)).toBeInTheDocument();
+    expect(body).toEqual({ reason: 'Injury' });
+  });
+
+  it('front desk sees no override or refund buttons', async () => {
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json([lifecyclePlan({ commitmentEndsAt: '2027-06-01T10:00:00Z' })])),
+      http.get(api(`/api/v1/gyms/${gymId}/payments`), () => HttpResponse.json({ items: [{ payment: payment(), memberName: 'Ana Petrovska', recordedByName: null }], page: 1, pageSize: 10, totalCount: 1 })),
+      ...base(),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/members/gu-1');
+
+    expect(await screen.findByText(/Minimum commitment until/)).toBeInTheDocument();
+    expect(await screen.findByText(/· Cash/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Allow early cancellation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Refund/ })).not.toBeInTheDocument();
+  });
+
+  it('refunds part of a cash payment once per open form', async () => {
+    const user = userEvent.setup();
+    const keys: string[] = [];
+    let body: Record<string, unknown> = {};
+    let refunded = 0;
+    signedIn();
+    server.use(
+      http.post(api(`/api/v1/gyms/${gymId}/payments/pay-1/refund`), async ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key') ?? '');
+        body = (await request.json()) as Record<string, unknown>;
+        refunded = 500;
+        return HttpResponse.json(payment({ status: 'PartiallyRefunded', refundedAmount: mkd(500) }));
+      }),
+      http.get(api(`/api/v1/gyms/${gymId}/payments`), () =>
+        HttpResponse.json({
+          items: [{ payment: payment(refunded ? { status: 'PartiallyRefunded', refundedAmount: mkd(refunded) } : {}), memberName: 'Ana Petrovska', recordedByName: 'Elena' }],
+          page: 1, pageSize: 10, totalCount: 1,
+        })),
+      manager,
+      ...base([lifecyclePlan()]),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/members/gu-1');
+
+    await user.click(await screen.findByRole('button', { name: /^Refund: Monthly/ }));
+    expect(screen.getByText(/Hand the money back/)).toBeInTheDocument();
+    const amount = screen.getByLabelText(/Amount in denars/);
+    expect(amount).toHaveValue(1800); // everything that's left, by default
+    await user.clear(amount);
+    await user.type(amount, '2000');
+    expect(screen.getByRole('button', { name: /^Refund MKD/ })).toBeDisabled(); // more than was paid
+    await user.clear(amount);
+    await user.type(amount, '500');
+    await user.type(screen.getByLabelText('Reason (optional)'), 'Left early');
+    await user.click(screen.getByRole('button', { name: /^Refund MKD\s500\.00/ }));
+
+    expect(await screen.findByText(/MKD\s500\.00 refunded/)).toBeInTheDocument();
+    expect(body).toEqual({ amount: mkd(500), reason: 'Left early' });
+    expect(keys[0]).not.toBe('');
+  });
+});
