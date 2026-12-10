@@ -61,6 +61,7 @@ internal static class EmailPreviews
             new Money(323_000, "MKD"),
             ReceiptPaymentMethod.Cash),
         "signed-waiver" => new SignedWaiverContent("Изјава за одговорност", 2, Sample),
+        "trial-ending" => new TrialEndingContent(4, Sample.AddDays(4), new Uri("https://liftarena.app/dashboard/settings/subscription")),
         _ => null,
     };
 
@@ -76,6 +77,7 @@ internal static class EmailPreviews
         <li><a href="/dev/emails/staff-invitation?brand=%23B91C1C">staff-invitation</a></li>
         <li><a href="/dev/emails/receipt?brand=%230F766E">receipt</a></li>
         <li><a href="/dev/emails/signed-waiver">signed-waiver</a></li>
+        <li><a href="/dev/emails/trial-ending">trial-ending</a></li>
         </ul>
         """;
 }

@@ -50,4 +50,10 @@
   <data name="SignedWaiver_Subject" xml:space="preserve"><value>Your signed waiver for {0}</value></data>
   <data name="SignedWaiver_Intro" xml:space="preserve"><value>Thank you for signing "{0}" (version {1}) on {2}. A copy is attached as a PDF.</value></data>
   <data name="SignedWaiver_Keep" xml:space="preserve"><value>Keep it for your records.</value></data>
+  <data name="TrialEnding_Subject" xml:space="preserve"><value>Your {0} trial ends in {1} days</value></data>
+  <data name="TrialEnding_SubjectOne" xml:space="preserve"><value>Your {0} trial ends tomorrow</value></data>
+  <data name="TrialEnding_Intro" xml:space="preserve"><value>The LiftArena trial for {0} ends in {1} days, on {2}.</value></data>
+  <data name="TrialEnding_IntroOne" xml:space="preserve"><value>The LiftArena trial for {0} ends tomorrow, on {1}.</value></data>
+  <data name="TrialEnding_After" xml:space="preserve"><value>Choose a plan to keep everything running. Without one the gym becomes read-only: your data is kept, but nothing can be changed and new members can’t join.</value></data>
+  <data name="TrialEnding_Button" xml:space="preserve"><value>Choose a plan</value></data>
 </root>

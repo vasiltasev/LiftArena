@@ -7,7 +7,7 @@ namespace LiftArena.IntegrationTests;
 /// Stands in for Stripe in integration tests (no test calls the real API). Records what was created and returns what a test
 /// set up for webhooks to read back. Account IDs derive from the gym, so a test can send a matching webhook.
 /// </summary>
-internal sealed class FakeStripe : IStripeGateway
+internal sealed class FakeStripe : IStripeGateway, IPlatformStripeGateway
 {
     public List<Guid> AccountsCreated { get; } = [];
 
@@ -43,6 +43,17 @@ internal sealed class FakeStripe : IStripeGateway
     public ConcurrentQueue<(string Customer, string PaymentMethod, IReadOnlyList<string> Subscriptions)> CardsUsed { get; } = new();
 
     public ConcurrentQueue<(string? Invoice, string? Intent, long Amount, string IdempotencyKey)> Refunds { get; } = new();
+
+    // LiftArena's own account (#38).
+    public ConcurrentQueue<Guid> PlatformCustomers { get; } = new();
+
+    public ConcurrentQueue<(string Product, long Amount, string Interval)> PlatformPrices { get; } = new();
+
+    public ConcurrentQueue<(string Customer, string Price, Guid GymId)> Checkouts { get; } = new();
+
+    public ConcurrentDictionary<string, PlatformSubscriptionState> PlatformSubscriptions { get; } = new();
+
+    public ConcurrentDictionary<string, string> CheckoutSubscriptions { get; } = new();
 
     public Task<string> CreateConnectedAccountAsync(Guid gymId, string gymName, string? email, CancellationToken cancellationToken)
     {
@@ -137,4 +148,33 @@ internal sealed class FakeStripe : IStripeGateway
         Refunds.Enqueue((invoiceRef, intentRef, amount, idempotencyKey));
         return Task.FromResult($"re_{Refunds.Count}");
     }
+
+    Task<string> IPlatformStripeGateway.CreateCustomerAsync(Guid gymId, string gymName, string? email, CancellationToken cancellationToken)
+    {
+        PlatformCustomers.Enqueue(gymId);
+        return Task.FromResult($"cus_platform_{gymId:N}");
+    }
+
+    Task<string> IPlatformStripeGateway.CreateProductAsync(string planCode, string name, CancellationToken cancellationToken) => Task.FromResult($"prod_platform_{planCode}");
+
+    Task<string> IPlatformStripeGateway.CreatePriceAsync(string productRef, long amount, string currency, string interval, CancellationToken cancellationToken)
+    {
+        PlatformPrices.Enqueue((productRef, amount, interval));
+        return Task.FromResult($"price_platform_{productRef}_{interval}");
+    }
+
+    public Task<Uri> CreateCheckoutAsync(string customerRef, string priceRef, Guid gymId, Uri successUrl, Uri cancelUrl, CancellationToken cancellationToken)
+    {
+        Checkouts.Enqueue((customerRef, priceRef, gymId));
+        return Task.FromResult(new Uri($"https://checkout.stripe.test/{gymId:N}/{Checkouts.Count}"));
+    }
+
+    public Task<Uri> CreatePortalAsync(string customerRef, Uri returnUrl, CancellationToken cancellationToken) =>
+        Task.FromResult(new Uri($"https://billing.stripe.test/{customerRef}"));
+
+    Task<PlatformSubscriptionState> IPlatformStripeGateway.GetSubscriptionAsync(string subscriptionRef, CancellationToken cancellationToken) =>
+        Task.FromResult(PlatformSubscriptions[subscriptionRef]);
+
+    public Task<string?> GetCheckoutSubscriptionAsync(string sessionRef, CancellationToken cancellationToken) =>
+        Task.FromResult(CheckoutSubscriptions.TryGetValue(sessionRef, out var subscription) ? subscription : null);
 }

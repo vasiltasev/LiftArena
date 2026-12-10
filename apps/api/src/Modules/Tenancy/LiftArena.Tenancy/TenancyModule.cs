@@ -30,6 +30,7 @@ public static class TenancyModule
         services.AddScoped<GetPublicGymHandler>();
         services.AddDomainEventHandler<UserDeleted, LeaveGymsOfDeletedUser>();
         services.AddDomainEventHandler<StaffInvited, SendStaffInvitationEmail>();
+        services.AddDomainEventHandler<TrialEndingSoon, SendTrialReminderEmail>();
         services.AddSingleton<InvitationTokens>();
         services.AddOptions<WebLinkOptions>().BindConfiguration("Auth"); // shares Auth:WebBaseUrl with Identity
         services.AddMemoryCache();

@@ -39,7 +39,39 @@ public interface ITenancyApi
 
     /// <summary>The gym's active trainers and how many semi-personal members each takes on (#37).</summary>
     Task<IReadOnlyList<TrainerSummary>> GetTrainersAsync(Guid gymId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Billing tells Tenancy what the gym's LiftArena subscription means for the gym (#38): Active (with <paramref name="paidUntil"/>
+    /// for a bank transfer: read-only after that day), PastDue (still works, Stripe retries) or Cancelled (read-only).
+    /// </summary>
+    Task SetPlatformStatusAsync(Guid gymId, PlatformStatus status, DateTimeOffset? paidUntil, CancellationToken cancellationToken);
+
+    /// <summary>Open locations and active members, for the plan's limits page.</summary>
+    Task<GymUsage> GetUsageAsync(Guid gymId, CancellationToken cancellationToken);
+
+    /// <summary>One gym's status, trial end and paid-until date (the subscription page).</summary>
+    Task<GymAdminSummary?> GetGymStatusAsync(Guid gymId, CancellationToken cancellationToken);
+
+    /// <summary>Every gym, newest first (platform admin).</summary>
+    Task<IReadOnlyList<GymAdminSummary>> GetAllGymsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The daily trial check (#38): emails owners 4 days and 1 day before the trial ends (days 10 and 13), and marks
+    /// trials that ran out without a plan as Suspended (they are read-only from that moment anyway).
+    /// </summary>
+    Task RunDailyTrialChecksAsync(CancellationToken cancellationToken);
 }
+
+public enum PlatformStatus
+{
+    Active,
+    PastDue,
+    Cancelled,
+}
+
+public sealed record GymUsage(int ActiveLocations, int ActiveMembers);
+
+public sealed record GymAdminSummary(Guid Id, string Slug, string Name, GymStatus Status, DateTimeOffset? TrialEndsAt, DateTimeOffset? PaidUntil, DateTimeOffset CreatedAt);
 
 /// <param name="MaxSemiPersonalClients">The trainer's limit of semi-personal members at a time (staff profile, default 15).</param>
 public sealed record TrainerSummary(Guid GymUserId, Guid UserId, int MaxSemiPersonalClients);

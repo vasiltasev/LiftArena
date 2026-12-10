@@ -88,6 +88,83 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return [.. trainers.Select(t => new TrainerSummary(t.Id, t.UserId, limits.GetValueOrDefault(t.Id, StaffProfile.DefaultMaxSemiPersonalClients)))];
     }
 
+    public async Task SetPlatformStatusAsync(Guid gymId, PlatformStatus status, DateTimeOffset? paidUntil, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var gym = await gymDb.Gyms.SingleAsync(g => g.Id == gymId, cancellationToken);
+        switch (status)
+        {
+            case PlatformStatus.Active:
+                gym.Activate(paidUntil);
+                break;
+            case PlatformStatus.PastDue:
+                gym.MarkPastDue();
+                break;
+            default:
+                gym.CancelSubscription();
+                break;
+        }
+
+        await gymDb.SaveChangesAsync(cancellationToken); // also drops the gym's access cache: read-only applies at once
+    }
+
+    public async Task<GymUsage> GetUsageAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        return new GymUsage(
+            await gymDb.Locations.CountAsync(l => l.IsActive, cancellationToken),
+            await PlanLimits.ActiveMembersAsync(gymDb, cancellationToken));
+    }
+
+    public async Task<GymAdminSummary?> GetGymStatusAsync(Guid gymId, CancellationToken cancellationToken) =>
+        await db.Gyms.AsNoTracking().Where(g => g.Id == gymId)
+            .Select(g => new GymAdminSummary(g.Id, g.Slug, g.Name, g.Status, g.TrialEndsAt, g.PaidUntil, g.CreatedAt))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<GymAdminSummary>> GetAllGymsAsync(CancellationToken cancellationToken) =>
+        await db.Gyms.AsNoTracking().OrderByDescending(g => g.CreatedAt)
+            .Select(g => new GymAdminSummary(g.Id, g.Slug, g.Name, g.Status, g.TrialEndsAt, g.PaidUntil, g.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task RunDailyTrialChecksAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var trials = await db.Gyms.AsNoTracking().Where(g => g.Status == GymStatus.Trial).Select(g => g.Id).ToListAsync(cancellationToken);
+        foreach (var gymId in trials)
+        {
+            // One scope per gym with the gym selected: the reminder event is stored with this gym as its tenant, so the
+            // email handler can read the gym's owners under row-level security.
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+            var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+            var gym = await gymDb.Gyms.SingleAsync(g => g.Id == gymId, cancellationToken);
+            var left = gym.TrialEndsAt - now;
+            if (left is not { } remaining)
+            {
+                continue;
+            }
+
+            if (remaining <= TimeSpan.Zero)
+            {
+                gym.Suspend(); // read-only since the trial ended; the status now says so too
+            }
+            else
+            {
+                var daysLeft = (int)Math.Ceiling(remaining.TotalDays);
+                if (daysLeft is not (4 or 1) || !gym.RemindTrialEnding(daysLeft, now))
+                {
+                    continue;
+                }
+            }
+
+            await gymDb.SaveChangesAsync(cancellationToken);
+        }
+    }
+
     public async Task<string?> GetLocationTimeZoneAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using FluentValidation;
+using LiftArena.Billing.Contracts;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
@@ -128,9 +129,14 @@ internal static class LocationEndpoints
         return TypedResults.Ok(locations.Select(LocationResponse.From).ToList());
     }
 
-    private static async Task<Created<LocationResponse>> CreateAsync(
-        CreateLocationRequest request, ITenantContext tenant, TenancyDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<Created<LocationResponse>, ProblemHttpResult>> CreateAsync(
+        CreateLocationRequest request, ITenantContext tenant, TenancyDbContext db, IBillingApi billing, CancellationToken cancellationToken)
     {
+        if (await PlanLimits.CheckLocationAsync(db, billing, tenant.GymId!.Value, cancellationToken) is { } limit)
+        {
+            return limit.ToProblem();
+        }
+
         var location = Location.Open(tenant.GymId!.Value, request.Name, request.Address, request.City, request.TimeZone, request.MaxCapacity);
         db.Locations.Add(location);
         await db.SaveChangesAsync(cancellationToken);
@@ -143,11 +149,17 @@ internal static class LocationEndpoints
             : TenancyErrors.LocationNotFound.ToProblem();
 
     private static async Task<Results<Ok<LocationResponse>, ProblemHttpResult>> UpdateAsync(
-        Guid id, UpdateLocationRequest request, TenancyDbContext db, CancellationToken cancellationToken)
+        Guid id, UpdateLocationRequest request, ITenantContext tenant, TenancyDbContext db, IBillingApi billing, CancellationToken cancellationToken)
     {
         if (await FindAsync(db, id, cancellationToken) is not { } location)
         {
             return TenancyErrors.LocationNotFound.ToProblem();
+        }
+
+        // Reopening a closed location counts against the plan like adding one.
+        if (request.IsActive == true && !location.IsActive && await PlanLimits.CheckLocationAsync(db, billing, tenant.GymId!.Value, cancellationToken) is { } limit)
+        {
+            return limit.ToProblem();
         }
 
         location.Update(request.Name, request.Address, request.City, request.TimeZone, request.MaxCapacity, request.IsActive);

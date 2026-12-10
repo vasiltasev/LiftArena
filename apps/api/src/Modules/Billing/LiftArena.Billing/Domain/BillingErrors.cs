@@ -70,6 +70,20 @@ internal static class BillingErrors
 
     public static readonly Error TrainerFull = Error.Conflict("billing.trainer_full", "This trainer has no room for new members. Choose another one.");
 
+    public static readonly Error PlatformCardsUnavailable =
+        Error.Conflict("billing.platform_cards_unavailable", "Card payments to LiftArena aren't set up on this server. Contact LiftArena to pay by bank transfer.");
+
+    public static readonly Error PlatformPlanNotFound = Error.NotFound("billing.platform_plan_not_found", "No such LiftArena plan.");
+
+    public static readonly Error PlatformAlreadySubscribed =
+        Error.Conflict("billing.platform_already_subscribed", "This gym already pays by card. Change the plan in the billing portal.");
+
+    public static readonly Error PlatformNoCustomer = Error.Conflict("billing.platform_no_customer", "Choose a plan first.");
+
+    public static readonly Error PlatformGymNotFound = Error.NotFound("billing.platform_gym_not_found", "No such gym.");
+
+    public static readonly Error PlatformPaidUntilInvalid = Error.Validation("billing.platform_paid_until_invalid", "The paid-until day can't be in the past.");
+
     public const string TrainerRequired = "billing.trainer_required";
     public const string TrainerInvalid = "billing.trainer_invalid";
     public const string MethodInvalid = "billing.method_invalid";

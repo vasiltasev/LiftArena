@@ -8,3 +8,7 @@ namespace LiftArena.Tenancy.Contracts;
 /// </summary>
 [EventName("tenancy.gym_created")]
 public sealed record GymCreated(Guid GymId, string Slug, string Name, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>A trial ends in <paramref name="DaysLeft"/> days and the gym has no plan yet (#38): the owners get a reminder.</summary>
+[EventName("tenancy.trial_ending_soon")]
+public sealed record TrialEndingSoon(Guid GymId, int DaysLeft, DateTimeOffset TrialEndsAt, DateTimeOffset OccurredAt) : IDomainEvent;

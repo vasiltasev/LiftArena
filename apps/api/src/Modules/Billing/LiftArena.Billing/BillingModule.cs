@@ -28,6 +28,10 @@ public static class BillingModule
         services.AddScoped<IInboxHandler, InvoicePaidHandler>();
         services.AddScoped<IInboxHandler, PaymentIntentSucceededHandler>();
         services.AddScoped<SubscriptionPlans>();
+        services.AddScoped<IPlatformStripeGateway, PlatformStripeGateway>(); // resolved only when Stripe is configured
+        services.AddScoped<PlatformSubscriptions>();
+        services.AddScoped<IInboxHandler, CheckoutCompletedHandler>();
+        services.AddScoped<IInboxHandler, PlatformSubscriptionChangedHandler>();
         services.AddScoped<IInboxHandler, InvoicePaymentFailedHandler>();
         services.AddScoped<IInboxHandler, SubscriptionDeletedHandler>();
         services.AddScoped<IInboxHandler, SetupIntentSucceededHandler>();
@@ -47,6 +51,7 @@ public static class BillingModule
         DeskSalesEndpoints.Map(groups.Gym);
         PlanLifecycleEndpoints.Map(groups.Gym);
         TrainerEndpoints.Map(groups.Gym);
+        PlatformBillingEndpoints.Map(groups);
         PaymentsListEndpoint.Map(groups.Gym);
         PaymentAccountEndpoints.Map(groups.Gym);
         CardPurchaseEndpoints.Map(groups.Gym);

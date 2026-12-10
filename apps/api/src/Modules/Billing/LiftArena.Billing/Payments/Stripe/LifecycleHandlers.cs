@@ -1,4 +1,5 @@
 using LiftArena.Billing.Domain;
+using LiftArena.Billing.Payments;
 using LiftArena.Billing.Persistence;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
@@ -30,7 +31,7 @@ internal sealed class SubscriptionPlans(TenantContext tenant, BillingDbContext d
 /// gym's grace period while Stripe retries. A first payment that fails is left to the Payment Sheet (the plan stays
 /// Incomplete).
 /// </summary>
-internal sealed class InvoicePaymentFailedHandler(IStripeGateway gateway, SubscriptionPlans plans, BillingDbContext db, TimeProvider clock) : IInboxHandler
+internal sealed class InvoicePaymentFailedHandler(IStripeGateway gateway, SubscriptionPlans plans, BillingDbContext db, PlatformSubscriptions platform, TimeProvider clock) : IInboxHandler
 {
     public string Source => StripeWebhookEndpoint.Source;
 
@@ -39,6 +40,12 @@ internal sealed class InvoicePaymentFailedHandler(IStripeGateway gateway, Subscr
     public async Task HandleAsync(InboxMessage message, CancellationToken cancellationToken)
     {
         var stripeEvent = EventUtility.ParseEvent(message.Payload, throwOnApiVersionMismatch: false);
+        if (stripeEvent.Account is null && PlatformEvents.SubscriptionOf(stripeEvent) is { } platformSubscription)
+        {
+            await platform.SyncAsync(platformSubscription, cancellationToken); // a gym paying LiftArena (#38)
+            return;
+        }
+
         if (stripeEvent.Account is not { } accountRef || stripeEvent.Data.Object is not IHasId { Id: { } invoiceRef })
         {
             return;
@@ -65,7 +72,7 @@ internal sealed class InvoicePaymentFailedHandler(IStripeGateway gateway, Subscr
 /// customer.subscription.deleted: the subscription ended, either at the end of the period after a cancellation or because
 /// every retry of a failed payment failed. Either way the plan is Cancelled.
 /// </summary>
-internal sealed class SubscriptionDeletedHandler(IStripeGateway gateway, SubscriptionPlans plans, BillingDbContext db, TimeProvider clock) : IInboxHandler
+internal sealed class SubscriptionDeletedHandler(IStripeGateway gateway, SubscriptionPlans plans, BillingDbContext db, PlatformSubscriptions platform, TimeProvider clock) : IInboxHandler
 {
     public string Source => StripeWebhookEndpoint.Source;
 
@@ -74,6 +81,12 @@ internal sealed class SubscriptionDeletedHandler(IStripeGateway gateway, Subscri
     public async Task HandleAsync(InboxMessage message, CancellationToken cancellationToken)
     {
         var stripeEvent = EventUtility.ParseEvent(message.Payload, throwOnApiVersionMismatch: false);
+        if (stripeEvent.Account is null && PlatformEvents.SubscriptionOf(stripeEvent) is { } platformSubscription)
+        {
+            await platform.SyncAsync(platformSubscription, cancellationToken); // a gym's LiftArena plan ended (#38)
+            return;
+        }
+
         if (stripeEvent.Account is not { } accountRef || stripeEvent.Data.Object is not IHasId { Id: { } subscriptionRef })
         {
             return;

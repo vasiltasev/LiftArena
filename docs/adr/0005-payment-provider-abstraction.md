@@ -70,3 +70,21 @@ accounts for Macedonian businesses, and many local gyms are paid in cash or by b
 - **Refunds:** the payment row is locked (`FOR UPDATE`) so parallel refunds can't exceed what was paid; the Stripe
   idempotency key is built from the payment and the amount refunded before, so a retry after a failed save returns the
   same Stripe refund. Refunds made in Stripe's dashboard are not synced back yet.
+
+## Implementation notes (#38, 2026-12-10): gyms paying LiftArena
+
+- **LiftArena's own Stripe account**, behind its own port (`IPlatformStripeGateway`), separate from the gateway whose
+  calls all run on a gym's connected account. Plans are seeded rows (limits read by code); each plan's Stripe product
+  and prices are created the first time an owner chooses it.
+- **Stripe Checkout + billing portal** instead of our own card form and plan-change screens: Stripe hosts payment,
+  plan changes, invoices and cancellation. The portal's settings (allowed plan switches) live in the Stripe dashboard.
+- **One sync path:** every platform event (Checkout completed, subscription created / updated / deleted, invoice paid /
+  failed) reads the subscription back from Stripe and writes plan, interval, status and period. Gym.Status follows
+  (Active / PastDue / Cancelled → read-only). Events in any order end in the same state.
+- **Bank transfers:** a platform admin records "paid until"; the gym is read-only after it by the same computed rule as
+  an ended trial (`Gym.IsOperating`), so no job has to switch it off on time.
+- **Limits** (locations, active members) are checked when something is added, never by removing what exists. A paid
+  plan sets them; trials and gyms without a plan get Business limits (a read-only gym can't add anything anyway).
+- **Trial reminders:** a daily job raises one event per reminder (4 days and 1 day left = days 10 and 13); the email
+  goes out from the outbox. Trials that ran out are marked Suspended by the same job.
+

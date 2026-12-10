@@ -33,6 +33,10 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<TrainerAssignment> TrainerAssignments => Set<TrainerAssignment>();
 
+    public DbSet<PlatformPlan> PlatformPlans => Set<PlatformPlan>();
+
+    public DbSet<GymSubscription> GymSubscriptions => Set<GymSubscription>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -223,5 +227,37 @@ internal sealed class TrainerAssignmentConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(a => a.TrainerGymUserId); // "this trainer's members"
         builder.HasIndex(a => a.MemberGymUserId);
         builder.HasIndex(a => a.MemberPlanId).IsUnique().HasFilter("member_plan_id IS NOT NULL"); // one per plan: retried webhooks can't add a second
+    }
+}
+
+internal sealed class PlatformPlanConfiguration : IEntityTypeConfiguration<PlatformPlan>
+{
+    public void Configure(EntityTypeBuilder<PlatformPlan> builder)
+    {
+        builder.ToTable("platform_plans");
+        builder.Property(p => p.Code).HasMaxLength(20);
+        builder.HasIndex(p => p.Code).IsUnique();
+        builder.Property(p => p.Name).HasMaxLength(50);
+        builder.Property(p => p.AnalyticsLevel).HasMaxLength(10);
+        builder.Property(p => p.StripeProductRef).HasMaxLength(64);
+        builder.Property(p => p.StripeMonthlyPriceRef).HasMaxLength(64);
+        builder.Property(p => p.StripeYearlyPriceRef).HasMaxLength(64);
+    }
+}
+
+internal sealed class GymSubscriptionConfiguration : IEntityTypeConfiguration<GymSubscription>
+{
+    public void Configure(EntityTypeBuilder<GymSubscription> builder)
+    {
+        builder.ToTable("gym_subscriptions");
+        builder.HasKey(s => s.GymId); // one per gym
+        builder.HasOne<PlatformPlan>().WithMany().HasForeignKey(s => s.PlatformPlanId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(s => s.Interval).HasMaxLength(10);
+        builder.Property(s => s.Provider).HasMaxLength(20);
+        builder.Property(s => s.Status).HasMaxLength(20);
+        builder.Property(s => s.StripeCustomerRef).HasMaxLength(64);
+        builder.Property(s => s.StripeSubscriptionRef).HasMaxLength(64);
+        builder.HasIndex(s => s.StripeSubscriptionRef).IsUnique().HasFilter("stripe_subscription_ref IS NOT NULL");
+        builder.Ignore(s => s.PaysByCard);
     }
 }

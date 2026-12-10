@@ -137,6 +137,8 @@ erDiagram
         text Tagline "nullable"
         text Status "Trial|Active|PastDue|Suspended|Cancelled"
         timestamptz TrialEndsAt
+        timestamptz PaidUntil "bank transfer to LiftArena: read-only after it (#38)"
+        int LastTrialReminderDays "4 or 1: each trial reminder once"
         text DefaultTimeZone "IANA, e.g. Europe/Skopje"
         char3 Currency "MKD only for now"
         text DefaultLanguage "mk|en"
@@ -301,12 +303,13 @@ erDiagram
 
     PlatformPlan {
         uuid Id PK
-        text Code UK "Starter|Pro|Business"
+        text Code UK "starter|pro|business (seeded by the migration)"
         text Name
         bigint MonthlyPrice
         bigint YearlyPrice "2 months free"
-        text StripeMonthlyPriceId
-        text StripeYearlyPriceId
+        text StripeProductRef "LiftArena's own account, created on first use"
+        text StripeMonthlyPriceRef
+        text StripeYearlyPriceRef
         int MaxLocations "null = unlimited"
         int MaxActiveMembers "null = unlimited"
         int SmsMonthlyQuota
@@ -318,11 +321,12 @@ erDiagram
         uuid PlatformPlanId FK
         text Interval "Month|Year"
         text Provider "Stripe|Manual"
-        text StripeCustomerId
-        text StripeSubscriptionRef "card plans: the subscription on the gym's account"
-        text Status
+        text StripeCustomerRef "on LiftArena's own account"
+        text StripeSubscriptionRef "on LiftArena's own account"
+        text Status "Incomplete|Active|PastDue|Cancelled"
         timestamptz CurrentPeriodEnd
         bool CancelAtPeriodEnd
+        timestamptz PaidUntil "bank transfer"
     }
     StripeCustomer {
         uuid GymUserId PK

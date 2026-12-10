@@ -4,6 +4,7 @@ using LiftArena.Host.Platform;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Storage;
 using LiftArena.SharedKernel.Persistence;
+using LiftArena.Tenancy.Contracts;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -135,6 +136,8 @@ public static class RecurringJobs
 
     public const string UploadsCleanup = "uploads-cleanup";
 
+    public const string TrialChecks = "trial-checks";
+
     public static void Register(IRecurringJobManager jobs)
     {
         ArgumentNullException.ThrowIfNull(jobs);
@@ -143,6 +146,9 @@ public static class RecurringJobs
         // token that fires when the server shuts down.
         jobs.AddOrUpdate<MessagingCleanupJob>(MessagingCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3));
         jobs.AddOrUpdate<UploadsCleanupJob>(UploadsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Hourly());
+
+        // 08:00 UTC = 09:00 / 10:00 in Skopje: reminders arrive in the morning.
+        jobs.AddOrUpdate<TrialChecksJob>(TrialChecks, job => job.RunAsync(CancellationToken.None), Cron.Daily(8));
     }
 }
 
@@ -206,6 +212,12 @@ public sealed partial class UploadsCleanupJob(IFileStorage files, TimeProvider c
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Uploads cleanup deleted {Count} unconfirmed uploads")]
     private partial void LogDeleted(int count);
+}
+
+/// <summary>Daily (#38): trial reminders on days 10 and 13, and trials that ran out marked Suspended (Tenancy does the work).</summary>
+public sealed class TrialChecksJob(ITenancyApi tenancy)
+{
+    public Task RunAsync(CancellationToken cancellationToken) => tenancy.RunDailyTrialChecksAsync(cancellationToken);
 }
 
 /// <summary>

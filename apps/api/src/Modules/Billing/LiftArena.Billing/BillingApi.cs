@@ -1,5 +1,6 @@
 using LiftArena.Billing.Contracts;
 using LiftArena.Billing.Domain;
+using LiftArena.Billing.Payments;
 using LiftArena.Billing.Persistence;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
@@ -8,7 +9,7 @@ using Npgsql;
 
 namespace LiftArena.Billing;
 
-internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITenancyApi tenancy) : IBillingApi
+internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITenancyApi tenancy, PlatformSubscriptions platform) : IBillingApi
 {
     /// <summary>Called inside the gym's own request (the onboarding checklist), so row-level security already shows its rows.</summary>
     public Task<bool> HasActiveOffersAsync(Guid gymId, CancellationToken cancellationToken) =>
@@ -105,4 +106,6 @@ internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITe
         var graceDays = await tenancy.GetPaymentGracePeriodDaysAsync(gymId, cancellationToken);
         return (TimeZoneInfo.FindSystemTimeZoneById(zoneId), graceDays);
     }
+
+    public Task<PlatformLimits> GetPlatformLimitsAsync(Guid gymId, CancellationToken cancellationToken) => platform.LimitsAsync(gymId, cancellationToken);
 }
