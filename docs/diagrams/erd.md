@@ -291,6 +291,7 @@ erDiagram
     Service ||--o{ EntitlementUsage : ""
     MemberPlan ||--o{ MembershipFreeze : "frozen by"
     MemberPlan ||--o{ Payment : "paid by"
+    Payment ||--o{ PaymentRefund : "refunded by"
     GymUser ||--o{ Payment : pays
     MemberPlan |o--o| TrainerAssignment : "semi-personal trainer"
     GymUser ||--o{ TrainerAssignment : "trains (trainer)"
@@ -396,6 +397,12 @@ erDiagram
         text CancellationReason
         bigint FirstJoiningFee "charged with the first card payment, split into its own Payment"
         uuid PromoCodeId FK "card purchases with a promo code"
+        timestamptz PastDueSince "grace period counts from here"
+        timestamptz CommitmentOverriddenAt "Owner / Manager let the member cancel early"
+        uuid CommitmentOverriddenByGymUserId FK
+        text CommitmentOverrideReason
+        timestamptz FrozenFrom "current or next freeze (status Frozen in between)"
+        timestamptz FrozenUntil
     }
     EntitlementUsage {
         uuid Id PK
@@ -412,10 +419,20 @@ erDiagram
         uuid Id PK
         uuid GymId FK
         uuid MemberPlanId FK
-        date StartsOn
-        date EndsOn
+        date StartsOn "gym's local date"
+        date EndsOn "last frozen day, included"
         text Reason
-        uuid RequestedByGymUserId FK
+        uuid RequestedByGymUserId FK "the member or the staff member"
+    }
+    PaymentRefund {
+        uuid Id PK
+        uuid GymId FK
+        uuid PaymentId FK
+        bigint Amount
+        text Reason
+        uuid RefundedByGymUserId FK "Owner / Manager"
+        text StripeRefundRef "card refunds"
+        timestamptz RefundedAt
     }
     TrainerAssignment {
         uuid Id PK

@@ -44,6 +44,30 @@ internal static class BillingErrors
     /// <summary>Only recurring plans paid at the desk are renewed by hand; one-time offers are sold again.</summary>
     public static readonly Error CantRenew = Error.Conflict("billing.cant_renew", "This plan can't be renewed at the desk. Sell the offer again.");
 
+    /// <summary>Cancel / undo: only running recurring plans (a pass simply runs out).</summary>
+    public static readonly Error CantCancel = Error.Conflict("billing.cant_cancel", "This plan can't be cancelled.");
+
+    public static readonly Error CommitmentNotOver =
+        Error.Conflict("billing.commitment_not_over", "This plan has a minimum commitment that isn't over yet. Ask the gym.");
+
+    public static readonly Error NotCancelling = Error.Conflict("billing.not_cancelling", "This plan isn't set to end.");
+
+    public static readonly Error NoCommitment = Error.Conflict("billing.no_commitment", "This plan has no commitment left to override.");
+
+    public static readonly Error CantFreeze = Error.Conflict("billing.cant_freeze", "This plan can't be frozen.");
+
+    public static readonly Error FreezeExists = Error.Conflict("billing.freeze_exists", "This plan already has a freeze. Remove it first.");
+
+    public static readonly Error FreezeLimit = Error.Conflict("billing.freeze_limit", "Not enough freeze days left this membership year.");
+
+    public static readonly Error FreezeNotFound = Error.NotFound("billing.freeze_not_found", "No such freeze, or it has already ended.");
+
+    public static readonly Error NoCardPlan = Error.Conflict("billing.no_card_plan", "You have no plan paid by card at this gym.");
+
+    public static readonly Error PaymentNotFound = Error.NotFound("billing.payment_not_found", "No such payment.");
+
+    public static readonly Error CantRefund = Error.Conflict("billing.cant_refund", "This payment has nothing left to refund.");
+
     public const string MethodInvalid = "billing.method_invalid";
     public const string StartInvalid = "billing.start_invalid";
     public const string KindInvalid = "billing.kind_invalid";
@@ -59,4 +83,8 @@ internal static class BillingErrors
     public const string LocationInvalid = "billing.location_invalid";
     public const string CommitmentInvalid = "billing.commitment_invalid";
     public const string FreezeInvalid = "billing.freeze_invalid";
+    public const string FreezeDatesInvalid = "billing.freeze_dates_invalid";
+    public const string RefundAmountInvalid = "billing.refund_amount_invalid";
+    public const string ReasonRequired = "billing.reason_required";
+    public const string ReasonTooLong = "billing.reason_too_long";
 }

@@ -19,11 +19,20 @@ internal sealed record AllowanceResponse(
     Guid ServiceId, string ServiceName, ServiceKind ServiceKind, AllowanceType AllowanceType, int? Quantity, AllowancePeriod? Period,
     int Used, int? Remaining, DateTimeOffset? ResetsAt);
 
+/// <summary>A current or upcoming freeze, in the gym's local dates (both days included).</summary>
+internal sealed record FreezeResponse(Guid Id, DateOnly StartsOn, DateOnly EndsOn, int Days);
+
 /// <param name="Status">What the plan is right now (a plan whose period ran out shows Expired at once).</param>
+/// <param name="CommitmentOverridden">An Owner or Manager let the member cancel before the commitment ends.</param>
+/// <param name="FreezeDaysLeft">Freeze days still allowed in the current membership year.</param>
+/// <param name="Freeze">The current or upcoming freeze, if any.</param>
+/// <param name="PaidByCard">A card subscription: cancel and freeze change Stripe too, and the card can be replaced.</param>
 internal sealed record MemberPlanResponse(
     Guid Id, Guid GymUserId, Guid PlanId, string PlanName, BillingType BillingType, BillingInterval? Interval, Money Price, MemberPlanStatus Status,
     PaymentProviderKind Provider, DateTimeOffset StartedAt, DateTimeOffset CurrentPeriodStart, DateTimeOffset CurrentPeriodEnd,
-    DateTimeOffset? CommitmentEndsAt, bool CancelAtPeriodEnd, IReadOnlyList<AllowanceResponse> Allowances);
+    DateTimeOffset? CommitmentEndsAt, bool CancelAtPeriodEnd, IReadOnlyList<AllowanceResponse> Allowances,
+    string? CancellationReason, bool CommitmentOverridden, int MaxFreezeDaysPerYear, int FreezeDaysLeft, FreezeResponse? Freeze,
+    DateTimeOffset? PastDueSince, bool PaidByCard);
 
 /// <summary>
 /// A member's plans and what's left of them (#32): the member's own (GET /me/plans, in the gym), and one plan for its
@@ -74,6 +83,7 @@ internal static class MemberPlanEndpoints
         var services = await db.Services.AsNoTracking().ToDictionaryAsync(s => s.Id, cancellationToken);
         var ids = memberPlans.Select(m => m.Id).ToList();
         var usages = await db.Usages.AsNoTracking().Where(u => ids.Contains(u.MemberPlanId)).ToListAsync(cancellationToken);
+        var freezes = await db.Freezes.AsNoTracking().Where(f => ids.Contains(f.MemberPlanId)).ToListAsync(cancellationToken);
         var zone = TimeZoneInfo.FindSystemTimeZoneById((await tenancy.GetGymByIdAsync(gymId, cancellationToken))?.DefaultTimeZone ?? "Europe/Skopje");
 
         return [.. memberPlans.Select(m =>
@@ -85,9 +95,12 @@ internal static class MemberPlanEndpoints
                 var service = services.GetValueOrDefault(e.ServiceId);
                 return new AllowanceResponse(e.ServiceId, service?.Name ?? "", service?.Kind ?? ServiceKind.Access, a.Type, a.Quantity, a.Period, a.Used, a.Remaining, a.PeriodEndsAt);
             }).OrderBy(a => a.ServiceKind).ThenBy(a => a.ServiceName).ToList();
+            var freeze = freezes.Where(f => f.MemberPlanId == m.Id && GymTime.LocalMidnight(f.EndsOn.AddDays(1), zone) > now).MaxBy(f => f.StartsOn);
             return new MemberPlanResponse(
                 m.Id, m.GymUserId, m.PlanId, offer.Name, offer.BillingType, offer.Interval, m.Price, m.EffectiveStatus(now) ?? m.Status, m.Provider,
-                m.StartedAt, m.CurrentPeriodStart, m.CurrentPeriodEnd, m.CommitmentEndsAt, m.CancelAtPeriodEnd, allowances);
+                m.StartedAt, m.CurrentPeriodStart, m.CurrentPeriodEnd, m.CommitmentEndsAt, m.CancelAtPeriodEnd, allowances,
+                m.CancellationReason, m.CommitmentOverriddenAt is not null, offer.MaxFreezeDaysPerYear, FreezeRules.DaysLeft(m, offer, freezes, now, zone),
+                freeze is null ? null : new FreezeResponse(freeze.Id, freeze.StartsOn, freeze.EndsOn, freeze.Days), m.PastDueSince, m.StripeSubscriptionRef is not null);
         })];
     }
 }

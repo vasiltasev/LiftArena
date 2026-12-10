@@ -78,6 +78,17 @@ internal sealed class Payment : Entity, ITenantScoped
 
     public string? StripePaymentIntentRef { get; private set; }
 
+    /// <summary>What can still be refunded.</summary>
+    public Money Refundable => Amount - RefundedAmount;
+
+    public bool CanRefund => Status is (PaymentStatus.Succeeded or PaymentStatus.PartiallyRefunded) && Refundable.Amount > 0;
+
+    public void Refund(Money amount)
+    {
+        RefundedAmount += amount;
+        Status = RefundedAmount == Amount ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
+    }
+
     public static Payment Manual(
         Guid gymId, Guid gymUserId, Guid memberPlanId, Guid receiptId, Money amount, PaymentKind kind, PaymentMethod method, Guid recordedBy, string description, DateTimeOffset at) =>
         new(gymId, gymUserId, description)

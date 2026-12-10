@@ -36,6 +36,12 @@ internal sealed record PaidInvoice(
 
 internal sealed record PaidIntent(string IntentRef, bool Succeeded, long Amount, string Currency, IReadOnlyDictionary<string, string> Metadata);
 
+/// <summary>A subscription as Stripe reports it (status "canceled" once it has ended).</summary>
+internal sealed record SubscriptionState(string SubscriptionRef, string Status, IReadOnlyDictionary<string, string> Metadata);
+
+/// <summary>A card saved through a SetupIntent (update card, #36).</summary>
+internal sealed record SavedCard(string SetupIntentRef, bool Succeeded, string? CustomerRef, string? PaymentMethodRef, IReadOnlyDictionary<string, string> Metadata);
+
 /// <summary>
 /// The calls Billing makes to Stripe, behind our own interface (ports and adapters, ADR 0005): handlers and tests don't
 /// depend on Stripe's SDK, and integration tests use a fake instead of the network.
@@ -78,6 +84,31 @@ internal interface IStripeGateway
     Task<PaidInvoice> GetInvoiceAsync(string accountRef, string invoiceRef, CancellationToken cancellationToken);
 
     Task<PaidIntent> GetPaymentIntentAsync(string accountRef, string intentRef, CancellationToken cancellationToken);
+
+    Task<SubscriptionState> GetSubscriptionAsync(string accountRef, string subscriptionRef, CancellationToken cancellationToken);
+
+    /// <summary>Cancel at the end of the paid period, or undo that (#36).</summary>
+    Task SetCancelAtPeriodEndAsync(string accountRef, string subscriptionRef, bool cancel, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Moves the next charge to <paramref name="nextChargeAt"/> without charging or crediting anything (a freeze, #36): Stripe
+    /// treats the time until then as a trial, and billing continues from that date.
+    /// </summary>
+    Task MoveNextChargeAsync(string accountRef, string subscriptionRef, DateTimeOffset nextChargeAt, CancellationToken cancellationToken);
+
+    /// <summary>A SetupIntent to save a new card for off-session charges (the Payment Sheet in setup mode).</summary>
+    Task<CardCheckout> CreateSetupIntentAsync(string accountRef, string customerRef, IReadOnlyDictionary<string, string> metadata, CancellationToken cancellationToken);
+
+    Task<SavedCard> GetSetupIntentAsync(string accountRef, string setupIntentRef, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes the saved card the default for the customer and these subscriptions, and retries the open invoice of any
+    /// subscription that is past due (a declined retry is left to Stripe's own retries).
+    /// </summary>
+    Task UseCardAsync(string accountRef, string customerRef, string paymentMethodRef, IReadOnlyList<string> subscriptionRefs, CancellationToken cancellationToken);
+
+    /// <summary>Refunds part or all of a card payment (an invoice's payment or a one-time payment intent); returns Stripe's refund.</summary>
+    Task<string> RefundAsync(string accountRef, string? invoiceRef, string? intentRef, long amount, string idempotencyKey, CancellationToken cancellationToken);
 }
 
 /// <summary>Stripe.net calls. Only constructed when a secret key is configured.</summary>
@@ -242,6 +273,88 @@ internal sealed class StripeGateway(IOptions<StripeOptions> options) : IStripeGa
     {
         var intent = await new PaymentIntentService(_client).GetAsync(intentRef, null, On(accountRef), cancellationToken);
         return new PaidIntent(intent.Id, intent.Status == "succeeded", intent.Amount, intent.Currency.ToUpperInvariant(), intent.Metadata ?? new Dictionary<string, string>());
+    }
+
+    public async Task<SubscriptionState> GetSubscriptionAsync(string accountRef, string subscriptionRef, CancellationToken cancellationToken)
+    {
+        var subscription = await new SubscriptionService(_client).GetAsync(subscriptionRef, null, On(accountRef), cancellationToken);
+        return new SubscriptionState(subscription.Id, subscription.Status, subscription.Metadata ?? new Dictionary<string, string>());
+    }
+
+    public Task SetCancelAtPeriodEndAsync(string accountRef, string subscriptionRef, bool cancel, CancellationToken cancellationToken) =>
+        new SubscriptionService(_client).UpdateAsync(subscriptionRef, new SubscriptionUpdateOptions { CancelAtPeriodEnd = cancel }, On(accountRef), cancellationToken);
+
+    public Task MoveNextChargeAsync(string accountRef, string subscriptionRef, DateTimeOffset nextChargeAt, CancellationToken cancellationToken) =>
+        // The "trial_end trick": a trial until the new date, no proration, so nothing is charged or credited now and the
+        // billing cycle restarts on that date. Pausing collection instead would keep the old dates and skip invoices.
+        new SubscriptionService(_client).UpdateAsync(
+            subscriptionRef,
+            new SubscriptionUpdateOptions { TrialEnd = nextChargeAt.UtcDateTime, ProrationBehavior = "none" },
+            On(accountRef),
+            cancellationToken);
+
+    public async Task<CardCheckout> CreateSetupIntentAsync(string accountRef, string customerRef, IReadOnlyDictionary<string, string> metadata, CancellationToken cancellationToken)
+    {
+        var intent = await new SetupIntentService(_client).CreateAsync(
+            new SetupIntentCreateOptions
+            {
+                Customer = customerRef,
+                Usage = "off_session",
+                AutomaticPaymentMethods = new SetupIntentAutomaticPaymentMethodsOptions { Enabled = true },
+                Metadata = new Dictionary<string, string>(metadata),
+            },
+            On(accountRef),
+            cancellationToken);
+        return new CardCheckout(intent.Id, intent.ClientSecret);
+    }
+
+    public async Task<SavedCard> GetSetupIntentAsync(string accountRef, string setupIntentRef, CancellationToken cancellationToken)
+    {
+        var intent = await new SetupIntentService(_client).GetAsync(setupIntentRef, null, On(accountRef), cancellationToken);
+        return new SavedCard(intent.Id, intent.Status == "succeeded", intent.CustomerId, intent.PaymentMethodId, intent.Metadata ?? new Dictionary<string, string>());
+    }
+
+    public async Task UseCardAsync(string accountRef, string customerRef, string paymentMethodRef, IReadOnlyList<string> subscriptionRefs, CancellationToken cancellationToken)
+    {
+        await new CustomerService(_client).UpdateAsync(
+            customerRef,
+            new CustomerUpdateOptions { InvoiceSettings = new CustomerInvoiceSettingsOptions { DefaultPaymentMethod = paymentMethodRef } },
+            On(accountRef),
+            cancellationToken);
+        var subscriptions = new SubscriptionService(_client);
+        foreach (var subscriptionRef in subscriptionRefs)
+        {
+            // Subscriptions keep their own default card (save_default_payment_method), which wins over the customer's.
+            var subscription = await subscriptions.UpdateAsync(
+                subscriptionRef, new SubscriptionUpdateOptions { DefaultPaymentMethod = paymentMethodRef }, On(accountRef), cancellationToken);
+            if (subscription.Status == "past_due" && subscription.LatestInvoiceId is { } invoiceRef)
+            {
+                try
+                {
+                    await new InvoiceService(_client).PayAsync(invoiceRef, new InvoicePayOptions { PaymentMethod = paymentMethodRef }, On(accountRef), cancellationToken);
+                }
+                catch (StripeException ex) when (ex.StripeError?.Type == "card_error")
+                {
+                    // Declined again: Stripe keeps retrying and sends invoice.payment_failed.
+                }
+            }
+        }
+    }
+
+    public async Task<string> RefundAsync(string accountRef, string? invoiceRef, string? intentRef, long amount, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        if (intentRef is null && invoiceRef is not null)
+        {
+            // An invoice is paid through a payment intent listed in its payments.
+            var payments = await new InvoicePaymentService(_client).ListAsync(new InvoicePaymentListOptions { Invoice = invoiceRef }, On(accountRef), cancellationToken);
+            intentRef = payments.Data.FirstOrDefault(p => p.Status == "paid")?.Payment?.PaymentIntentId;
+        }
+
+        var refund = await new RefundService(_client).CreateAsync(
+            new RefundCreateOptions { PaymentIntent = intentRef ?? throw new InvalidOperationException($"No payment intent for invoice {invoiceRef}."), Amount = amount },
+            On(accountRef, idempotencyKey),
+            cancellationToken);
+        return refund.Id;
     }
 
     /// <summary>One "Joining fee" product per connected account (the idempotency key makes repeated calls return the same one).</summary>

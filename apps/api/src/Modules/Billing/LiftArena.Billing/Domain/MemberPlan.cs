@@ -82,6 +82,18 @@ internal sealed class MemberPlan : Entity, ITenantScoped
     /// <summary>The promo code used for this purchase (#35), if any. Counts towards the code's limit once the plan is paid.</summary>
     public Guid? PromoCodeId { get; private set; }
 
+    /// <summary>Set when an Owner or Manager lets the member cancel before <see cref="CommitmentEndsAt"/> (#36).</summary>
+    public DateTimeOffset? CommitmentOverriddenAt { get; private set; }
+
+    public Guid? CommitmentOverriddenByGymUserId { get; private set; }
+
+    public string? CommitmentOverrideReason { get; private set; }
+
+    /// <summary>The current or next freeze (#36): not usable in [FrozenFrom, FrozenUntil). History is in membership_freezes.</summary>
+    public DateTimeOffset? FrozenFrom { get; private set; }
+
+    public DateTimeOffset? FrozenUntil { get; private set; }
+
     public bool IsIncomplete => Status == MemberPlanStatus.Incomplete;
 
     /// <summary>A purchase starting at <paramref name="startsAt"/>, for one billing period (recurring) or its validity (one-time).</summary>
@@ -143,18 +155,80 @@ internal sealed class MemberPlan : Entity, ITenantScoped
         CurrentPeriodEnd = PeriodEnd(plan, from);
         Status = MemberPlanStatus.Active;
         PastDueSince = null;
+        UndoCancel(); // renewing means staying
     }
 
-    /// <summary>Frozen: not usable until unfrozen (freezes with their limits come in #36).</summary>
-    public void Freeze() => Status = MemberPlanStatus.Frozen;
+    /// <summary>
+    /// Not cancelled, expired or waiting for its first payment, and its paid period hasn't ended: the plan the lifecycle
+    /// actions (cancel, freeze) work on.
+    /// </summary>
+    public bool IsRunning(DateTimeOffset now) =>
+        Status is not (MemberPlanStatus.Incomplete or MemberPlanStatus.Cancelled or MemberPlanStatus.Expired) && CurrentPeriodEnd > now;
 
-    public void Unfreeze() => Status = MemberPlanStatus.Active;
+    /// <summary>
+    /// Can it be set to end at the end of the paid period (#36)? Recurring plans only (a pass simply runs out), and not
+    /// before the minimum commitment: the period it would end with must reach <see cref="CommitmentEndsAt"/>, unless an
+    /// Owner or Manager overrode the commitment.
+    /// </summary>
+    public Error? CheckCancel(Plan plan, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (!IsRunning(now) || plan.BillingType != BillingType.Recurring)
+        {
+            return BillingErrors.CantCancel;
+        }
+
+        return CommitmentEndsAt > CurrentPeriodEnd && CommitmentOverriddenAt is null ? BillingErrors.CommitmentNotOver : null;
+    }
+
+    /// <summary>Ends at <see cref="CurrentPeriodEnd"/>: no renewal (Stripe ends the subscription then; the desk doesn't renew).</summary>
+    public void CancelAtEndOfPeriod(string? reason)
+    {
+        CancelAtPeriodEnd = true;
+        CancellationReason = reason;
+    }
+
+    public void UndoCancel()
+    {
+        CancelAtPeriodEnd = false;
+        CancellationReason = null;
+    }
+
+    /// <summary>An Owner or Manager lets the member leave before the minimum commitment (kept on the plan, with who and why).</summary>
+    public void OverrideCommitment(Guid byGymUserId, string reason, DateTimeOffset at)
+    {
+        CommitmentOverriddenAt = at;
+        CommitmentOverriddenByGymUserId = byGymUserId;
+        CommitmentOverrideReason = reason;
+    }
+
+    /// <summary>
+    /// A freeze from <paramref name="from"/> to <paramref name="until"/> (#36): not usable then, and the paid period moves
+    /// <paramref name="days"/> later, so the member loses nothing (the next charge or the end date moves with it).
+    /// </summary>
+    public void Freeze(DateTimeOffset from, DateTimeOffset until, int days)
+    {
+        FrozenFrom = from;
+        FrozenUntil = until;
+        CurrentPeriodEnd = CurrentPeriodEnd.AddDays(days);
+    }
+
+    /// <summary>A freeze removed (not started) or ended early: the days not frozen come off the period again.</summary>
+    public void EndFreeze(DateTimeOffset? until, int daysGivenBack)
+    {
+        FrozenFrom = until is null ? null : FrozenFrom;
+        FrozenUntil = until;
+        CurrentPeriodEnd = CurrentPeriodEnd.AddDays(-daysGivenBack);
+    }
+
+    public bool IsFrozenAt(DateTimeOffset at) => FrozenFrom <= at && at < FrozenUntil;
 
     public void Cancel(DateTimeOffset at, string? reason)
     {
         Status = MemberPlanStatus.Cancelled;
+        CancelAtPeriodEnd = false;
         CancelledAt = at;
-        CancellationReason = reason;
+        CancellationReason ??= reason;
     }
 
     /// <summary>Money was taken for this plan (a sale or a renewal): the receipt email goes out through the outbox.</summary>
@@ -174,6 +248,7 @@ internal sealed class MemberPlan : Entity, ITenantScoped
         StartedAt > at || Status == MemberPlanStatus.Incomplete ? null
         : Status is MemberPlanStatus.Cancelled or MemberPlanStatus.Expired ? Status
         : CurrentPeriodEnd <= at ? MemberPlanStatus.Expired
+        : IsFrozenAt(at) ? MemberPlanStatus.Frozen
         : Status;
 
     private static DateTimeOffset PeriodEnd(Plan plan, DateTimeOffset from) => plan.BillingType == BillingType.OneTime

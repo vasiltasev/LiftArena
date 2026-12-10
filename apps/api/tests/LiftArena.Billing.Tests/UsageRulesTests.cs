@@ -80,7 +80,7 @@ public class UsageRulesTests
     public void A_frozen_plan_cant_be_used()
     {
         var plan = Bought(Offer((Access, AllowanceType.Unlimited, null, null)));
-        plan.MemberPlan.Freeze();
+        plan.MemberPlan.Freeze(Now.AddDays(-1), Now.AddDays(5), 6);
 
         Decide(Access, plan).Denial.ShouldBe(UsageDenial.MembershipFrozen);
     }
