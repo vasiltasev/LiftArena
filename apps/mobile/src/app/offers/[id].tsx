@@ -4,8 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { CircleCheck, Hourglass } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
-import { getGetMyPaymentsQueryKey, purchasePlan, useGetMyPlans, useGetPublicOffers } from '@liftarena/shared/api';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { getGetMyPaymentsQueryKey, purchasePlan, quotePlan, useGetMyPlans, useGetPublicOffers, type PlanQuoteResponse } from '@liftarena/shared/api';
 import { formatMoney, type Language } from '@liftarena/shared/format';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -39,6 +39,16 @@ export default function OfferDetail() {
   const [key] = useState(newKey);
   const [stage, setStage] = useState<Stage>({ kind: 'offer' });
   const [sheetError, setSheetError] = useState<string | null>(null);
+  const [promoOpen, setPromoOpen] = useState(false);
+  const [promoText, setPromoText] = useState('');
+  const [quote, setQuote] = useState<{ code: string; value: PlanQuoteResponse } | null>(null);
+
+  // The server checks the code and prices it; the app only shows the answer.
+  const applyPromo = useMutation({
+    mutationFn: () => quotePlan(gymId, id, { promoCode: promoText.trim() }),
+    meta: { handlesErrors: true },
+    onSuccess: (value) => setQuote({ code: promoText.trim(), value }),
+  });
 
   // While activating, ask every 2 s whether the plan is there (the webhook usually takes a second or two).
   const plans = useGetMyPlans(gymId, { query: { enabled: stage.kind === 'activating', refetchInterval: 2000 } });
@@ -47,7 +57,7 @@ export default function OfferDetail() {
   const buy = useMutation({
     mutationFn: async () => {
       setSheetError(null);
-      const checkout = await purchasePlan(gymId, id, { headers: { 'Idempotency-Key': key } });
+      const checkout = await purchasePlan(gymId, id, quote ? { promoCode: quote.code } : null, { headers: { 'Idempotency-Key': key } });
       // Direct charge: Stripe is initialised with the gym's own connected account.
       await initStripe({ publishableKey: checkout.publishableKey, stripeAccountId: checkout.stripeAccountRef, urlScheme: 'liftarena' });
       const init = await initPaymentSheet({
@@ -115,6 +125,49 @@ export default function OfferDetail() {
             <Text className="font-inter text-sm text-muted-foreground">{t('mobile.offers.commitment', { count: offer.minimumCommitmentMonths })}</Text>
           )}
           {offer.billingType === 'Recurring' && <Text className="font-inter text-sm text-muted-foreground">{t('mobile.offers.renews')}</Text>}
+          {!quote && !promoOpen && (
+            <Pressable accessibilityRole="button" onPress={() => setPromoOpen(true)} className="min-h-10 justify-center">
+              <Text className="font-inter-medium text-base text-foreground underline">{t('mobile.offers.havePromo')}</Text>
+            </Pressable>
+          )}
+          {!quote && promoOpen && (
+            <View className="gap-2">
+              <View className="flex-row gap-2">
+                <TextInput
+                  accessibilityLabel={t('mobile.offers.promoCode')}
+                  placeholder={t('mobile.offers.promoCode')}
+                  placeholderTextColor={palette['--color-text-secondary']}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  value={promoText}
+                  onChangeText={setPromoText}
+                  className="min-h-12 flex-1 rounded-md border border-strong bg-surface px-3 font-inter text-base text-foreground"
+                />
+                <View className="w-28">
+                  <Button variant="outline" onPress={() => applyPromo.mutate()} disabled={!promoText.trim()} loading={applyPromo.isPending}>
+                    {t('mobile.offers.apply')}
+                  </Button>
+                </View>
+              </View>
+              {applyPromo.isError && <ErrorMessage error={applyPromo.error} />}
+            </View>
+          )}
+          {quote && (
+            <View className="gap-1 rounded-lg bg-success-subtle p-3">
+              <Text className="font-inter-semibold text-base text-success-text">
+                {t('mobile.offers.promoApplied', { code: quote.code.toUpperCase(), price: formatMoney(quote.value.discountedPrice ?? quote.value.price, language) })}
+              </Text>
+              {quote.value.promoDuration === 'Repeating' && (
+                <Text className="font-inter text-sm text-success-text">{t('mobile.offers.promoMonths', { count: quote.value.promoDurationMonths ?? 0 })}</Text>
+              )}
+              {quote.value.promoDuration === 'Once' && offer.billingType === 'Recurring' && (
+                <Text className="font-inter text-sm text-success-text">{t('mobile.offers.promoOnce')}</Text>
+              )}
+              <Pressable accessibilityRole="button" onPress={() => setQuote(null)} className="min-h-10 justify-center">
+                <Text className="font-inter text-sm text-success-text underline">{t('mobile.offers.removePromo')}</Text>
+              </Pressable>
+            </View>
+          )}
           {buy.isError && <ErrorMessage error={buy.error} />}
           {sheetError && (
             <Text accessibilityRole="alert" className="font-inter text-base text-danger-text">
@@ -122,7 +175,12 @@ export default function OfferDetail() {
             </Text>
           )}
           <Button onPress={() => buy.mutate()} loading={buy.isPending}>
-            {t('mobile.offers.buy', { amount: formatMoney(offer.joiningFee.amount > 0 ? { amount: offer.price.amount + offer.joiningFee.amount, currency: offer.price.currency } : offer.price, language) })}
+            {t('mobile.offers.buy', {
+              amount: formatMoney(
+                quote ? quote.value.firstPayment : offer.joiningFee.amount > 0 ? { amount: offer.price.amount + offer.joiningFee.amount, currency: offer.price.currency } : offer.price,
+                language,
+              ),
+            })}
           </Button>
         </>
       )}

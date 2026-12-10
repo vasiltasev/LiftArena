@@ -25,6 +25,8 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
 
     public DbSet<StripeCustomer> StripeCustomers => Set<StripeCustomer>();
 
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -84,6 +86,7 @@ internal sealed class MemberPlanConfiguration : IEntityTypeConfiguration<MemberP
         builder.Property(m => m.StripeSubscriptionRef).HasMaxLength(64);
         builder.HasIndex(m => m.StripeSubscriptionRef).IsUnique().HasFilter("stripe_subscription_ref IS NOT NULL");
         builder.Ignore(m => m.IsIncomplete);
+        builder.HasIndex(m => m.PromoCodeId).HasFilter("promo_code_id IS NOT NULL");
     }
 }
 
@@ -151,5 +154,30 @@ internal sealed class StripeCustomerConfiguration : IEntityTypeConfiguration<Str
         builder.ToTable("stripe_customers");
         builder.HasKey(c => c.GymUserId);
         builder.Property(c => c.CustomerRef).HasMaxLength(64);
+    }
+}
+
+internal sealed class PromoCodeConfiguration : IEntityTypeConfiguration<PromoCode>
+{
+    public void Configure(EntityTypeBuilder<PromoCode> builder)
+    {
+        builder.ToTable("promo_codes");
+        builder.Property(p => p.Code).HasMaxLength(30);
+        builder.HasIndex(p => new { p.GymId, p.Code }).IsUnique();
+        builder.Property(p => p.Duration).HasMaxLength(20);
+        builder.Property(p => p.StripeCouponRef).HasMaxLength(64);
+        builder.Ignore(p => p.IsPercent);
+        builder.HasMany(p => p.Plans).WithOne().HasForeignKey(p => p.PromoCodeId);
+        builder.Navigation(p => p.Plans).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class PromoCodePlanConfiguration : IEntityTypeConfiguration<PromoCodePlan>
+{
+    public void Configure(EntityTypeBuilder<PromoCodePlan> builder)
+    {
+        builder.ToTable("promo_code_plans");
+        builder.HasKey(p => new { p.PromoCodeId, p.PlanId });
+        builder.HasOne<Plan>().WithMany().HasForeignKey(p => p.PlanId).OnDelete(DeleteBehavior.Restrict);
     }
 }

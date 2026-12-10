@@ -191,6 +191,10 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("plan_id");
 
+                    b.Property<Guid?>("PromoCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("promo_code_id");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -256,6 +260,10 @@ namespace LiftArena.Billing.Persistence.Migrations
 
                     b.HasIndex("PlanId")
                         .HasDatabaseName("ix_member_plans_plan_id");
+
+                    b.HasIndex("PromoCodeId")
+                        .HasDatabaseName("ix_member_plans_promo_code_id")
+                        .HasFilter("promo_code_id IS NOT NULL");
 
                     b.HasIndex("StripeSubscriptionRef")
                         .IsUnique()
@@ -606,6 +614,126 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasName("pk_plan_locations");
 
                     b.ToTable("plan_locations", "billing");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.PromoCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Duration")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("duration");
+
+                    b.Property<int?>("DurationMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_months");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int?>("MaxRedemptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_redemptions");
+
+                    b.Property<int?>("PercentOff")
+                        .HasColumnType("integer")
+                        .HasColumnName("percent_off");
+
+                    b.Property<string>("StripeCouponRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_coupon_ref");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "AmountOff", "LiftArena.Billing.Domain.PromoCode.AmountOff#Money", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("bigint")
+                                .HasColumnName("amount_off_amount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character(3)")
+                                .HasColumnName("amount_off_currency")
+                                .IsFixedLength();
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_promo_codes");
+
+                    b.HasIndex("GymId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_promo_codes_gym_id_code");
+
+                    b.ToTable("promo_codes", "billing");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.PromoCodePlan", b =>
+                {
+                    b.Property<Guid>("PromoCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("promo_code_id");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("PromoCodeId", "PlanId")
+                        .HasName("pk_promo_code_plans");
+
+                    b.HasIndex("PlanId")
+                        .HasDatabaseName("ix_promo_code_plans_plan_id");
+
+                    b.ToTable("promo_code_plans", "billing");
                 });
 
             modelBuilder.Entity("LiftArena.Billing.Domain.Service", b =>
@@ -969,6 +1097,23 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasConstraintName("fk_plan_locations_plans_plan_id");
                 });
 
+            modelBuilder.Entity("LiftArena.Billing.Domain.PromoCodePlan", b =>
+                {
+                    b.HasOne("LiftArena.Billing.Domain.Plan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_promo_code_plans_plans_plan_id");
+
+                    b.HasOne("LiftArena.Billing.Domain.PromoCode", null)
+                        .WithMany("Plans")
+                        .HasForeignKey("PromoCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_promo_code_plans_promo_codes_promo_code_id");
+                });
+
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.OutboxConsumer", b =>
                 {
                     b.HasOne("LiftArena.SharedKernel.Messaging.OutboxMessage", null)
@@ -984,6 +1129,11 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.Navigation("Entitlements");
 
                     b.Navigation("Locations");
+                });
+
+            modelBuilder.Entity("LiftArena.Billing.Domain.PromoCode", b =>
+                {
+                    b.Navigation("Plans");
                 });
 #pragma warning restore 612, 618
         }

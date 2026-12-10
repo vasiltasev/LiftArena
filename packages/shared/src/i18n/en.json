@@ -346,7 +346,8 @@
     "hint": "Services are what your gym provides; offers are what members buy, made of services with limits.",
     "tabs": {
       "offers": "Offers",
-      "services": "Services"
+      "services": "Services",
+      "promos": "Promo codes"
     },
     "servicesHint": "Each service has a kind that decides how it works: entry, classes, training with a trainer, appointments or facilities.",
     "offersHint": "What members can buy: price, how long it lasts and what's included.",
@@ -433,7 +434,38 @@
     "freeze": "Freeze days per year",
     "joiningFee": "Joining fee ({{currency}})",
     "zeroNone": "0 = none",
-    "priceSnapshot": "Members who already bought this offer keep the price they paid."
+    "priceSnapshot": "Members who already bought this offer keep the price they paid.",
+    "promos": {
+      "hint": "Members type a promo code when they buy by card in the app. The discount is on the offer's price, never the joining fee. Codes can't be deleted, only switched off.",
+      "none": "No promo codes yet.",
+      "add": "New promo code",
+      "code": "Code",
+      "discount": "Discount",
+      "kind": "Percent or amount",
+      "value": "Discount value",
+      "forHowLong": "For how long",
+      "once": "First payment only",
+      "repeating": "First months",
+      "forever": "Every payment",
+      "months": "Months",
+      "limit": "Max uses",
+      "lastDay": "Last day",
+      "offers": "For these offers",
+      "create": "Create code",
+      "durations": {
+        "Once": "{{off}} off the first payment",
+        "Repeating_one": "{{off}} off for {{count}} month",
+        "Repeating_other": "{{off}} off for {{count}} months",
+        "Forever": "{{off}} off every payment"
+      },
+      "used_one": "Used {{count}} time",
+      "used_other": "Used {{count}} times",
+      "usedOf": "Used {{used}} of {{max}}",
+      "until": "until {{date}}",
+      "off": "Switched off",
+      "switchOff": "Switch off {{code}}",
+      "switchOn": "Switch on {{code}}"
+    }
   },
   "staff": {
     "title": "Staff",
@@ -770,7 +802,15 @@
       "activatingBody": "Activating your membership. This takes a few seconds.",
       "activeTitle": "You're in!",
       "activeBody": "Your membership is active. Show your QR code at the reception.",
-      "backHome": "Back to Home"
+      "backHome": "Back to Home",
+      "havePromo": "Have a promo code?",
+      "promoCode": "Promo code",
+      "apply": "Apply",
+      "promoApplied": "{{code}}: {{price}} instead",
+      "promoMonths_one": "For the first month, then the normal price.",
+      "promoMonths_other": "For the first {{count}} months, then the normal price.",
+      "promoOnce": "For the first payment, then the normal price.",
+      "removePromo": "Remove the code"
     },
     "payments": {
       "title": "My payments",
@@ -882,7 +922,19 @@
       "start_invalid": "Choose a start date from today up to 60 days ahead.",
       "stripe_not_configured": "Card payments aren't set up on this server.",
       "card_payments_unavailable": "This gym doesn't take card payments yet. Pay at the reception.",
-      "already_have_plan": "You already have this offer."
+      "already_have_plan": "You already have this offer.",
+      "promo_invalid": "This promo code isn't valid for this offer.",
+      "promo_used_up": "This promo code has been used up.",
+      "promo_already_used": "You've already used this promo code.",
+      "promo_code_taken": "This gym already has a promo code with that name.",
+      "promo_code_not_found": "No such promo code.",
+      "promo_code_format": "Use 3–30 letters, digits or dashes (Latin), starting with a letter or digit.",
+      "promo_discount_required": "Give a percent or an amount off.",
+      "promo_percent_range": "Percent must be between 1 and 99.",
+      "promo_amount_invalid": "The amount must be more than 0.",
+      "promo_months_range": "Choose 1 to 36 months.",
+      "promo_limit_invalid": "The limit must be at least 1.",
+      "promo_offers_required": "Choose at least one offer."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",

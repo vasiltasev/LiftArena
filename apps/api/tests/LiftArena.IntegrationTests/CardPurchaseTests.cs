@@ -156,6 +156,61 @@ public sealed class CardPurchaseTests(DatabaseFixture fixture) : IAsyncLifetime
         (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM billing.payments WHERE gym_id = $1", gym.Gym)).ShouldBe(0);
     }
 
+    [Fact]
+    public async Task A_promo_code_discounts_the_price_not_the_joining_fee_and_counts_once_paid()
+    {
+        var gym = await GymTakingCardsAsync();
+        await TestData.ExecuteAsync(Admin, "UPDATE billing.plans SET joining_fee_amount = 50000 WHERE id = $1", gym.Monthly);
+        var owner = Client((await TestData.AddPersonAsync(Admin, gym.Gym, roles: ["Owner"])).UserId);
+        var created = await owner.PostAsJsonAsync($"/api/v1/gyms/{gym.Gym}/promo-codes",
+            new { code = "spring-20", percentOff = 20, duration = "Repeating", durationMonths = 3, maxRedemptions = 1, planIds = new[] { gym.Monthly } }, Ct);
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var promoId = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        (await owner.PostAsJsonAsync($"/api/v1/gyms/{gym.Gym}/promo-codes", new { code = "SPRING-20", percentOff = 10, duration = "Once", planIds = new[] { gym.Monthly } }, Ct))
+            .ShouldBeProblem(HttpStatusCode.Conflict, "billing.promo_code_taken");
+
+        var member = Client(gym.MemberUserId);
+        var quote = await member.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym.Gym}/plans/{gym.Monthly}/quote?promoCode=Spring-20", Ct);
+        quote.GetProperty("discountedPrice").GetProperty("amount").GetInt64().ShouldBe(80_00);
+        quote.GetProperty("firstPayment").GetProperty("amount").GetInt64().ShouldBe(80_00 + 500_00, "the joining fee isn't discounted");
+        quote.GetProperty("promoDurationMonths").GetInt32().ShouldBe(3);
+
+        var checkout = await (await PurchaseAsync(member, gym, gym.Monthly, promo: "spring-20")).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        checkout.GetProperty("total").GetProperty("amount").GetInt64().ShouldBe(580_00);
+        var subscription = _stripe.Subscriptions.Single();
+        subscription.Value.Coupon.ShouldNotBeNull("the coupon sits on the offer's item");
+        _stripe.Coupons.ShouldHaveSingleItem().ShouldBe((promoId, 20, null, "repeating", 3));
+
+        // Abandoned checkouts don't use up the code; a paid one does.
+        (await owner.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym.Gym}/promo-codes", Ct))[0].GetProperty("timesUsed").GetInt32().ShouldBe(0);
+        await PaidAsync("in_promo", subscription.Key, 580_00, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMonths(1), subscription.Value.Metadata);
+        (await owner.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym.Gym}/promo-codes", Ct))[0].GetProperty("timesUsed").GetInt32().ShouldBe(1);
+
+        // The limit was 1: the next member is told it's used up.
+        var second = await _world.AccountAsync(Ct);
+        await TestData.AddUserToGymAsync(Admin, gym.Gym, second, "Active", null, "Member");
+        (await PurchaseAsync(Client(second), gym, gym.Monthly, promo: "SPRING-20")).ShouldBeProblem(HttpStatusCode.Conflict, "billing.promo_used_up");
+    }
+
+    [Fact]
+    public async Task An_amount_off_comes_off_a_one_time_payment_and_wrong_codes_are_refused()
+    {
+        var gym = await GymTakingCardsAsync();
+        var owner = Client((await TestData.AddPersonAsync(Admin, gym.Gym, roles: ["Owner"])).UserId);
+        await owner.PostAsJsonAsync($"/api/v1/gyms/{gym.Gym}/promo-codes",
+            new { code = "PASS30", amountOff = new { amount = 30_00, currency = "MKD" }, duration = "Once", planIds = new[] { gym.DayPass } }, Ct);
+        var member = Client(gym.MemberUserId);
+
+        (await member.GetAsync(new Uri($"/api/v1/gyms/{gym.Gym}/plans/{gym.Monthly}/quote?promoCode=PASS30", UriKind.Relative), Ct))
+            .ShouldBeProblem(HttpStatusCode.BadRequest, "billing.promo_invalid"); // not for this offer
+        (await PurchaseAsync(member, gym, gym.DayPass, promo: "NOPE-123")).ShouldBeProblem(HttpStatusCode.BadRequest, "billing.promo_invalid");
+
+        await PurchaseAsync(member, gym, gym.DayPass, promo: "pass30");
+        _stripe.Intents.Single().Value.Amount.ShouldBe(100_00 - 30_00);
+        (await owner.PostAsJsonAsync($"/api/v1/gyms/{gym.Gym}/promo-codes", new { code = "X", percentOff = 120, duration = "Once", planIds = Array.Empty<Guid>() }, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     private async Task<CheckInWorld.Desk> GymTakingCardsAsync()
     {
         var gym = await _world.DeskAsync(Ct);
@@ -167,9 +222,14 @@ public sealed class CardPurchaseTests(DatabaseFixture fixture) : IAsyncLifetime
 
     private static string Account(CheckInWorld.Desk gym) => $"acct_{gym.Gym:N}";
 
-    private Task<HttpResponseMessage> PurchaseAsync(HttpClient client, CheckInWorld.Desk gym, Guid planId, string? key = null)
+    private Task<HttpResponseMessage> PurchaseAsync(HttpClient client, CheckInWorld.Desk gym, Guid planId, string? key = null, string? promo = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/gyms/{gym.Gym}/plans/{planId}/purchase");
+        if (promo is not null)
+        {
+            request.Content = JsonContent.Create(new { promoCode = promo });
+        }
+
         request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString());
         return client.SendAsync(request, Ct);
     }

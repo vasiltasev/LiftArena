@@ -252,11 +252,10 @@ POST   /me/payment-method                    update card (Stripe SetupIntent)   
 GET    /payments?member=&from=&to=&page=                                            👑🧑‍💼🛎️
 GET    /me/payments                          my receipts                            🙋
 POST   /payments/{id}/refund                                                        👑🧑‍💼
-GET    /promo-codes                                                                 👑🧑‍💼
-POST   /promo-codes                                                                 👑🧑‍💼
-PATCH  /promo-codes/{id}                                                            👑🧑‍💼
-DELETE /promo-codes/{id}                                                            👑🧑‍💼
-POST   /promo-codes/validate                                                        🙋 staff
+GET    /promo-codes                          with how often each was used (paid purchases) 👑🧑‍💼
+POST   /promo-codes                          percent or amount off the offer price, chosen offers 👑🧑‍💼
+PATCH  /promo-codes/{id}                     switch off / on (never deleted)        👑🧑‍💼
+GET    /plans/{planId}/quote?promoCode=      price now, with a code if given        🙋
 POST   /api/v1/webhooks/stripe               Stripe events → inbox                  Stripe signature
 ```
 

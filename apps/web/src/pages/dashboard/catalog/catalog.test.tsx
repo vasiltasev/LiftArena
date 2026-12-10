@@ -167,3 +167,43 @@ describe('wizard catalog step', () => {
     expect(applied).toBe(true);
   });
 });
+
+describe('promo codes', () => {
+  it('creates a code for chosen offers (amount in whole denars) and switches one off', async () => {
+    const user = userEvent.setup();
+    let body: Record<string, unknown> = {};
+    let active = true;
+    const existing = { id: 'pc-1', code: 'WELCOME', percentOff: 10, amountOff: null, duration: 'Repeating', durationMonths: 3, maxRedemptions: 50, expiresAt: null, planIds: ['p-1'], timesUsed: 7 };
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/promo-codes`), () => HttpResponse.json([{ ...existing, isActive: active }])),
+      http.post(api(`/api/v1/gyms/${gymId}/promo-codes`), async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...existing, id: 'pc-2', code: 'SPRING', isActive: true }, { status: 201 });
+      }),
+      http.patch(api(`/api/v1/gyms/${gymId}/promo-codes/pc-1`), async ({ request }) => {
+        active = ((await request.json()) as { isActive: boolean }).isActive;
+        return HttpResponse.json({ ...existing, isActive: active });
+      }),
+      ...catalogApi(),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/catalog?tab=promos');
+
+    expect(await screen.findByText('WELCOME')).toBeInTheDocument();
+    expect(screen.getByText(/10 % off for 3 months · Monthly/)).toBeInTheDocument();
+    expect(screen.getByText('Used 7 of 50')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'Code' }), 'spring');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Percent or amount' }), 'MKD');
+    await user.type(screen.getByRole('textbox', { name: 'Discount value' }), '300');
+    await user.click(screen.getByRole('checkbox', { name: 'Monthly' }));
+    await user.click(screen.getByRole('button', { name: 'Create code' }));
+    await waitFor(() =>
+      expect(body).toMatchObject({ code: 'spring', percentOff: null, amountOff: { amount: 30000, currency: 'MKD' }, duration: 'Once', planIds: ['p-1'] }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Switch off WELCOME' }));
+    expect(await screen.findByText('Switched off')).toBeInTheDocument();
+  });
+});
