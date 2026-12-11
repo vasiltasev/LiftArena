@@ -76,7 +76,7 @@ attached once per group, not per endpoint.
 ### Reliability
 
 - **Idempotency:** purchases, bookings, appointments and manual payments accept an `Idempotency-Key` header. The key and its response are kept for 24 hours; a retry returns the stored response instead of acting twice.
-- **Optimistic concurrency:** editable configuration (settings, offers, schedules, shifts, branding) returns an `ETag`; `PUT` / `PATCH` must send `If-Match`. A stale version returns `412`. Backed by Postgres `xmin`.
+- **Optimistic concurrency:** editable configuration (settings, offers, schedules, branding) returns an `ETag`; `PUT` / `PATCH` must send `If-Match`. A stale version returns `412`. Backed by Postgres `xmin`.
 - **Commands as sub-resources:** actions that aren't plain edits are `POST`s on the resource (`POST /bookings/{id}/cancel`, `POST /appointments/{id}/approve`). One endpoint, one handler, one clear intent.
 
 ### Pagination
@@ -128,7 +128,7 @@ The built-in OpenAPI document is generated from the endpoints. Every endpoint ha
 ## Part 2: Endpoints per module
 
 Paths in the module sections below are **relative to `/api/v1/gyms/{gymId}`** unless they start with `/me`,
-`/auth`, `/public`, `/kiosk`, `/admin`, `/webhooks`, `/invitations` or `/calendar` (those are relative to `/api/v1`).
+`/auth`, `/public`, `/kiosk`, `/admin`, `/webhooks`, or `/invitations` (those are relative to `/api/v1`).
 
 **Roles:** 👑 Owner · 🧑‍💼 Manager · 🛎️ FrontDesk · 🏋️ Trainer · 💆 Specialist · 🙋 Member · "staff" = any staff role.
 Managers, front desk, trainers and specialists act only at their assigned locations.
@@ -160,8 +160,6 @@ POST   /me/push-devices                 register Expo push token
 DELETE /me/push-devices/{id}
 GET    /me/notification-preferences
 PUT    /me/notification-preferences
-GET    /me/calendar-feed                my private .ics URL
-GET    /calendar/{token}.ics            the feed (token in URL, for calendar apps)
 POST   /invitations/preview             gym, role, email, locations, accountExists for a token (20/min/IP)
 POST   /invitations/accept              accept: signed in with the invited email, or with new-account fields
                                         (account created already confirmed: the link proved the inbox)
@@ -337,16 +335,6 @@ POST   /api/v1/kiosk/scan                    kiosk scan                         
 GET    /time-clock/entries?staffId=&from=&to=                                       🧑‍💼👑, self
 PATCH  /time-clock/entries/{id}              correct, with reason                   🧑‍💼👑
 GET    /timesheets?from=&to=&locationId=&format=csv                                 🧑‍💼👑
-GET    /shifts?from=&to=&locationId=                                                🧑‍💼👑, staff (own)
-POST   /shifts                                                                      🧑‍💼👑
-PATCH  /shifts/{id}                          (ETag)                                 🧑‍💼👑
-DELETE /shifts/{id}                                                                 🧑‍💼👑
-POST   /shifts/publish                       publish a date range                   🧑‍💼👑
-POST   /shifts/copy-week                                                            🧑‍💼👑
-POST   /me/time-off                          request                                staff
-GET    /time-off?status=                                                            🧑‍💼👑, staff (own)
-POST   /time-off/{id}/approve                                                       🧑‍💼👑
-POST   /time-off/{id}/decline                                                       🧑‍💼👑
 ```
 
 ### Notifications

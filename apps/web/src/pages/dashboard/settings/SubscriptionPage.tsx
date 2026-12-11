@@ -206,7 +206,6 @@ function Plans({ gymId, data, plans }: { gymId: string; data: GymSubscriptionRes
                     {[
                       plan.maxLocations === null ? t('subscription.unlimitedLocations') : t('subscription.locationsCount', { count: plan.maxLocations }),
                       plan.maxActiveMembers === null ? t('subscription.unlimitedMembers') : t('subscription.membersCount', { count: plan.maxActiveMembers }),
-                      plan.smsMonthlyQuota > 0 ? t('subscription.sms', { count: plan.smsMonthlyQuota }) : t('subscription.noSms'),
                       t(`subscription.analytics.${plan.analyticsLevel}`),
                     ].map((line) => (
                       <li key={line} className="flex gap-2">

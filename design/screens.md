@@ -123,7 +123,7 @@ flowchart LR
 | | Offers | List → offer detail → choose trainer (semi-personal) → Stripe Payment Sheet → "You're all set" | P1 |
 | | Receipts · payment method | Plans and product purchases; update card | P1 |
 | | Waiver | View the signed PDF | P1 |
-| | Settings | Personal details + photo, language, notification settings (P3), calendar feed (P2), logged-in devices, delete account, log out; **view switch** for people with both roles | P1 |
+| | Settings | Personal details + photo, language, notification settings (P3), logged-in devices, delete account, log out; **view switch** for people with both roles | P1 |
 
 ### Trainer and specialist: bottom tabs
 
@@ -137,14 +137,14 @@ Specialists see the same tabs **without "My members"** (no semi-personal clients
 
 | Tab | Screen | Contents | Phase |
 |---|---|---|---|
-| **Today** | Today | My shift, classes I teach, today's appointments, large **Clock in / out** button | P2 |
+| **Today** | Today | Classes I teach, today's appointments, large **Clock in / out** button | P2 |
 | | Class roster | Who's booked; mark attendance; **Run anyway** (minimum group size) | P2 |
 | | Appointment detail | Member, time, notes; complete / no-show; log workout (P4) | P2 |
 | **My members** | My members | **People in the gym now** at the top, then all assigned members (semi-personal + personal) | P2 |
 | | Member profile | Plan summary, notes, workout history, progress; **log workout for them** | P2 (workouts P4) |
 | **Check-in** | Rotating QR | Entry, or clock in / out | P1 |
-| **Requests** | Requests | Appointment requests to approve / decline (badge count); my time-off requests (P4) | P2 |
-| **Profile** | Profile | My staff profile and photo, weekly availability, services I offer, my shifts (P4), time off (P4), messages (P4), personal settings, **view switch** | P2 |
+| **Requests** | Requests | Appointment requests to approve / decline (badge count) | P2 |
+| **Profile** | Profile | My staff profile and photo, weekly availability, services I offer, messages (P4), personal settings, **view switch** | P2 |
 
 ### Member + staff at the same gym: the view switch
 
@@ -202,7 +202,7 @@ flowchart LR
 | **Members** | List (search, filters, pages) → **member detail**: overview · plans & payments · bookings · check-ins · waiver · notes | ✓ | ✓ | read | P1 |
 | **Schedule** | **Week calendar** (classes per space), class schedules (templates), session detail + roster, appointments per provider, facility bookings | ✓ | ✓ | read | P2 |
 | **Catalog** | Services, **offer builder** (services + limits), promo codes | ✓ | ✓ | — | P1 |
-| **Staff** | Staff list, invitations, staff detail (roles, locations, profile, availability, services), timesheets (P2), **shift roster** (P4), time-off approvals (P4) | ✓ | ✓ | — | P1 |
+| **Staff** | Staff list, invitations, staff detail (roles, locations, profile, availability, services), timesheets (P2) | ✓ | ✓ | — | P1 |
 | **Sales** | Products, stock per location, deliveries, sales history, cash drawer reports | ✓ | ✓ | deliveries | P4 |
 | **Communication** | Announcements (filters + recipient preview), saved audiences | ✓ | ✓ | — | P4 |
 | **Analytics** | Overview, attendance heatmap, classes, trainers, revenue | ✓ | ✓ | — | P4 |

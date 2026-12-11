@@ -1080,9 +1080,6 @@
     "unlimitedMembers": "Неограничено активни членови",
     "membersCount_one": "До {{count}} активен член",
     "membersCount_other": "До {{count}} активни членови",
-    "sms_one": "{{count}} SMS месечно",
-    "sms_other": "{{count}} SMS месечно",
-    "noSms": "Без SMS",
     "analytics": {
       "Basic": "Основна аналитика",
       "Full": "Целосна аналитика"

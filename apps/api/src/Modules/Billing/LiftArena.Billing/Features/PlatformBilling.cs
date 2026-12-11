@@ -21,10 +21,10 @@ namespace LiftArena.Billing.Features;
 
 /// <param name="MaxLocations">Null = unlimited.</param>
 internal sealed record PlatformPlanResponse(
-    string Code, string Name, Money MonthlyPrice, Money YearlyPrice, int? MaxLocations, int? MaxActiveMembers, int SmsMonthlyQuota, string AnalyticsLevel)
+    string Code, string Name, Money MonthlyPrice, Money YearlyPrice, int? MaxLocations, int? MaxActiveMembers, string AnalyticsLevel)
 {
     public static PlatformPlanResponse From(PlatformPlan p) =>
-        new(p.Code, p.Name, p.MonthlyPrice, p.YearlyPrice, p.MaxLocations, p.MaxActiveMembers, p.SmsMonthlyQuota, p.AnalyticsLevel);
+        new(p.Code, p.Name, p.MonthlyPrice, p.YearlyPrice, p.MaxLocations, p.MaxActiveMembers, p.AnalyticsLevel);
 }
 
 /// <param name="GymStatus">Trial, Active, PastDue, Suspended or Cancelled (Suspended / Cancelled / ended trial = read-only).</param>

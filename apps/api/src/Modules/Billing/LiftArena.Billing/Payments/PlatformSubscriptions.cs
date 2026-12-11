@@ -27,7 +27,7 @@ internal sealed class PlatformSubscriptions(BillingDbContext db, TenantContext t
         var subscription = await gymDb.GymSubscriptions.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
         var gym = await tenancy.GetGymStatusAsync(gymId, cancellationToken);
         var plan = PlanOf(plans, gym, subscription, clock.GetUtcNow());
-        return new PlatformLimits(plan.Code, plan.MaxLocations, plan.MaxActiveMembers, plan.SmsMonthlyQuota, plan.AnalyticsLevel);
+        return new PlatformLimits(plan.Code, plan.MaxLocations, plan.MaxActiveMembers, plan.AnalyticsLevel);
     }
 
     /// <summary>
