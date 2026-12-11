@@ -13,7 +13,14 @@
     "test": "jest"
   },
   "dependencies": {
+    "@expo-google-fonts/ibm-plex-sans": "0.4.1",
     "@expo-google-fonts/inter": "0.4.2",
+    "@expo-google-fonts/manrope": "0.4.3",
+    "@expo-google-fonts/montserrat": "0.4.2",
+    "@expo-google-fonts/nunito-sans": "0.4.2",
+    "@expo-google-fonts/open-sans": "0.4.2",
+    "@expo-google-fonts/roboto": "0.4.3",
+    "@expo-google-fonts/rubik": "0.4.2",
     "@hookform/resolvers": "7.0.12",
     "@liftarena/shared": "workspace:*",
     "@noble/hashes": "2.5.0",

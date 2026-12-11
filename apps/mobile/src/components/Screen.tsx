@@ -25,7 +25,7 @@ export function Screen({
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { palette } = useTheme();
+  const { palette, headingFont } = useTheme();
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-canvas">
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
@@ -42,7 +42,7 @@ export function Screen({
             </Pressable>
           )}
           {title && (
-            <Text accessibilityRole="header" className="font-inter-bold text-2xl text-foreground">
+            <Text accessibilityRole="header" style={{ fontFamily: headingFont }} className="text-2xl text-foreground">
               {title}
             </Text>
           )}

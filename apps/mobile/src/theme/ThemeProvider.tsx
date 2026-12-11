@@ -5,6 +5,7 @@ import { useColorScheme, View } from 'react-native';
 import { liftArenaBranding, toCssVariables, type ColorMode, type GymBrandingInput } from '@liftarena/shared/theme';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { apiThemeSource, loadGymTheme, type ThemeSource } from './gymTheme';
+import { defaultHeadingFont, loadHeadingFont } from './headingFonts';
 
 export type ThemePreference = ColorMode | 'system';
 
@@ -17,6 +18,8 @@ interface ThemeContextValue {
    * (React Navigation's tab bar and headers, the status bar, icon colours).
    */
   palette: Record<string, string>;
+  /** The loaded heading font of the selected gym (Inter until it's loaded, or for the LiftArena brand). */
+  headingFont: string;
 }
 
 const storageKey = 'liftarena.theme';
@@ -33,6 +36,9 @@ export function ThemeProvider({ children, source = apiThemeSource }: { children:
   // Remembered together with the gym it belongs to, so switching gym never shows the previous gym's colours.
   const [loaded, setLoaded] = useState<{ gymId: string; branding: GymBrandingInput } | null>(null);
   const branding = gym && loaded?.gymId === gym.id ? loaded.branding : null;
+  const family = branding?.fontFamily;
+  const [font, setFont] = useState<{ family: string | undefined; name: string }>({ family: undefined, name: defaultHeadingFont });
+  const headingFont = font.family === family ? font.name : defaultHeadingFont;
 
   useEffect(() => {
     AsyncStorage.getItem(storageKey)
@@ -62,6 +68,17 @@ export function ThemeProvider({ children, source = apiThemeSource }: { children:
     };
   }, [gym, source]);
 
+  // The brand's heading font: loaded once, then titles switch to it (Inter in the meantime, never a blank title).
+  useEffect(() => {
+    let active = true;
+    void loadHeadingFont(family).then((name) => {
+      if (active) setFont({ family, name });
+    });
+    return () => {
+      active = false;
+    };
+  }, [family]);
+
   const mode: ColorMode = preference === 'system' ? (system === 'dark' ? 'dark' : 'light') : preference;
   const palette = useMemo(() => toCssVariables(mode, branding ?? liftArenaBranding), [mode, branding]);
 
@@ -70,12 +87,13 @@ export function ThemeProvider({ children, source = apiThemeSource }: { children:
       preference,
       mode,
       palette,
+      headingFont,
       setPreference: (next) => {
         setPreferenceState(next);
         void AsyncStorage.setItem(storageKey, next).catch(() => undefined);
       },
     }),
-    [preference, mode, palette],
+    [preference, mode, palette, headingFont],
   );
 
   return (
