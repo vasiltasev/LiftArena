@@ -69,8 +69,8 @@ export async function loadGymTheme(
 
 /**
  * The real source (#23): the public gym endpoint carries the branding and its version (Postgres xmin, which changes on
- * every save). One small request answers both "has it changed?" and "what is it?". Heading fonts other than Inter
- * aren't loaded on mobile yet, so headings fall back to Inter.
+ * every save). One small request answers both "has it changed?" and "what is it?". The heading font is loaded by
+ * ThemeProvider (headingFonts.ts).
  */
 export const apiThemeSource: ThemeSource = {
   getVersion: async (_gymId, slug) => (await getPublicGym(slug)).branding.version,

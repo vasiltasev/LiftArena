@@ -246,7 +246,7 @@ packages/shared/src/theme/
   same class names as on web.
 - The selected gym's branding is cached (with `GymBranding.Version`), so the app opens already themed and downloads new
   branding only when the version changes.
-- Heading fonts are loaded with `expo-font` (Google Fonts packages) for the preset list.
+- Heading fonts are loaded with `expo-font` (Google Fonts packages) for the preset list: only the Bold weight of each preset is bundled (imported from its `700Bold` folder), and only the selected gym's font is loaded, when its theme applies (`apps/mobile/src/theme/headingFonts.ts`). Titles use it; body text stays Inter.
 
 **Dark mode:** follows the system setting, with an override in Profile / Account (System, Light, Dark).
 
