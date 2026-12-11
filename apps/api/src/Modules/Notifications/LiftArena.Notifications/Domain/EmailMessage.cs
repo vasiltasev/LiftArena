@@ -8,6 +8,9 @@ internal enum EmailStatus
     Pending,
     Sent,
     Failed,
+
+    /// <summary>Not sent on purpose: too many emails anyone can trigger went to this address recently (review item 5).</summary>
+    Skipped,
 }
 
 /// <summary>
@@ -73,6 +76,13 @@ internal sealed class EmailMessage : Entity, INotTenantScoped
         Attempts++;
         LastError = null;
         SentAt = now;
+    }
+
+    /// <summary>Not sent: the address got its share of such emails already. Kept so support can see why.</summary>
+    public void MarkSkipped(string reason)
+    {
+        Status = EmailStatus.Skipped;
+        LastError = reason;
     }
 
     /// <summary>Failed for now; the outbox retries the handler, which tries this email again (same row).</summary>

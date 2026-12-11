@@ -22,6 +22,7 @@ try
     builder.AddObservability();
     builder.Services.AddApiPlatform();
     builder.Services.AddRateLimitingPlatform(builder.Configuration);
+    builder.Services.AddProxyHeaders(builder.Configuration);
     builder.Services.AddAuthenticationPlatform();
     builder.Services.AddWorker();
     builder.Services.AddDatabase(mode);

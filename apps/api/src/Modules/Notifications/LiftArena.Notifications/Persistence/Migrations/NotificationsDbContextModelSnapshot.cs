@@ -118,6 +118,9 @@ namespace LiftArena.Notifications.Persistence.Migrations
                     b.HasIndex("RecipientUserId")
                         .HasDatabaseName("ix_email_messages_recipient_user_id");
 
+                    b.HasIndex("ToAddress", "SentAt")
+                        .HasDatabaseName("ix_email_messages_to_address_sent_at");
+
                     b.ToTable("email_messages", "notifications");
                 });
 

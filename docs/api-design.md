@@ -102,6 +102,13 @@ attached once per group, not per endpoint.
 | Public endpoints | 120 per minute per IP |
 | Everything else | 300 per minute per user |
 
+- **Client IP behind the proxy:** in Azure the API sits behind Container Apps' ingress; with `ProxyHeaders:Enabled`
+  (set by the deployment, off locally) the IP comes from the right-most `X-Forwarded-For` entry, the one the ingress
+  appended, so a client can't choose its own.
+- **Per recipient:** emails anyone can trigger for any address (confirmation, password reset, "account exists") reach
+  one address at most 5 times an hour (`Email:AccountEmailsPerAddressPerHour`), whatever IPs asked; the rest are logged
+  as Skipped.
+
 ### Authentication
 
 - `POST /auth/login` returns a short-lived access token (JWT) and a refresh token.

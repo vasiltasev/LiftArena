@@ -8,7 +8,7 @@ namespace LiftArena.Host.Platform;
 /// ASP.NET Core's built-in rate limiter (docs/api-design.md, "Rate limits"). Fixed windows per client IP; numbers can be
 /// overridden with RateLimits:{policy}:PermitLimit / :Window. A rejected request gets 429 ProblemDetails with
 /// code common.too_many_requests and a Retry-After header.
-/// Behind Azure's proxy the client IP comes from X-Forwarded-For, configured with the deployment (#13).
+/// Behind Azure's proxy the client IP comes from X-Forwarded-For (ProxyHeaders, switched on by the deployment).
 /// </summary>
 public static class RateLimiting
 {

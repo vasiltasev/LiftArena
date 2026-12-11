@@ -6,6 +6,7 @@ using DotNet.Testcontainers.Containers;
 using LiftArena.Notifications.Contracts;
 using LiftArena.Notifications.Email.Sending;
 using LiftArena.SharedKernel.Messaging;
+using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -86,6 +87,33 @@ public sealed class EmailTests(DatabaseFixture fixture) : IAsyncLifetime
         }
 
         (await LogAsync(gymId)).ShouldBe(("Sent", 2, "capture"));
+    }
+
+    [Fact]
+    public async Task One_address_gets_at_most_five_account_emails_an_hour_whatever_IPs_asked()
+    {
+        var address = $"flood-{Guid.NewGuid():N}@example.com";
+        EmailRequest Reset(int n) => new(address, null, "en", null, new ResetPasswordContent(new Uri($"https://liftarena.app/reset?token={n}"), TimeSpan.FromHours(1)), DedupeKey: $"flood:{address}:{n}");
+
+        for (var n = 0; n < 7; n++)
+        {
+            await using var scope = _api.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IEmailService>().SendAsync(Reset(n), Ct);
+        }
+
+        _sender.Sent.Count(e => e.To == address).ShouldBe(5);
+        (await TestData.ScalarAsync<long>(fixture.AdminConnectionString,
+            "SELECT count(*) FROM notifications.email_messages WHERE to_address = $1 AND status = 'Skipped'", address)).ShouldBe(2, "kept with the reason, not retried");
+
+        // Emails caused by the gym (a receipt, an invitation) aren't limited.
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IEmailService>().SendAsync(
+                new EmailRequest(address, null, "en", null, new StaffInvitationContent("Ana", GymRole.Trainer, new Uri("https://liftarena.app/i"), DateTimeOffset.UtcNow.AddDays(7)), DedupeKey: $"flood:{address}:invite"),
+                Ct);
+        }
+
+        _sender.Sent.Count(e => e.To == address).ShouldBe(6);
     }
 
     [Fact]
