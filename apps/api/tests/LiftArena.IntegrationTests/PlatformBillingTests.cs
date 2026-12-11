@@ -193,8 +193,8 @@ public sealed class PlatformBillingTests(DatabaseFixture fixture) : IAsyncLifeti
         var code = $"tiny-{Guid.NewGuid():N}"[..20];
         await TestData.ExecuteAsync(Admin, """
             INSERT INTO billing.platform_plans (id, code, name, monthly_price_amount, monthly_price_currency, yearly_price_amount, yearly_price_currency,
-                max_locations, max_active_members, sms_monthly_quota, analytics_level, sort_order, is_active, created_at, updated_at)
-            VALUES ($1, $2, 'Tiny', 100, 'MKD', 1000, 'MKD', 1, 1, 0, 'Basic', 99, true, now(), now())
+                max_locations, max_active_members, analytics_level, sort_order, is_active, created_at, updated_at)
+            VALUES ($1, $2, 'Tiny', 100, 'MKD', 1000, 'MKD', 1, 1, 'Basic', 99, true, now(), now())
             """, Guid.CreateVersion7(), code);
         return code;
     }

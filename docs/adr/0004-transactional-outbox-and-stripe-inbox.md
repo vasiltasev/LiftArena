@@ -5,7 +5,7 @@ Status: Accepted · Date: 2026-12-05
 ## Context
 
 Many actions have side effects in other modules or external systems: a booking sends a confirmation, a failed
-payment sends an email and SMS, a check-in updates analytics. Two failure cases must never happen:
+payment sends an email and a push notification, a check-in updates analytics. Two failure cases must never happen:
 
 1. The change is saved but the side effect is lost (crash right after saving).
 2. The side effect happens but the change was not saved (email sent for a booking that rolled back).
@@ -50,7 +50,7 @@ or while the API is waking up from scale-to-zero.
 ## Consequences
 
 - Side effects are guaranteed to happen exactly when the change is committed, at least once.
-- Requests stay fast: emails, SMS and push happen in the background.
+- Requests stay fast: emails and push happen in the background.
 - Side effects are eventually consistent: a confirmation may arrive a few seconds after the booking.
 - Consumers must be idempotent, and the outbox table needs regular cleanup.
 - If a broker is added later, the outbox dispatcher simply publishes to it instead of calling subscribers in-process.

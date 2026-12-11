@@ -38,6 +38,6 @@ public interface IBillingApi
 
 /// <param name="PlanCode">"starter", "pro" or "business".</param>
 /// <param name="AnalyticsLevel">"Basic" or "Full" (stored now, used by analytics in Phase 4).</param>
-public sealed record PlatformLimits(string PlanCode, int? MaxLocations, int? MaxActiveMembers, int SmsMonthlyQuota, string AnalyticsLevel);
+public sealed record PlatformLimits(string PlanCode, int? MaxLocations, int? MaxActiveMembers, string AnalyticsLevel);
 
 public sealed record ServiceSummary(Guid Id, string Name);

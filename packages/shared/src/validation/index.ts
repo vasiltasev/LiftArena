@@ -39,7 +39,7 @@ export type GymDetailsValues = z.infer<typeof gymDetailsSchema>;
 
 export const emailSchema = z.email('common.email_invalid');
 
-/** E.164, e.g. +38970123456 (needed for SMS). */
+/** E.164, e.g. +38970123456 (so the gym can reach the person). */
 export const phoneSchema = z.string().regex(/^\+[1-9]\d{7,14}$/, 'common.phone_invalid');
 
 export const requiredText = (max: number) =>

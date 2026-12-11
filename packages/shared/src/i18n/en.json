@@ -1080,9 +1080,6 @@
     "unlimitedMembers": "Unlimited active members",
     "membersCount_one": "Up to {{count}} active member",
     "membersCount_other": "Up to {{count}} active members",
-    "sms_one": "{{count}} SMS a month",
-    "sms_other": "{{count}} SMS a month",
-    "noSms": "No SMS",
     "analytics": {
       "Basic": "Basic analytics",
       "Full": "Full analytics"

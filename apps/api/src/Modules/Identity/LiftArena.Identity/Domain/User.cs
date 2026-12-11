@@ -48,7 +48,7 @@ internal sealed class User : Entity, IVersioned, INotTenantScoped
 
     public string LastName { get; private set; }
 
-    /// <summary>E.164, e.g. +38970123456 (needed for SMS).</summary>
+    /// <summary>E.164, e.g. +38970123456 (so the gym can reach the person).</summary>
     public string PhoneNumber { get; private set; }
 
     /// <summary>Under 18 → a guardian signs the waiver (Module 6).</summary>
@@ -61,7 +61,7 @@ internal sealed class User : Entity, IVersioned, INotTenantScoped
 
     public string? EmergencyContactPhone { get; private set; }
 
-    /// <summary>"mk" or "en": emails, push and SMS use it.</summary>
+    /// <summary>"mk" or "en": emails and push use it.</summary>
     public string PreferredLanguage { get; private set; }
 
     /// <summary>

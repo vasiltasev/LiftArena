@@ -263,7 +263,7 @@ sequenceDiagram
 
     Ana->>App: Personal training, pick Marko
     App->>API: GET /providers/{marko}/slots?service=pt
-    API->>DB: Availability - time off - appointments - classes taught
+    API->>DB: Availability - appointments - classes taught
     API-->>App: Free slots in local time
     Ana->>App: Request Thu 07:00, 60 min
     App->>API: POST /appointments (idempotency key)
@@ -274,7 +274,7 @@ sequenceDiagram
         Marko->>App: Approve
         App->>API: POST /appointments/{id}/approve
         API->>DB: Confirmed + outbox
-        Worker-->>Ana: Push + email: confirmed (also in the .ics calendar)
+        Worker-->>Ana: Push + email: confirmed
     else Declines, or no answer before the timeout
         API->>DB: Declined / Expired, usage refunded
         Worker-->>Ana: Push + email: not confirmed
@@ -303,7 +303,7 @@ sequenceDiagram
 
     Stripe->>API: Webhook invoice.payment_failed (inbox)
     Worker->>DB: MemberPlan PastDue + outbox
-    Worker-->>Ana: Push + email (+ SMS on plans with SMS): update your card
+    Worker-->>Ana: Push + email: update your card
     Ana->>Kiosk: Scan during the grace period (e.g. 3 days)
     Kiosk-->>Ana: Green, with a warning for the front desk
     Ana->>Kiosk: Scan after the grace period

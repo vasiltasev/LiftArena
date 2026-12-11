@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace LiftArena.Notifications;
 
 /// <summary>
-/// Notifications: email in Phase 1 (#18); in-app, push, SMS, quiet hours and preferences in Phase 3. Other modules use
+/// Notifications: email in Phase 1 (#18); in-app, push, quiet hours and preferences in Phase 3 (no SMS: removed 2026-12-11). Other modules use
 /// <see cref="IEmailService"/> from their outbox handlers.
 /// </summary>
 public static class NotificationsModule

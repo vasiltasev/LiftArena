@@ -39,7 +39,6 @@ flowchart LR
     subgraph M4["4 · Check-in & Time Clock"]
         ci["CheckIn"]
         tc["TimeClockEntry"]
-        shift["StaffShift"]
     end
     subgraph M5["5 · Notifications"]
         outbox["OutboxMessage"]
@@ -72,7 +71,6 @@ flowchart LR
     ci -- "CanUse()" --> mp
     cs --> cb
     gu --> tc
-    shift --> tc
     cb -. event .-> outbox
     appt -. event .-> outbox
     pay -. event .-> outbox
@@ -312,7 +310,6 @@ erDiagram
         text StripeYearlyPriceRef
         int MaxLocations "null = unlimited"
         int MaxActiveMembers "null = unlimited"
-        int SmsMonthlyQuota
         text AnalyticsLevel "Basic|Full"
         bool IsActive
     }
@@ -699,9 +696,8 @@ erDiagram
 - **No double-booked providers**, enforced by Postgres (`btree_gist` extension):
   `EXCLUDE USING gist (provider_gym_user_id WITH =, tstzrange(starts_at_utc, ends_at_utc) WITH &&) WHERE (status IN ('Requested', 'Confirmed'))`
   on `Appointment`. The same kind of constraint stops two classes from using one `Space` at the same time.
-- Free appointment slots are calculated, never stored: availability − time off − appointments − classes taught.
-- `StaffTimeOff` (Module 4) also removes hours from free appointment slots.
-- Semi-personal training needs no booking table: members come during their trainer's hours (`TrainerAssignment` in Module 2, shifts in Module 4).
+- Free appointment slots are calculated, never stored: availability − appointments − classes taught.
+- Semi-personal training needs no booking table: members come during their trainer's hours (`TrainerAssignment` in Module 2, `StaffAvailability` above).
 - **Minimum group size:** `MinGroupDecisionHours` before a session starts, a background job compares `BookedCount` with `MinParticipants`. Too few and not `RunAnyway` → the session is cancelled, everyone booked gets the urgent "class cancelled" notification, usage is refunded and the waitlist cleared. `MinCheckedAt` records that the check ran.
 
 ---
@@ -721,9 +717,6 @@ erDiagram
     MemberPlan |o--o{ CheckIn : "allowed by"
     CheckInDevice |o--o{ CheckIn : "scanned by"
     GymUser ||--o{ TimeClockEntry : clocks
-    StaffShift |o--o{ TimeClockEntry : "worked as"
-    GymUser ||--o{ StaffShift : "scheduled for"
-    GymUser ||--o{ StaffTimeOff : requests
 
     CheckInCredential {
         uuid GymUserId PK, FK
@@ -769,7 +762,6 @@ erDiagram
         uuid GymId FK
         uuid LocationId FK
         uuid GymUserId FK
-        uuid ShiftId FK
         timestamptz ClockInAt
         timestamptz ClockOutAt
         text Method
@@ -779,28 +771,6 @@ erDiagram
         text EditReason
         timestamptz EditedAt
     }
-    StaffShift {
-        uuid Id PK
-        uuid GymId FK
-        uuid LocationId FK
-        uuid GymUserId FK
-        text Role "FrontDesk|Trainer|Specialist|Manager"
-        timestamptz StartsAtUtc
-        timestamptz EndsAtUtc
-        text Notes
-        text Status "Draft|Published|Cancelled"
-        uuid CreatedByGymUserId FK
-    }
-    StaffTimeOff {
-        uuid Id PK
-        uuid GymId FK
-        uuid GymUserId FK
-        timestamptz StartsAtUtc
-        timestamptz EndsAtUtc
-        text Reason
-        text Status "Requested|Approved|Declined"
-        uuid ReviewedByGymUserId FK
-    }
 ```
 
 **Notes**
@@ -808,7 +778,7 @@ erDiagram
 - Denied scans are stored too, with a reason: `InvalidCode`, `ExpiredCode`, `AlreadyUsed`, `WaiverNotSigned`, `NoActiveMembership`, `PaymentOverdue`, `MembershipFrozen`, `NotValidAtThisLocation`, `AllowanceUsedUp`, `AccountSuspended`, `NotStaffHere`.
 - There is no member check-out. Occupancy = allowed check-ins in the last `AutoCheckoutMinutes`, calculated on the fly.
 - `TimeClockEntry` keeps the original times when a manager corrects an entry.
-- Exclusion constraint on `StaffShift`: one person can't have overlapping shifts.
+- No shift scheduling or time-off requests (removed from scope 2026-12-11): the time clock records what was worked.
 
 ---
 
@@ -823,7 +793,6 @@ erDiagram
     Notification ||--o{ NotificationDelivery : "delivered as"
     User ||--o{ NotificationPreference : sets
     User ||--o{ PushDevice : registers
-    Gym ||--o{ SmsUsage : uses
     Gym ||--o{ Announcement : sends
     Announcement ||--o{ AnnouncementRecipient : "sent to"
     GymUser ||--o{ AnnouncementRecipient : ""
@@ -877,7 +846,7 @@ erDiagram
     NotificationDelivery {
         uuid Id PK
         uuid NotificationId FK
-        text Channel "Push|Email|Sms"
+        text Channel "Push|Email"
         text Status "Pending|Sent|Failed|Skipped"
         text SkipReason "QuietHours|Quota|TurnedOff"
         text ProviderMessageId
@@ -898,11 +867,6 @@ erDiagram
         text Platform "ios|android"
         timestamptz LastSeenAt
         timestamptz DisabledAt
-    }
-    SmsUsage {
-        uuid GymId PK, FK
-        date Month PK
-        int SentCount
     }
     Announcement {
         uuid Id PK
@@ -938,7 +902,7 @@ erDiagram
 - Delivered outbox rows are deleted after 7 days, inbox rows after 30 days (daily Hangfire job).
 - Unique key per event + user + channel on deliveries: a retried event never sends the same message twice.
 - `EmailMessage` (#18, Phase 1) is the email delivery log: written as `Pending` before the provider is called, so an outbox retry finds it by `DedupeKey` and never sends an email twice. In Phase 3 email becomes one channel of `NotificationDelivery`; the log stays the email-specific record.
-- Quiet hours (22:00–08:00 local) and the SMS quota show up as `Skipped` / held deliveries with a `SkipReason`.
+- Quiet hours (22:00–08:00 local) show up as held deliveries with a `SkipReason`. No SMS (removed from scope 2026-12-11).
 - `AudienceFilter` is turned into a parameterized query in code, never concatenated SQL.
 - Hangfire creates and manages its own tables (job storage); they are not part of this model.
 

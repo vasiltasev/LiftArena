@@ -13,14 +13,14 @@ const access = (permissions: string[], gymReadOnly = false) =>
 const owner = access(['Gym.Read', 'Settings.Manage', 'Billing.Manage']);
 const plans = http.get(api('/api/v1/public/platform-plans'), () =>
   HttpResponse.json([
-    { code: 'starter', name: 'Starter', monthlyPrice: mkd(1990), yearlyPrice: mkd(19900), maxLocations: 1, maxActiveMembers: 200, smsMonthlyQuota: 0, analyticsLevel: 'Basic' },
-    { code: 'pro', name: 'Pro', monthlyPrice: mkd(3990), yearlyPrice: mkd(39900), maxLocations: 3, maxActiveMembers: 1000, smsMonthlyQuota: 300, analyticsLevel: 'Full' },
-    { code: 'business', name: 'Business', monthlyPrice: mkd(7990), yearlyPrice: mkd(79900), maxLocations: null, maxActiveMembers: null, smsMonthlyQuota: 1000, analyticsLevel: 'Full' },
+    { code: 'starter', name: 'Starter', monthlyPrice: mkd(1990), yearlyPrice: mkd(19900), maxLocations: 1, maxActiveMembers: 200, analyticsLevel: 'Basic' },
+    { code: 'pro', name: 'Pro', monthlyPrice: mkd(3990), yearlyPrice: mkd(39900), maxLocations: 3, maxActiveMembers: 1000, analyticsLevel: 'Full' },
+    { code: 'business', name: 'Business', monthlyPrice: mkd(7990), yearlyPrice: mkd(79900), maxLocations: null, maxActiveMembers: null, analyticsLevel: 'Full' },
   ]),
 );
 const subscription = (over: Record<string, unknown> = {}) => ({
   gymStatus: 'Trial', trialEndsAt: '2026-12-20T10:00:00Z', paidUntil: null, planCode: null, interval: null, provider: null, status: null, currentPeriodEnd: null,
-  cancelAtPeriodEnd: false, limits: { planCode: 'business', maxLocations: null, maxActiveMembers: null, smsMonthlyQuota: 1000, analyticsLevel: 'Full' },
+  cancelAtPeriodEnd: false, limits: { planCode: 'business', maxLocations: null, maxActiveMembers: null, analyticsLevel: 'Full' },
   usage: { activeLocations: 1, activeMembers: 42 }, cardsAvailable: true, canOpenPortal: false, ...over,
 });
 
@@ -66,7 +66,7 @@ describe('Settings → Subscription', () => {
       http.get(api(`/api/v1/gyms/${gymId}/subscription`), () =>
         HttpResponse.json(subscription({
           gymStatus: 'Active', trialEndsAt: null, planCode: 'pro', interval: 'Month', provider: 'Stripe', status: 'Active', currentPeriodEnd: '2027-01-10T10:00:00Z',
-          limits: { planCode: 'pro', maxLocations: 3, maxActiveMembers: 1000, smsMonthlyQuota: 300, analyticsLevel: 'Full' }, canOpenPortal: true,
+          limits: { planCode: 'pro', maxLocations: 3, maxActiveMembers: 1000, analyticsLevel: 'Full' }, canOpenPortal: true,
         }))),
       http.post(api(`/api/v1/gyms/${gymId}/subscription/portal`), () => HttpResponse.json({ url: 'https://billing.stripe.com/p/session/xyz' })),
       ...accountApi(),

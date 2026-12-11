@@ -883,10 +883,6 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
 
-                    b.Property<int>("SmsMonthlyQuota")
-                        .HasColumnType("integer")
-                        .HasColumnName("sms_monthly_quota");
-
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");

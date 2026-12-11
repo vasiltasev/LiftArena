@@ -35,7 +35,6 @@ flowchart LR
     subgraph External
         stripe["Stripe"]
         brevo["Brevo email"]
-        twilio["Twilio SMS"]
         expo["Expo Push"]
     end
 
@@ -54,7 +53,6 @@ flowchart LR
     stripe -- webhooks --> api
     api --> stripe
     worker --> brevo
-    worker --> twilio
     worker --> expo
 ```
 
@@ -69,7 +67,7 @@ flowchart LR
 | Secrets | Azure Key Vault | Read through a managed identity (no passwords) |
 | Monitoring | OpenTelemetry → Application Insights | |
 | Payments | Stripe (test mode) + manual cash / bank transfer | |
-| Email / SMS / push | Brevo / Twilio / Expo Push | |
+| Email / push | Brevo / Expo Push | |
 
 **Key points**
 - **One backend codebase, one Docker image, three modes.** `api` serves requests and runs background jobs while it's awake. `worker` wakes every 5 minutes, runs anything due (reminders, outbox, expiries), and exits, so time-based work happens even while the API is scaled to zero. `migrate` applies every module's migrations and exits; it runs once before each release with a database role that may change the schema (the API's role can't).
@@ -92,7 +90,7 @@ apps/api/
 │     ├─ Identity/       users, login, tokens
 │     ├─ Billing/        services, offers, entitlements, CanUse, member plans, payments, Stripe
 │     ├─ Scheduling/     spaces, classes, bookings, waitlist, appointments, facilities
-│     ├─ CheckIn/        QR, kiosks, check-ins, time clock, shifts, time off
+│     ├─ CheckIn/        QR, kiosks, check-ins, time clock
 │     ├─ Notifications/  email now (#18); notifications, deliveries, preferences, announcements in Phase 3
 │     ├─ Messaging/      conversations, messages
 │     ├─ Training/       exercises, workouts, body measurements
@@ -214,7 +212,7 @@ See [ADR 0007](adr/0007-token-storage-web-vs-mobile.md).
 | `azurite` | Azure Blob Storage emulator for uploaded files (port 10000) |
 | `stripe-cli` | Forwards Stripe test webhooks to the local API (Compose profile `stripe`: needs a Stripe test key) |
 
-Web and mobile run with their own dev servers (`pnpm dev`, `npx expo start`). SMS is printed to the log; push uses Expo's test setup.
+Web and mobile run with their own dev servers (`pnpm dev`, `npx expo start`). Push uses Expo's test setup.
 
 ### CI/CD (GitHub Actions)
 

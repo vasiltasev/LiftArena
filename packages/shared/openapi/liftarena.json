@@ -9784,7 +9784,6 @@
           "planCode",
           "maxLocations",
           "maxActiveMembers",
-          "smsMonthlyQuota",
           "analyticsLevel"
         ],
         "type": "object",
@@ -9806,10 +9805,6 @@
             ],
             "format": "int32"
           },
-          "smsMonthlyQuota": {
-            "type": "integer",
-            "format": "int32"
-          },
           "analyticsLevel": {
             "type": "string"
           }
@@ -9823,7 +9818,6 @@
           "yearlyPrice",
           "maxLocations",
           "maxActiveMembers",
-          "smsMonthlyQuota",
           "analyticsLevel"
         ],
         "type": "object",
@@ -9852,10 +9846,6 @@
               "null",
               "integer"
             ],
-            "format": "int32"
-          },
-          "smsMonthlyQuota": {
-            "type": "integer",
             "format": "int32"
           },
           "analyticsLevel": {

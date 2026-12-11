@@ -48,8 +48,6 @@ internal sealed class PlatformPlan : Entity, INotTenantScoped
 
     public int? MaxActiveMembers { get; private set; }
 
-    public int SmsMonthlyQuota { get; private set; }
-
     /// <summary>"Basic" or "Full" (analytics, Phase 4).</summary>
     public string AnalyticsLevel { get; private set; } = "Basic";
 
