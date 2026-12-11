@@ -24,6 +24,7 @@ internal sealed class EmailMessageConfiguration : IEntityTypeConfiguration<Email
         builder.ToTable("email_messages");
         builder.HasIndex(e => e.DedupeKey).IsUnique();
         builder.HasIndex(e => e.RecipientUserId);
+        builder.HasIndex(e => new { e.ToAddress, e.SentAt }); // the per-recipient limit: recent emails to one address
         builder.Property(e => e.DedupeKey).HasMaxLength(300);
         builder.Property(e => e.ToAddress).HasMaxLength(320); // longest valid email address
         builder.Property(e => e.Template).HasMaxLength(50);

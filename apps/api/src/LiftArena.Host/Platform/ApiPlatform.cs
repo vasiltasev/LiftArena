@@ -72,6 +72,7 @@ public static class ApiPlatform
     {
         ArgumentNullException.ThrowIfNull(app);
 
+        app.UseProxyHeaders(); // the client's IP behind Azure's ingress (off locally)
         app.UseExceptionHandler(); // unhandled exceptions → 500 ProblemDetails, no stack trace to the client
         app.UseStatusCodePages(); // empty 404 / 405 responses → ProblemDetails too
         app.UseSerilogRequestLogging();

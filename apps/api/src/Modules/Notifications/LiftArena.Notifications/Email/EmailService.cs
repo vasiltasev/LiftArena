@@ -39,10 +39,18 @@ internal sealed partial class EmailService(
         }
 
         var log = await FindOrStartAsync(request, cancellationToken);
-        if (log.Status == EmailStatus.Sent)
+        if (log.Status is EmailStatus.Sent or EmailStatus.Skipped)
         {
             LogAlreadySent(log.Template, request.DedupeKey);
             return;
+        }
+
+        if (await OverRecipientLimitAsync(log, cancellationToken))
+        {
+            log.MarkSkipped("recipient limit");
+            await db.SaveChangesAsync(cancellationToken);
+            LogSkipped(log.Template);
+            return; // not an error: no retry
         }
 
         var branding = await BrandingAsync(request.GymId, cancellationToken);
@@ -75,6 +83,28 @@ internal sealed partial class EmailService(
             throw;
         }
     }
+
+    /// <summary>
+    /// Templates anyone can trigger for any address (no sign-in): at most <see cref="EmailOptions.AccountEmailsPerAddressPerHour"/>
+    /// of them reach one address per hour, whatever IPs the requests came from. Receipts, invitations and other emails
+    /// caused by the gym or the person themselves aren't limited.
+    /// </summary>
+    private async Task<bool> OverRecipientLimitAsync(EmailMessage log, CancellationToken cancellationToken)
+    {
+        if (!AnyoneCanTrigger.Contains(log.Template))
+        {
+            return false;
+        }
+
+        var since = clock.GetUtcNow().AddHours(-1);
+        var address = log.ToAddress.ToLowerInvariant();
+        var recent = await db.EmailMessages.CountAsync(
+            e => e.ToAddress.ToLower() == address && e.Status == EmailStatus.Sent && e.SentAt > since && AnyoneCanTrigger.Contains(e.Template),
+            cancellationToken);
+        return recent >= options.Value.AccountEmailsPerAddressPerHour;
+    }
+
+    private static readonly string[] AnyoneCanTrigger = ["ConfirmEmail", "ResetPassword", "AccountExists"];
 
     private async Task<EmailMessage> FindOrStartAsync(EmailRequest request, CancellationToken cancellationToken)
     {
@@ -116,6 +146,9 @@ internal sealed partial class EmailService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Email {Template} already sent for {DedupeKey}; not sending again")]
     private partial void LogAlreadySent(string template, string dedupeKey);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Email {Template} not sent: the address reached its hourly limit of such emails")]
+    private partial void LogSkipped(string template);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Email {Template} sent with {Provider}")]
     private partial void LogSent(string template, string provider);

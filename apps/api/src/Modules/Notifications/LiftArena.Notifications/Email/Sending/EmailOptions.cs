@@ -28,6 +28,12 @@ internal sealed class EmailOptions : IValidatableObject
 
     public BrevoSettings Brevo { get; set; } = new();
 
+    /// <summary>
+    /// Emails anyone can trigger for any address (confirmation, password reset, "you already have an account") per
+    /// address and hour. Per-IP rate limits don't stop someone with many IPs from flooding one inbox; this does.
+    /// </summary>
+    public int AccountEmailsPerAddressPerHour { get; set; } = 5;
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Provider == EmailProvider.Smtp && string.IsNullOrWhiteSpace(Smtp.Host))
