@@ -213,11 +213,13 @@ DELETE /staff/invitations/{id}                                                  
 POST   /onboarding/staff/skip                "no staff to invite"                   👑
 PUT    /staff/{id}/roles                                                            👑
 PUT    /staff/{id}/locations                                                        👑
-GET    /staff/{id}/profile                                                          all
-PUT    /staff/{id}/profile                   Phase 1: { maxSemiPersonalClients } (0–200) 👑🧑‍💼
-PUT    /staff/{id}/services                  appointment services offered           self, 👑🧑‍💼
-GET    /staff/{id}/availability                                                     all
-PUT    /staff/{id}/availability                                                     self, 👑🧑‍💼
+GET    /staff/{id}/profile                   bio, specialties, bookable, account photo all
+PUT    /staff/{id}/profile                   { bio, specialties, isBookable }       self, 👑🧑‍💼
+PUT    /staff/{id}/client-limit              { maxSemiPersonalClients } (0–200)     👑🧑‍💼
+GET    /staff/{id}/services                  appointment services offered           all
+PUT    /staff/{id}/services                  replace the list                       self, 👑🧑‍💼
+GET    /staff/{id}/availability              weekly, per location, local "HH:mm"    all
+PUT    /staff/{id}/availability              whole week; only where they work, no overlaps self, 👑🧑‍💼
 ```
 
 ### Catalog and billing

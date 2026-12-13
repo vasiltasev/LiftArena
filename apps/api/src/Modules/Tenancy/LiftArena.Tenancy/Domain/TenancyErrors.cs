@@ -112,4 +112,7 @@ internal static class TenancyErrors
         Error.Conflict("tenancy.plan_limit_members", "This gym can't take new members right now. Please ask at the reception.");
 
     public const string MaxClientsInvalid = "tenancy.max_clients_invalid";
+
+    /// <summary>At most 10 specialties of up to 40 characters each.</summary>
+    public const string SpecialtiesInvalid = "tenancy.specialties_invalid";
 }

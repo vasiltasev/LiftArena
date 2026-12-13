@@ -157,6 +157,101 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                     b.ToTable("spaces", "scheduling");
                 });
 
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.StaffAvailability", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DayOfWeek")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("day_of_week");
+
+                    b.Property<TimeOnly>("EndTimeLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time_local");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<TimeOnly>("StartTimeLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time_local");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_staff_availability");
+
+                    b.HasIndex("GymId", "GymUserId")
+                        .HasDatabaseName("ix_staff_availability_gym_id_gym_user_id");
+
+                    b.ToTable("staff_availability", "scheduling");
+                });
+
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.StaffService", b =>
+                {
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ServiceId", "GymUserId")
+                        .HasName("pk_service_providers");
+
+                    b.HasIndex("GymId", "GymUserId")
+                        .HasDatabaseName("ix_service_providers_gym_id_gym_user_id");
+
+                    b.ToTable("service_providers", "scheduling");
+                });
+
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")

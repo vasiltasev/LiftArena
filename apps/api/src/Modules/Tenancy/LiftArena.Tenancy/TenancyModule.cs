@@ -55,6 +55,7 @@ public static class TenancyModule
         OnboardingEndpoints.Map(groups.Gym);
         SettingsEndpoints.Map(groups.Gym);
         StaffEndpoints.Map(groups.Gym);
+        StaffProfileEndpoints.Map(groups.Gym);
         MemberEndpoints.Map(groups.Gym);
         InvitationEndpoints.Map(groups.Gym);
         AcceptInvitationEndpoints.Map(groups.Invitations);

@@ -949,7 +949,8 @@
       "member_status_invalid": "Choose active or suspended.",
       "max_clients_invalid": "Enter 0 to 200.",
       "plan_limit_locations": "Your LiftArena plan doesn't include more locations. Upgrade the plan in Settings → Subscription to add one.",
-      "plan_limit_members": "This gym can't take new members right now. Please ask at the reception."
+      "plan_limit_members": "This gym can't take new members right now. Please ask at the reception.",
+      "specialties_invalid": "Up to 10 specialties of at most 40 characters each."
     },
     "identity": {
       "invalid_credentials": "Email or password is wrong.",
@@ -1060,7 +1061,15 @@
       "service_not_class": "Choose an active service of the kind Class.",
       "service_not_facility": "Choose an active service of the kind Facility.",
       "slot_minutes_invalid": "Enter a slot length between 5 and 480 minutes.",
-      "slot_capacity_invalid": "People per slot: at least 1 and at most the space's capacity."
+      "slot_capacity_invalid": "People per slot: at least 1 and at most the space's capacity.",
+      "staff_not_found": "This staff member doesn't exist (any more).",
+      "service_not_found": "This appointment service doesn't exist (any more).",
+      "service_not_appointment": "Choose active services of the kind Appointment.",
+      "availability_time_invalid": "Each time must end after it starts, on the same day (HH:mm).",
+      "availability_dates_invalid": "The last day can't be before the first day.",
+      "availability_overlap": "Some hours overlap. Nobody can be in two places at once.",
+      "availability_location_invalid": "Hours can only be at locations where this person works.",
+      "availability_too_many": "At most 50 time ranges per week."
     }
   },
   "subscription": {

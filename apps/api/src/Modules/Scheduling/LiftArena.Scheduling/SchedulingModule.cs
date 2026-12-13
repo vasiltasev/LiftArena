@@ -25,6 +25,7 @@ public static class SchedulingModule
         SpaceEndpoints.Map(groups.Gym);
         ClassTypeEndpoints.Map(groups.Gym);
         ClassTypeImageEndpoints.Map(groups.Gym);
+        StaffSchedulingEndpoints.Map(groups.Gym);
         return groups;
     }
 }

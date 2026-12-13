@@ -627,9 +627,8 @@ erDiagram
         uuid GymUserId PK, FK
         uuid GymId FK
         text Bio
-        text Specialties
-        text PhotoUrl
-        bool IsBookable
+        text_array Specialties "up to 10"
+        bool IsBookable "photo = the person's account photo"
         int MaxSemiPersonalClients "trainers; default 15. Phase 1: tenancy.staff_profiles holds only this column (Bio etc. join in Phase 2)"
     }
     ServiceProvider {

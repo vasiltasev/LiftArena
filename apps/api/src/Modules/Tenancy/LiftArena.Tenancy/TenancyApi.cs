@@ -88,6 +88,37 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return [.. trainers.Select(t => new TrainerSummary(t.Id, t.UserId, limits.GetValueOrDefault(t.Id, StaffProfile.DefaultMaxSemiPersonalClients)))];
     }
 
+    public async Task<IReadOnlyList<Guid>?> GetStaffLocationIdsAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var member = await gymDb.GymUsers.AsNoTracking().Include(g => g.Roles).Include(g => g.Locations)
+            .FirstOrDefaultAsync(g => g.Id == gymUserId && g.Status == GymUserStatus.Active && g.Roles.Any(r => r.Role != GymRole.Member), cancellationToken);
+        if (member is null)
+        {
+            return null;
+        }
+
+        var open = await gymDb.Locations.AsNoTracking().Where(l => l.IsActive).Select(l => l.Id).ToListAsync(cancellationToken);
+        return member.HasRole(GymRole.Owner) ? open : [.. member.Locations.Select(l => l.LocationId).Where(open.Contains)];
+    }
+
+    public async Task<IReadOnlyList<StaffProfileSummary>> GetStaffProfilesAsync(Guid gymId, IReadOnlyCollection<Guid> gymUserIds, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var ids = gymUserIds.ToArray();
+        var staff = await gymDb.GymUsers.AsNoTracking()
+            .Where(g => ids.Contains(g.Id) && g.Status == GymUserStatus.Active && g.Roles.Any(r => r.Role != GymRole.Member))
+            .Select(g => new { g.Id, g.UserId }).ToListAsync(cancellationToken);
+        var profiles = await gymDb.StaffProfiles.AsNoTracking().Where(p => ids.Contains(p.GymUserId)).ToDictionaryAsync(p => p.GymUserId, cancellationToken);
+        return [.. staff.Select(s => profiles.TryGetValue(s.Id, out var p)
+            ? new StaffProfileSummary(s.Id, s.UserId, p.Bio, p.Specialties, p.IsBookable)
+            : new StaffProfileSummary(s.Id, s.UserId, null, [], true))];
+    }
+
     public async Task SetPlatformStatusAsync(Guid gymId, PlatformStatus status, DateTimeOffset? paidUntil, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
