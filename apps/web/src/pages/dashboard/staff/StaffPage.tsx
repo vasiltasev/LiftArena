@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import {
   getGetStaffQueryKey,
@@ -112,7 +113,9 @@ function StaffRow({ gymId, member, locations }: { gymId: string; member: StaffMe
     <li className="space-y-3 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <p className="font-medium">{name}</p>
+          <Link to={`/dashboard/staff/${member.gymUserId}`} className="font-medium underline-offset-4 hover:underline">
+            {name}
+          </Link>
           <p className="truncate text-sm text-muted-foreground">{member.email}</p>
           <div className="flex flex-wrap gap-1">
             {member.roles.map((role) => (

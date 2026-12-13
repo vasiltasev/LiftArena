@@ -62,6 +62,7 @@ export const routes: RouteObject[] = [
               { index: true, lazy: page(() => import('@/pages/dashboard/DashboardHome')) },
               { path: 'account', lazy: page(() => import('@/pages/dashboard/account/AccountPage')) },
               { path: 'staff', lazy: page(() => import('@/pages/dashboard/staff/StaffPage')) },
+              { path: 'staff/:gymUserId', lazy: page(() => import('@/pages/dashboard/staff/StaffDetailPage')) },
               { path: 'front-desk', lazy: page(() => import('@/pages/dashboard/front-desk/FrontDeskPage')) },
               { path: 'members', lazy: page(() => import('@/pages/dashboard/members/MembersPage')) },
               { path: 'members/:gymUserId', lazy: page(() => import('@/pages/dashboard/members/MemberDetailPage')) },
