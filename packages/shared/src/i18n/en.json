@@ -1186,5 +1186,32 @@
     "summaryMin": "{{minutes}} min · {{spots}} spots · at least {{min}}",
     "picture": "Picture",
     "noPicture": "No picture"
+  },
+  "staffDetail": {
+    "profile": "Public profile",
+    "profileHint": "What members see when they choose a trainer or book an appointment. The photo is the person's account photo.",
+    "bio": "Bio",
+    "specialties": "Specialties",
+    "newSpecialty": "New specialty, e.g. Strength",
+    "addSpecialty": "Add",
+    "removeSpecialty": "Remove {{name}}",
+    "bookable": "Members can book this person",
+    "bookableHint": "Off: hidden from members' booking lists (e.g. teaches classes only for now).",
+    "services": "Appointment services",
+    "servicesHint": "What members can book with this person. Saved as you tick.",
+    "noAppointmentServices": "No appointment services yet (Catalog → Services).",
+    "approvalFirst": "confirms each request",
+    "instant": "booked instantly",
+    "availability": "Weekly hours",
+    "availabilityHint": "When this person works, per location, in local time. Appointments can only be booked inside these hours.",
+    "noWorkLocations": "This person isn't assigned to an open location yet (Staff → edit locations).",
+    "noHours": "No hours yet.",
+    "day": "Day ({{n}})",
+    "from": "From",
+    "to": "To",
+    "removeHours": "Remove hours {{n}}",
+    "addHours": "Add hours",
+    "saveHours": "Save hours",
+    "dated": "Only from {{from}} until {{until}}"
   }
 }
