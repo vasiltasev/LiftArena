@@ -79,6 +79,10 @@ public class ClassScheduleTests(DatabaseFixture fixture)
         var schedule = await created.Content.ReadFromJsonAsync<JsonElement>(Ct);
         var id = schedule.GetProperty("id").GetGuid();
         var first = (await SessionsAsync(w))[0];
+        var one = await w.Owner.GetFromJsonAsync<JsonElement>(w.Url($"class-sessions/{first.GetProperty("id").GetGuid()}"), Ct);
+        one.GetProperty("startsAt").GetDateTimeOffset().ShouldBe(first.GetProperty("startsAt").GetDateTimeOffset());
+        (await w.Owner.GetAsync(new Uri(w.Url($"class-sessions/{Guid.CreateVersion7()}"), UriKind.Relative), Ct))
+            .ShouldBeProblem(HttpStatusCode.NotFound, "scheduling.session_not_found");
 
         var edited = await w.Owner.PutAsJsonAsync(w.Url($"class-sessions/{first.GetProperty("id").GetGuid()}"), new { trainerGymUserId = w.Substitute, capacity = 8 }, Ct);
         edited.StatusCode.ShouldBe(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync(Ct));
