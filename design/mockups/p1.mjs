@@ -1,5 +1,5 @@
 // Phase 1 screen mockups. Usage (from the repo root): node design/mockups/p1.mjs design/mockups/mockups-p1.html
-// Builds on the helpers and tokens in gen.mjs.
+// Builds on the helpers and tokens in gen.mjs; its own helpers are exported for p2.mjs.
 import { writeFileSync } from 'node:fs';
 import { L, money, P, icon, qr, badge, btn, avatar, status, tabbar, sidebar, topbar, GYMS, board, page } from './gen.mjs';
 
@@ -428,5 +428,8 @@ const extraCss = `
 .split .split-l{width:560px;background:var(--bp);padding:64px;justify-content:center}.split .split-r{flex:1;display:flex;align-items:center;justify-content:center}
 `;
 
-writeFileSync(process.argv[2], page('LiftArena Phase 1 mockups', boards, extraCss));
-console.log('screens', boards.length, 'boards');
+export { field, select, tgl, seg, back, chk, settingRow, ms, web, dialog, tbl, person, chip, setNav, settings, numRow, tglRow, extraCss };
+if (process.argv[1] && /p1\.mjs$/.test(process.argv[1])) {
+  writeFileSync(process.argv[2], page('LiftArena Phase 1 mockups', boards, extraCss));
+  console.log('screens', boards.length, 'boards');
+}
