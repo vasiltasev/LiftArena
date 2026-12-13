@@ -10,7 +10,8 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "close": "Close",
-    "openMenu": "Open menu"
+    "openMenu": "Open menu",
+    "saved": "Saved."
   },
   "language": {
     "label": "Language",
@@ -887,6 +888,15 @@
       "reason": "Why are you leaving? (optional)",
       "cancelConfirm": "Cancel on {{date}}",
       "trainer": "Trainer: {{name}}"
+    },
+    "staff": {
+      "title": "My staff profile",
+      "entry": "My staff profile",
+      "noServices": "Your gym has no appointment services yet.",
+      "noLocations": "You aren't assigned to an open location yet. Ask the owner.",
+      "day": "Day",
+      "addToWeek": "Add to my week",
+      "removeHours": "Remove {{day}} {{from}}–{{to}}"
     }
   },
   "errors": {

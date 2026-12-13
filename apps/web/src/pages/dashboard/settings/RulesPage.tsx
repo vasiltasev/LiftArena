@@ -79,7 +79,7 @@ function RulesForm({ gymId, saved: { settings: saved, version } }: { gymId: stri
     meta: { handlesErrors: true },
     onSuccess: (updated) => {
       queryClient.setQueryData(getGetGymSettingsQueryKey(gymId), updated);
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 412) {

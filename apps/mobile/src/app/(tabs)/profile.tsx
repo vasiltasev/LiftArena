@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowLeftRight, Camera, KeyRound, LogOut, Receipt, Smartphone, Trash2, UserRound, UserRoundPen } from 'lucide-react-native';
+import { ArrowLeftRight, BadgeCheck, Camera, KeyRound, LogOut, Receipt, Smartphone, Trash2, UserRound, UserRoundPen } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, Text, View } from 'react-native';
-import { getGetMeQueryKey, useGetMe } from '@liftarena/shared/api';
+import { getGetMeQueryKey, useGetMe, useGetMyGymAccess } from '@liftarena/shared/api';
 import { languages, type Language } from '@liftarena/shared/i18n';
 import { pickAndUploadPhoto } from '@/account/photo';
 import { useSignOut } from '@/auth/useAuth';
@@ -12,6 +12,7 @@ import { ListRow, Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
 import { reachableStorageUrl } from '@/lib/env';
 import { setLanguage } from '@/lib/i18n';
+import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { useTheme, type ThemePreference } from '@/theme/ThemeProvider';
 
 /**
@@ -25,6 +26,9 @@ export default function Profile() {
   const queryClient = useQueryClient();
   const signOut = useSignOut();
   const me = useGetMe();
+  const { gym } = useSelectedGym();
+  const access = useGetMyGymAccess(gym?.id ?? '', { query: { enabled: Boolean(gym) } });
+  const isStaff = (access.data?.roles ?? []).some((role) => role !== 'Member');
 
   const photo = useMutation({
     mutationFn: pickAndUploadPhoto,
@@ -73,6 +77,7 @@ export default function Profile() {
       <Segmented<ThemePreference> label={t('theme.label')} options={themeOptions} value={preference} onChange={setPreference} />
 
       <View className="overflow-hidden rounded-lg border border-border bg-surface">
+        {isStaff && <ListRow icon={<BadgeCheck size={20} color={iconColor} />} label={t('mobile.staff.entry')} onPress={() => router.push('/staff/profile')} />}
         <ListRow icon={<UserRoundPen size={20} color={iconColor} />} label={t('account.details')} onPress={() => router.push('/account/details')} />
         <ListRow icon={<Receipt size={20} color={iconColor} />} label={t('mobile.payments.title')} onPress={() => router.push('/account/payments')} />
         <ListRow icon={<Smartphone size={20} color={iconColor} />} label={t('account.devices')} onPress={() => router.push('/account/devices')} />

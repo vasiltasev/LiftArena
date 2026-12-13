@@ -147,7 +147,7 @@ function ServiceForm({ gymId, service, onDone }: { gymId: string; service?: Serv
     meta: { handlesErrors: true },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: getGetServicesQueryKey(gymId) });
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
       onDone();
     },
   });

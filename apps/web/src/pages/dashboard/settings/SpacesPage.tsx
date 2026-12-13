@@ -252,7 +252,7 @@ function SpaceForm({
     meta: { handlesErrors: true },
     onSuccess: () => {
       refresh();
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
       onDone();
     },
   });

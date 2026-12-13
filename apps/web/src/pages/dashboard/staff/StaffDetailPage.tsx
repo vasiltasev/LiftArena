@@ -114,7 +114,7 @@ function ProfileCard({ gymId, profile, canEdit }: { gymId: string; profile: Staf
     meta: { handlesErrors: true },
     onSuccess: (saved) => {
       queryClient.setQueryData(getGetStaffProfileQueryKey(gymId, profile.gymUserId), saved);
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
     },
   });
 
@@ -331,7 +331,7 @@ function AvailabilityEditor({
     meta: { handlesErrors: true },
     onSuccess: (week) => {
       queryClient.setQueryData(getGetStaffAvailabilityQueryKey(gymId, gymUserId), week);
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
     },
   });
 

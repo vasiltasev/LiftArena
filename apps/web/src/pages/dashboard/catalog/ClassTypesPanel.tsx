@@ -186,7 +186,7 @@ function ClassPicture({ gymId, type, canEdit }: { gymId: string; type: ClassType
   const input = useRef<HTMLInputElement>(null);
   const onSaved = () => {
     refresh();
-    toast.success(t('settings.saved'));
+    toast.success(t('common.saved'));
   };
   const upload = useMutation({ mutationFn: (file: Blob) => uploadPicture(gymId, type.id, file), meta: { handlesErrors: true }, onSuccess: onSaved });
   const remove = useMutation({ mutationFn: () => deleteClassTypeImage(gymId, type.id), meta: { handlesErrors: true }, onSuccess: onSaved });
@@ -286,7 +286,7 @@ function ClassTypeForm({
     meta: { handlesErrors: true },
     onSuccess: () => {
       refresh();
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
       onDone();
     },
   });

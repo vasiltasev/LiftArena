@@ -87,7 +87,7 @@ function NewLocationCard({ gymId, onDone }: { gymId: string; onDone: () => void 
     mutationFn: (values: LocationFormValues) => createLocation(gymId, toRequest(values)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: getGetLocationsQueryKey(gymId) });
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
       onDone();
     },
   });
@@ -128,16 +128,16 @@ function LocationCard({ gymId, location, canManage, canEditHours }: { gymId: str
         maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : 0,
         isActive: null,
       }),
-    onSuccess: () => done(t('settings.saved')),
+    onSuccess: () => done(t('common.saved')),
   });
   const hours = useMutation({
     mutationFn: (days: DayHoursDto[]) => setLocationHours(gymId, location.id, { days }),
-    onSuccess: () => done(t('settings.saved')),
+    onSuccess: () => done(t('common.saved')),
   });
   const close = useMutation({ mutationFn: () => deactivateLocation(gymId, location.id), onSuccess: () => done(t('settings.locationClosed')) });
   const reopen = useMutation({
     mutationFn: () => updateLocation(gymId, location.id, { name: null, address: null, city: null, timeZone: null, maxCapacity: null, isActive: true }),
-    onSuccess: () => done(t('settings.saved')),
+    onSuccess: () => done(t('common.saved')),
   });
 
   return (
