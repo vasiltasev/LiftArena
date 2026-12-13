@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckInResultCard } from '@/pages/dashboard/front-desk/CheckInResultCard';
 import { useDeskSetup } from '@/pages/dashboard/front-desk/deskLocation';
+import { NoDeskLocation } from '@/pages/dashboard/front-desk/NoDeskLocation';
 import { useDeskCheckIn } from '@/pages/dashboard/front-desk/Scanner';
 
 /**
@@ -38,7 +39,7 @@ export function MemberCheckIn({ gymUserId }: { gymUserId: string }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        {!desk.isPending && !desk.location && <p className="text-muted-foreground">{t('checkin.noLocation')}</p>}
+        {!desk.isPending && !desk.location && <NoDeskLocation gymHasOpenLocation={desk.gymHasOpenLocation} />}
         {desk.location && status.isPending && <Skeleton className="h-10 w-full" />}
         {status.data && (
           <p className={`flex items-center gap-2 ${status.data.canEnter ? 'text-success-text' : 'text-danger-text'}`}>

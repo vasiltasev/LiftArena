@@ -108,6 +108,77 @@ describe('selling at the desk', () => {
   });
 });
 
+describe('selling at the desk (#119)', () => {
+  const ymd = (d: Date) => d.toLocaleDateString('sv-SE');
+  // A plan running until 10 days from now, ending during the day or exactly at local midnight.
+  const endIn10Days = (hour: number) => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 10, hour);
+  };
+
+  it('says why the API refused a field instead of "check the highlighted fields"', async () => {
+    const user = userEvent.setup();
+    signedIn();
+    server.use(
+      http.post(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () =>
+        HttpResponse.json({ code: 'common.validation_failed', status: 400, errors: { startsOn: ['billing.start_invalid'] } }, { status: 400 }),
+      ),
+      ...base(),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/members/gu-1');
+
+    await user.click(await screen.findByRole('button', { name: 'Sell offer' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Offer' }), 'p-2');
+    await user.click(screen.getByRole('button', { name: /Take payment/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a start date from today up to 60 days ahead.');
+  });
+
+  it('starts the next plan the day after the running one ends during the day', async () => {
+    const user = userEvent.setup();
+    let body: Record<string, unknown> = {};
+    const end = endIn10Days(14);
+    const dayAfter = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+    signedIn();
+    server.use(
+      http.post(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ plan: memberPlan(), payments: [], total: mkd(1800) }, { status: 201 });
+      }),
+      ...base([memberPlan({ currentPeriodEnd: end.toISOString() })]),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/members/gu-1');
+
+    await user.click(await screen.findByRole('button', { name: 'Sell offer' }));
+    expect(screen.queryByRole('button', { name: /Start when the current plan ends/ })).not.toBeInTheDocument(); // no offer chosen yet
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Offer' }), 'p-2');
+    expect(screen.queryByRole('button', { name: /Start when the current plan ends/ })).not.toBeInTheDocument(); // not running
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Offer' }), 'p-1');
+    await user.click(screen.getByRole('button', { name: /Start when the current plan ends/ }));
+
+    expect(screen.getByLabelText('Starts on')).toHaveValue(ymd(dayAfter));
+    expect(screen.queryByRole('button', { name: /Start when the current plan ends/ })).not.toBeInTheDocument(); // already chosen
+    await user.click(screen.getByRole('button', { name: /Take payment/ }));
+    await waitFor(() => expect(body.startsOn).toBe(ymd(dayAfter)));
+  });
+
+  it('starts the next plan on the same day when the running one ends at midnight', async () => {
+    const user = userEvent.setup();
+    const end = endIn10Days(0);
+    signedIn();
+    server.use(...base([memberPlan({ currentPeriodEnd: end.toISOString() })]), ...accountApi());
+    await renderRoute('/dashboard/members/gu-1');
+
+    await user.click(await screen.findByRole('button', { name: 'Sell offer' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Offer' }), 'p-1');
+    await user.click(screen.getByRole('button', { name: /Start when the current plan ends/ }));
+
+    expect(screen.getByLabelText('Starts on')).toHaveValue(ymd(end));
+  });
+});
+
 describe('front desk', () => {
   it('finds a member after two letters and opens them', async () => {
     const user = userEvent.setup();

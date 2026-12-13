@@ -44,6 +44,18 @@ const statusVariant: Record<string, 'success' | 'warning' | 'danger' | 'neutral'
 const today = () => new Date().toLocaleDateString('sv-SE');
 
 /**
+ * The first day a new plan of the same offer can start after a running one (YYYY-MM-DD, browser = gym time zone). The
+ * API refuses a start whose local midnight comes before the old plan's end, so a plan ending exactly at midnight can be
+ * followed that same day, and one ending during the day only from the next day.
+ */
+function firstDayAfter(endIso: string) {
+  const end = new Date(endIso);
+  const endsAtMidnight = end.getHours() === 0 && end.getMinutes() === 0 && end.getSeconds() === 0 && end.getMilliseconds() === 0;
+  const day = new Date(end.getFullYear(), end.getMonth(), end.getDate() + (endsAtMidnight ? 0 : 1));
+  return day.toLocaleDateString('sv-SE');
+}
+
+/**
  * A member's plans at the desk (#32, #33): what they have, what's left, Renew for plans paid at the desk, Sell offer,
  * and their payments. #36 adds what happened to a plan (ending, frozen, payment overdue), "allow early cancellation" for
  * Owners and Managers during a minimum commitment, and refunds. Every sale and renewal sends an Idempotency-Key made when the form opens, so a double click or a
@@ -201,6 +213,15 @@ function SellForm({ gymId, gymUserId, owned, onDone }: { gymId: string; gymUserI
   // The API charges the joining fee only the first time this person buys this offer.
   const joiningFee = offer && offer.joiningFee.amount > 0 && owned.every((p) => p.planId !== offer.id) ? offer.joiningFee : null;
   const total = offer ? { amount: offer.price.amount + (joiningFee?.amount ?? 0), currency: offer.price.currency } : null;
+  // A member who already has this offer running can buy the next one ahead (e.g. paying for next month now).
+  const runningEnd = offer
+    ? owned
+        .filter((p) => p.planId === offer.id && p.status !== 'Cancelled' && p.status !== 'Expired')
+        .map((p) => p.currentPeriodEnd)
+        .sort()
+        .at(-1)
+    : undefined;
+  const nextStart = runningEnd ? firstDayAfter(runningEnd) : null;
 
   const sell = useMutation({
     mutationFn: () => sellPlan(
@@ -236,9 +257,16 @@ function SellForm({ gymId, gymUserId, owned, onDone }: { gymId: string; gymUserI
             ))}
           </Select>
         </Field>
-        <Field id="sell-start" label={t('desk.startsOn')}>
-          <Input id="sell-start" type="date" min={today()} value={startsOn} onChange={(e) => setStartsOn(e.target.value || today())} />
-        </Field>
+        <div className="space-y-1">
+          <Field id="sell-start" label={t('desk.startsOn')}>
+            <Input id="sell-start" type="date" min={today()} value={startsOn} onChange={(e) => setStartsOn(e.target.value || today())} />
+          </Field>
+          {nextStart && nextStart > today() && nextStart !== startsOn && (
+            <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => setStartsOn(nextStart)}>
+              {t('desk.startsAfterCurrent', { date: formatDate(nextStart, language) })}
+            </Button>
+          )}
+        </div>
       </div>
       {needsTrainer && (
         <Field id="sell-trainer" label={t('desk.trainer')}>

@@ -90,3 +90,41 @@ describe('front desk check-in', () => {
     expect(within(screen.getAllByRole('status').at(-1)!).getByText('Ana Petrovska')).toBeInTheDocument();
   });
 });
+
+describe('front desk without a location (#119)', () => {
+  const asRole = (roles: string[], permissions: string[]) =>
+    http.get(api(`/api/v1/gyms/${gymId}/me`), () => HttpResponse.json({ gymId, gymUserId: 'gu-x', roles, locationIds: [], permissions, gymReadOnly: false }));
+  const deskWith = (me: ReturnType<typeof asRole>, locations: unknown[]) => [
+    me,
+    http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json(locations)),
+    http.get(api(`/api/v1/gyms/${gymId}/checkins/services`), () => HttpResponse.json([{ id: 's-1', name: 'Gym access' }])),
+    ...accountApi(),
+  ];
+
+  it('tells the owner of a gym with no open location to add one, with a link', async () => {
+    signedIn();
+    server.use(...deskWith(asRole(['Owner'], ['Members.Read', 'CheckIns.Scan', 'Locations.Manage']), [{ ...location('loc-1', 'Centar'), isActive: false }]));
+    await renderRoute('/dashboard/front-desk');
+
+    expect(await screen.findByText('Add a location first, then you can check people in.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings → Locations' })).toHaveAttribute('href', '/dashboard/settings/locations');
+    expect(screen.queryByText(/Ask the owner/)).not.toBeInTheDocument();
+  });
+
+  it('tells staff of a gym with no open location to ask the owner', async () => {
+    signedIn();
+    server.use(...deskWith(asRole(['FrontDesk'], ['Members.Read', 'CheckIns.Scan']), []));
+    await renderRoute('/dashboard/front-desk');
+
+    expect(await screen.findByText('This gym has no open location yet. Ask the owner to add one.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Settings → Locations' })).not.toBeInTheDocument();
+  });
+
+  it('tells staff who work at none of the open locations to ask the owner', async () => {
+    signedIn();
+    server.use(...deskWith(asRole(['FrontDesk'], ['Members.Read', 'CheckIns.Scan']), [location('loc-1', 'Centar')]));
+    await renderRoute('/dashboard/front-desk');
+
+    expect(await screen.findByText(/You aren't assigned to an open location/)).toBeInTheDocument();
+  });
+});

@@ -539,6 +539,7 @@
     "noPlans": "No memberships yet.",
     "offer": "Offer",
     "startsOn": "Starts on",
+    "startsAfterCurrent": "Start when the current plan ends ({{date}})",
     "method": "Paid by",
     "methods": {
       "Cash": "Cash",
@@ -610,6 +611,9 @@
     "unknownCode": "Unknown code",
     "manual": "by hand",
     "noLocation": "You aren't assigned to an open location, so you can't check people in. Ask the owner.",
+    "noOpenLocation": "Add a location first, then you can check people in.",
+    "addLocation": "Settings → Locations",
+    "noOpenLocationAsk": "This gym has no open location yet. Ask the owner to add one.",
     "deskLocation": "This desk is at",
     "service": "Checks access to",
     "scanTitle": "Scan a member's QR code",
