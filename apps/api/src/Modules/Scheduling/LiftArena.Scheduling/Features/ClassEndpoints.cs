@@ -117,6 +117,8 @@ internal static class ClassEndpoints
         var sessions = gym.MapGroup("/class-sessions").WithTags("Scheduling");
         sessions.MapGet("/", ListSessionsAsync).WithName("GetClassSessions").WithSummary("Sessions between two instants (at most 42 days)")
             .RequirePermission(Permissions.ScheduleRead);
+        sessions.MapGet("/{id:guid}", GetSessionAsync).WithName("GetClassSession").WithSummary("One session")
+            .RequirePermission(Permissions.ScheduleRead).ProducesProblem(StatusCodes.Status404NotFound);
         sessions.MapPost("/", CreateOneOffAsync).WithName("CreateClassSession").WithSummary("Add a one-off session")
             .WithValidation<OneOffSessionRequest>().RequirePermission(Permissions.ScheduleManage).ProducesProblem(StatusCodes.Status409Conflict);
         sessions.MapPut("/{id:guid}", EditSessionAsync).WithName("EditClassSession").WithSummary("Change one session: trainer, spots")
@@ -274,6 +276,11 @@ internal static class ClassEndpoints
             .OrderBy(x => x.StartsAt).ToListAsync(cancellationToken);
         return TypedResults.Ok(list.Select(ClassSessionResponse.From).ToList());
     }
+
+    private static async Task<Results<Ok<ClassSessionResponse>, ProblemHttpResult>> GetSessionAsync(Guid id, SchedulingDbContext db, CancellationToken cancellationToken) =>
+        await db.ClassSessions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken) is { } session
+            ? TypedResults.Ok(ClassSessionResponse.From(session))
+            : SchedulingErrors.SessionNotFound.ToProblem();
 
     private static async Task<Results<Created<ClassSessionResponse>, ProblemHttpResult>> CreateOneOffAsync(
         OneOffSessionRequest request, ITenantContext tenant, SchedulingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
