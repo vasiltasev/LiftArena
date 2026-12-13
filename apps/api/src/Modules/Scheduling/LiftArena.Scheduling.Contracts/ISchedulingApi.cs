@@ -8,4 +8,10 @@ public interface ISchedulingApi
     /// its service couldn't say which allowance a booking spends). Inside the gym's request.
     /// </summary>
     Task<bool> IsServiceInUseAsync(Guid serviceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The daily job (#122): for every gym, creates the class sessions of the next 4 weeks that don't exist yet. Safe to
+    /// run any number of times. A clash in a space skips only that session (and is logged).
+    /// </summary>
+    Task CreateUpcomingSessionsAsync(CancellationToken cancellationToken);
 }

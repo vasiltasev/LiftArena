@@ -1079,7 +1079,19 @@
       "availability_dates_invalid": "The last day can't be before the first day.",
       "availability_overlap": "Some hours overlap. Nobody can be in two places at once.",
       "availability_location_invalid": "Hours can only be at locations where this person works.",
-      "availability_too_many": "At most 50 time ranges per week."
+      "availability_too_many": "At most 50 time ranges per week.",
+      "schedule_not_found": "This class schedule doesn't exist (any more).",
+      "session_not_found": "This class doesn't exist (any more).",
+      "session_closed": "This class is cancelled or already over.",
+      "space_taken": "Another class uses this space at that time.",
+      "days_invalid": "Choose at least one day.",
+      "range_invalid": "Choose a period of at most 42 days.",
+      "session_in_past": "Choose a time in the future.",
+      "class_type_invalid": "Choose an active class type.",
+      "space_invalid": "Choose an active space at an open location.",
+      "capacity_over_space": "More spots than the space holds.",
+      "capacity_below_booked": "Fewer spots than people already booked.",
+      "trainer_invalid": "Choose an active trainer."
     }
   },
   "subscription": {

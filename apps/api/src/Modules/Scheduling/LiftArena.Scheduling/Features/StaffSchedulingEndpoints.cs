@@ -31,7 +31,7 @@ internal sealed record AvailabilityDto(Guid LocationId, DayOfWeek DayOfWeek, str
     public static bool TryParse(string? value, out TimeOnly time) =>
         TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
 
-    private static string Format(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+    public static string Format(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
 }
 
 /// <summary>The whole week at once: what's sent replaces what was there.</summary>
