@@ -1,0 +1,41 @@
+using LiftArena.Scheduling.Domain;
+using LiftArena.SharedKernel.Persistence;
+using LiftArena.SharedKernel.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace LiftArena.Scheduling.Persistence;
+
+internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options, ITenantContext tenant) : ModuleDbContext(options, tenant)
+{
+    public const string SchemaName = "scheduling";
+
+    public DbSet<Space> Spaces => Set<Space>();
+
+    public DbSet<ClassType> ClassTypes => Set<ClassType>();
+
+    protected override string Schema => SchemaName;
+}
+
+internal sealed class SpaceConfiguration : IEntityTypeConfiguration<Space>
+{
+    public void Configure(EntityTypeBuilder<Space> builder)
+    {
+        builder.ToTable("spaces");
+        builder.Property(s => s.Name).HasMaxLength(80);
+        builder.HasIndex(s => new { s.GymId, s.LocationId }); // a location's spaces
+    }
+}
+
+internal sealed class ClassTypeConfiguration : IEntityTypeConfiguration<ClassType>
+{
+    public void Configure(EntityTypeBuilder<ClassType> builder)
+    {
+        builder.ToTable("class_types");
+        builder.Property(t => t.Name).HasMaxLength(80);
+        builder.Property(t => t.Description).HasMaxLength(1000);
+        builder.Property(t => t.Color).HasMaxLength(7);
+        builder.Property(t => t.ImageBlob).HasMaxLength(300);
+        builder.HasIndex(t => new { t.GymId, t.ServiceId }); // "is this service in use?"
+    }
+}
