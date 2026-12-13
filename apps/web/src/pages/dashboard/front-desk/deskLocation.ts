@@ -33,6 +33,8 @@ export function useDeskSetup() {
   return {
     gymId,
     locations: mine,
+    /** False when the gym has no open location at all (then the fix is adding one, not assigning staff). */
+    gymHasOpenLocation: (locations.data ?? []).some((l) => l.isActive),
     location,
     services: serviceList,
     service,

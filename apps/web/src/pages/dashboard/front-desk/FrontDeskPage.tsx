@@ -13,6 +13,7 @@ import { useGymAccess } from '@/gym/useGymAccess';
 import { CheckInFeed } from './CheckInFeed';
 import { CheckInResultCard } from './CheckInResultCard';
 import { useDeskSetup } from './deskLocation';
+import { NoDeskLocation } from './NoDeskLocation';
 import { Scanner, useDeskCheckIn } from './Scanner';
 
 /**
@@ -42,7 +43,7 @@ export default function FrontDeskPage() {
         <p className="text-muted-foreground">{t('desk.hint')}</p>
       </div>
       {canScan && desk.isPending && <Skeleton className="h-40 w-full" />}
-      {canScan && !desk.isPending && !desk.location && <p className="text-muted-foreground">{t('checkin.noLocation')}</p>}
+      {canScan && !desk.isPending && !desk.location && <NoDeskLocation gymHasOpenLocation={desk.gymHasOpenLocation} />}
       {canScan && desk.location && (
         <>
           <div className="flex flex-wrap items-end gap-4">
