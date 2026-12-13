@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Scheduling implementation (#120 onwards): spaces, class types, later classes, appointments and facilities.
+       Everything internal except SchedulingModule. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+    <ProjectReference Include="..\LiftArena.Scheduling.Contracts\LiftArena.Scheduling.Contracts.csproj" />
+    <ProjectReference Include="..\..\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\Billing\LiftArena.Billing.Contracts\LiftArena.Billing.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiftArena.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

@@ -13,6 +13,10 @@ internal static class BillingErrors
     public static readonly Error ServiceInUse =
         Error.Conflict("billing.service_in_use", "Active offers include this service. Archive or change them first.");
 
+    /// <summary>Archiving a service that an active class type or space uses (#120): archive or change those first.</summary>
+    public static readonly Error ServiceInSchedule =
+        Error.Conflict("billing.service_in_schedule", "Class types or spaces use this service. Archive or change them first.");
+
     public static readonly Error CatalogNotEmpty =
         Error.Conflict("billing.catalog_not_empty", "The starter template is only for a gym without services.");
 

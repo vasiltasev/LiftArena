@@ -1,6 +1,7 @@
 using FluentValidation;
 using LiftArena.Billing.Domain;
 using LiftArena.Billing.Persistence;
+using LiftArena.Scheduling.Contracts;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -111,7 +112,8 @@ internal static class ServiceEndpoints
         return TypedResults.Ok(ServiceResponse.From(service));
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> ArchiveAsync(Guid id, BillingDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> ArchiveAsync(
+        Guid id, BillingDbContext db, ISchedulingApi scheduling, CancellationToken cancellationToken)
     {
         if (await db.Services.FirstOrDefaultAsync(s => s.Id == id, cancellationToken) is not { } service)
         {
@@ -122,6 +124,12 @@ internal static class ServiceEndpoints
         if (await db.Plans.AnyAsync(p => p.IsActive && p.Entitlements.Any(e => e.ServiceId == id), cancellationToken))
         {
             return BillingErrors.ServiceInUse.ToProblem();
+        }
+
+        // A class type without its service couldn't say which allowance a booking spends (#120).
+        if (await scheduling.IsServiceInUseAsync(id, cancellationToken))
+        {
+            return BillingErrors.ServiceInSchedule.ToProblem();
         }
 
         service.Archive();

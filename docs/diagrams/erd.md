@@ -545,6 +545,7 @@ erDiagram
         int Capacity
         int SlotMinutes "bookable facilities"
         int SlotCapacity "bookable facilities"
+        bool IsActive "archived, never deleted"
     }
     ClassType {
         uuid Id PK
@@ -552,8 +553,8 @@ erDiagram
         uuid ServiceId FK "which Class service and allowance"
         text Name
         text Description
-        text Color
-        text ImageUrl
+        text Color "#RRGGBB, decoration only"
+        text ImageBlob "public branding container"
         int DefaultDurationMinutes
         int DefaultCapacity
         int DefaultMinParticipants "null = no minimum"

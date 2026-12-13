@@ -1027,7 +1027,8 @@
       "platform_no_customer": "Choose a plan first.",
       "platform_gym_not_found": "This gym doesn't exist.",
       "platform_paid_until_invalid": "The paid-until day can't be in the past.",
-      "stripe_error": "Stripe didn't accept the request. Try again in a moment; if it keeps happening, contact LiftArena."
+      "stripe_error": "Stripe didn't accept the request. Try again in a moment; if it keeps happening, contact LiftArena.",
+      "service_in_schedule": "Class types or spaces use this service. Archive or change them first."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",
@@ -1044,6 +1045,21 @@
       "pairing_code_invalid": "This pairing code is wrong or has expired.",
       "service_invalid": "Choose one of the gym's access services.",
       "kiosk_unauthorized": "This kiosk isn't paired or was revoked. Pair it again."
+    },
+    "scheduling": {
+      "space_not_found": "This space doesn't exist (any more).",
+      "class_type_not_found": "This class type doesn't exist (any more).",
+      "location_not_found": "Choose an open location.",
+      "image_invalid": "Upload a PNG, JPEG or WebP image.",
+      "image_too_large": "The image is too large (at most 2 MB).",
+      "capacity_invalid": "Enter how many people fit (at least 1).",
+      "duration_invalid": "Enter a length between 5 and 480 minutes.",
+      "color_invalid": "Choose a colour.",
+      "min_participants_invalid": "The minimum must be between 1 and the number of spots.",
+      "service_not_class": "Choose an active service of the kind Class.",
+      "service_not_facility": "Choose an active service of the kind Facility.",
+      "slot_minutes_invalid": "Enter a slot length between 5 and 480 minutes.",
+      "slot_capacity_invalid": "People per slot: at least 1 and at most the space's capacity."
     }
   },
   "subscription": {

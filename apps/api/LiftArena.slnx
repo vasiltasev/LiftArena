@@ -18,6 +18,10 @@
     <Project Path="src/Modules/Identity/LiftArena.Identity.Contracts/LiftArena.Identity.Contracts.csproj" />
     <Project Path="src/Modules/Identity/LiftArena.Identity/LiftArena.Identity.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Scheduling/">
+    <Project Path="src/Modules/Scheduling/LiftArena.Scheduling.Contracts/LiftArena.Scheduling.Contracts.csproj" />
+    <Project Path="src/Modules/Scheduling/LiftArena.Scheduling/LiftArena.Scheduling.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Waivers/">
     <Project Path="src/Modules/Waivers/LiftArena.Waivers.Contracts/LiftArena.Waivers.Contracts.csproj" />
     <Project Path="src/Modules/Waivers/LiftArena.Waivers/LiftArena.Waivers.csproj" />

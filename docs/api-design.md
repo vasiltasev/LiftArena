@@ -267,14 +267,17 @@ POST   /api/v1/webhooks/stripe               Stripe events → inbox            
 ### Scheduling
 
 ```
-GET    /locations/{id}/spaces                                                       all
-POST   /locations/{id}/spaces                                                       👑🧑‍💼
-PATCH  /spaces/{id}                                                                 👑🧑‍💼
-DELETE /spaces/{id}                                                                 👑🧑‍💼
-GET    /class-types                                                                 all
-POST   /class-types                                                                 👑🧑‍💼
-PATCH  /class-types/{id}                                                            👑🧑‍💼
-DELETE /class-types/{id}                                                            👑🧑‍💼
+GET    /locations/{id}/spaces?includeArchived=                                      all
+POST   /locations/{id}/spaces                facility service + slots optional      👑🧑‍💼 (own locations)
+PUT    /spaces/{id}                          isActive: true restores                👑🧑‍💼 (own locations)
+DELETE /spaces/{id}                          archives                               👑🧑‍💼 (own locations)
+GET    /class-types?includeArchived=                                                all
+POST   /class-types                          tied to a Class service                👑🧑‍💼
+PUT    /class-types/{id}                     isActive: true restores                👑🧑‍💼
+DELETE /class-types/{id}                     archives                               👑🧑‍💼
+POST   /class-types/upload-url               picture upload link                    👑🧑‍💼
+PUT    /class-types/{id}/image               use the uploaded picture               👑🧑‍💼
+DELETE /class-types/{id}/image                                                      👑🧑‍💼
 GET    /class-schedules                                                             staff
 POST   /class-schedules                                                             👑🧑‍💼
 PUT    /class-schedules/{id}                 (ETag)                                 👑🧑‍💼

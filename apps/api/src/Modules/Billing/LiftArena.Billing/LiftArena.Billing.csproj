@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
     <ProjectReference Include="..\LiftArena.Billing.Contracts\LiftArena.Billing.Contracts.csproj" />
+    <ProjectReference Include="..\..\Scheduling\LiftArena.Scheduling.Contracts\LiftArena.Scheduling.Contracts.csproj" />
     <ProjectReference Include="..\..\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
     <ProjectReference Include="..\..\Identity\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\Notifications\LiftArena.Notifications.Contracts\LiftArena.Notifications.Contracts.csproj" />

@@ -9,6 +9,9 @@ public interface IBillingApi
     /// <summary>The gym's Stripe account can take card payments (the checklist's payments step). Inside the gym's request.</summary>
     Task<bool> CardPaymentsReadyAsync(CancellationToken cancellationToken);
 
+    /// <summary>All the gym's services, archived ones too (other modules check a service's kind). Inside the gym's request.</summary>
+    Task<IReadOnlyList<ServiceInfo>> GetServicesAsync(CancellationToken cancellationToken);
+
     /// <summary>The gym's active Access services (gym floor, pool, ...), oldest first: what an entrance scan checks. Inside the gym's request.</summary>
     Task<IReadOnlyList<ServiceSummary>> GetAccessServicesAsync(CancellationToken cancellationToken);
 
@@ -41,3 +44,7 @@ public interface IBillingApi
 public sealed record PlatformLimits(string PlanCode, int? MaxLocations, int? MaxActiveMembers, string AnalyticsLevel);
 
 public sealed record ServiceSummary(Guid Id, string Name);
+
+/// <param name="Kind">"Access", "Class", "SemiPersonal", "Appointment" or "Facility".</param>
+/// <param name="RequiresBooking">Facility only: booked in slots (true) or walk-in.</param>
+public sealed record ServiceInfo(Guid Id, string Name, string Kind, bool RequiresBooking, bool IsActive);

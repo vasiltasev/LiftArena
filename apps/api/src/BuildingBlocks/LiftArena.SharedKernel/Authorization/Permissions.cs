@@ -70,6 +70,12 @@ public static class Permissions
 
     /// <summary>The gym's LiftArena subscription and payouts: Owner only (CLAUDE.md, Manager role).</summary>
     public const string BillingManage = "Billing.Manage";
+
+    /// <summary>Spaces, class types and (later) the schedule: everyone at the gym, members included, reads them.</summary>
+    public const string ScheduleRead = "Schedule.Read";
+
+    /// <summary>Changing spaces and class types (#120): Owners and Managers (spaces only at a Manager's own locations).</summary>
+    public const string ScheduleManage = "Schedule.Manage";
 }
 
 public static class RolePermissions
@@ -111,6 +117,8 @@ public static class RolePermissions
         [Permissions.PaymentsRefund] = Management,
         [Permissions.CommitmentOverride] = Management,
         [Permissions.BillingManage] = OwnerOnly,
+        [Permissions.ScheduleRead] = Everyone,
+        [Permissions.ScheduleManage] = Management,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every permission name (for tests and documentation).</summary>

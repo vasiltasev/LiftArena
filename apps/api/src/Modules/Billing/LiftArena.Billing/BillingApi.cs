@@ -18,6 +18,11 @@ internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITe
     public Task<bool> CardPaymentsReadyAsync(CancellationToken cancellationToken) =>
         db.PaymentAccounts.AnyAsync(a => a.ChargesEnabled, cancellationToken);
 
+    public async Task<IReadOnlyList<ServiceInfo>> GetServicesAsync(CancellationToken cancellationToken) =>
+        (await db.Services.AsNoTracking().ToListAsync(cancellationToken))
+        .Select(s => new ServiceInfo(s.Id, s.Name, s.Kind.ToString(), s.RequiresBooking, s.IsActive))
+        .ToList();
+
     public async Task<IReadOnlyList<ServiceSummary>> GetAccessServicesAsync(CancellationToken cancellationToken) =>
         await db.Services.Where(s => s.Kind == ServiceKind.Access && s.IsActive)
             .OrderBy(s => s.CreatedAt).ThenBy(s => s.Id)

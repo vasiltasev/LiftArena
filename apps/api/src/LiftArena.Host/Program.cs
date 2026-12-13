@@ -8,6 +8,7 @@ using LiftArena.Billing;
 using LiftArena.CheckIn;
 using LiftArena.Notifications;
 using LiftArena.Waivers;
+using LiftArena.Scheduling;
 using LiftArena.Tenancy;
 using Serilog;
 
@@ -36,6 +37,7 @@ try
     builder.Services.AddNotificationsModule();
     builder.Services.AddBillingModule();
     builder.Services.AddWaiversModule();
+    builder.Services.AddSchedulingModule();
     builder.Services.AddCheckInModule();
 
     var app = builder.Build();
@@ -60,6 +62,7 @@ try
         .MapTenancyEndpoints()
         .MapBillingEndpoints()
         .MapWaiversEndpoints()
+        .MapSchedulingEndpoints()
         .MapCheckInEndpoints();
 
     app.MapJobsDashboard();

@@ -40,15 +40,15 @@ public class PermissionTests
     [Theory]
     [InlineData(GymRole.Trainer)]
     [InlineData(GymRole.Specialist)]
-    public void Trainers_and_specialists_only_read_the_gym_its_locations_and_its_catalog(GymRole role)
+    public void Trainers_and_specialists_only_read_the_gym_its_locations_catalog_and_schedule(GymRole role)
     {
-        RolePermissions.For([role]).ShouldBe([Permissions.CatalogRead, Permissions.OwnCheckInCode, Permissions.GymRead, Permissions.LocationsRead, Permissions.OwnPlansRead, Permissions.PlansPurchase, Permissions.WaiverSign]);
+        RolePermissions.For([role]).ShouldBe([Permissions.CatalogRead, Permissions.OwnCheckInCode, Permissions.GymRead, Permissions.LocationsRead, Permissions.OwnPlansRead, Permissions.PlansPurchase, Permissions.ScheduleRead, Permissions.WaiverSign]);
     }
 
     [Fact]
-    public void Members_read_and_buy_their_own_plans_and_get_their_own_code()
+    public void Members_read_and_buy_their_own_plans_get_their_own_code_and_see_the_schedule()
     {
-        RolePermissions.For([GymRole.Member]).ShouldBe([Permissions.OwnCheckInCode, Permissions.OwnPlansRead, Permissions.PlansPurchase, Permissions.WaiverSign]);
+        RolePermissions.For([GymRole.Member]).ShouldBe([Permissions.OwnCheckInCode, Permissions.OwnPlansRead, Permissions.PlansPurchase, Permissions.ScheduleRead, Permissions.WaiverSign]);
     }
 
     [Fact]
