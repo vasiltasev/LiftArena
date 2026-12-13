@@ -280,14 +280,15 @@ DELETE /class-types/{id}                     archives                           
 POST   /class-types/upload-url               picture upload link                    👑🧑‍💼
 PUT    /class-types/{id}/image               use the uploaded picture               👑🧑‍💼
 DELETE /class-types/{id}/image                                                      👑🧑‍💼
-GET    /class-schedules                                                             staff
-POST   /class-schedules                                                             👑🧑‍💼
-PUT    /class-schedules/{id}                 (ETag)                                 👑🧑‍💼
-DELETE /class-schedules/{id}                                                        👑🧑‍💼
-GET    /class-sessions?from=&to=&locationId=&classTypeId=                           all
+GET    /class-schedules?locationId=&includeEnded=                                   all
+GET    /class-schedules/{id}                 with ETag                              all
+POST   /class-schedules                      creates 4 weeks of sessions; 409 space_taken 👑🧑‍💼 (own locations)
+PUT    /class-schedules/{id}                 (If-Match) unedited future sessions follow 👑🧑‍💼 (own locations)
+DELETE /class-schedules/{id}                 ends it, removes future sessions       👑🧑‍💼 (own locations)
+GET    /class-sessions?from=&to=&locationId=&spaceId=&classTypeId=  at most 42 days  all
 GET    /class-sessions/{id}                                                         all
 POST   /class-sessions                       one-off class                          👑🧑‍💼
-PATCH  /class-sessions/{id}                  substitute trainer, capacity           👑🧑‍💼
+PUT    /class-sessions/{id}                  substitute trainer, capacity (marks it edited) 👑🧑‍💼
 POST   /class-sessions/{id}/cancel                                                  👑🧑‍💼
 POST   /class-sessions/{id}/run-anyway       skip the minimum group size check      🏋️ (own class), 🧑‍💼👑
 POST   /class-sessions/{id}/bookings         book                                   🙋 (idempotent)

@@ -4,6 +4,7 @@ using LiftArena.Host.Platform;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Storage;
 using LiftArena.SharedKernel.Persistence;
+using LiftArena.Scheduling.Contracts;
 using LiftArena.Tenancy.Contracts;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -137,6 +138,7 @@ public static class RecurringJobs
     public const string UploadsCleanup = "uploads-cleanup";
 
     public const string TrialChecks = "trial-checks";
+    public const string ClassSessions = "class-sessions";
 
     public static void Register(IRecurringJobManager jobs)
     {
@@ -149,6 +151,9 @@ public static class RecurringJobs
 
         // 08:00 UTC = 09:00 / 10:00 in Skopje: reminders arrive in the morning.
         jobs.AddOrUpdate<TrialChecksJob>(TrialChecks, job => job.RunAsync(CancellationToken.None), Cron.Daily(8));
+
+        // 02:00 UTC: sessions for day 28 exist long before members wake up and look.
+        jobs.AddOrUpdate<ClassSessionsJob>(ClassSessions, job => job.RunAsync(CancellationToken.None), Cron.Daily(2));
     }
 }
 
@@ -218,6 +223,12 @@ public sealed partial class UploadsCleanupJob(IFileStorage files, TimeProvider c
 public sealed class TrialChecksJob(ITenancyApi tenancy)
 {
     public Task RunAsync(CancellationToken cancellationToken) => tenancy.RunDailyTrialChecksAsync(cancellationToken);
+}
+
+/// <summary>Creates class sessions 4 weeks ahead from the schedules (#122).</summary>
+public sealed class ClassSessionsJob(ISchedulingApi scheduling)
+{
+    public Task RunAsync(CancellationToken cancellationToken) => scheduling.CreateUpcomingSessionsAsync(cancellationToken);
 }
 
 /// <summary>

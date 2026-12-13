@@ -18,6 +18,10 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
 
     public DbSet<StaffAvailability> Availability => Set<StaffAvailability>();
 
+    public DbSet<ClassSchedule> ClassSchedules => Set<ClassSchedule>();
+
+    public DbSet<ClassSession> ClassSessions => Set<ClassSession>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -60,5 +64,27 @@ internal sealed class StaffAvailabilityConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("staff_availability");
         builder.HasIndex(a => new { a.GymId, a.GymUserId });
+    }
+}
+
+internal sealed class ClassScheduleConfiguration : IEntityTypeConfiguration<ClassSchedule>
+{
+    public void Configure(EntityTypeBuilder<ClassSchedule> builder)
+    {
+        builder.ToTable("class_schedules");
+        builder.Ignore(s => s.Days);
+        builder.HasIndex(s => new { s.GymId, s.LocationId });
+    }
+}
+
+/// <summary>The space exclusion constraint (btree_gist) is added in the migration's SQL: EF has no API for it.</summary>
+internal sealed class ClassSessionConfiguration : IEntityTypeConfiguration<ClassSession>
+{
+    public void Configure(EntityTypeBuilder<ClassSession> builder)
+    {
+        builder.ToTable("class_sessions");
+        builder.Property(s => s.CancellationReason).HasMaxLength(500);
+        builder.HasIndex(s => new { s.ScheduleId, s.StartsAt }).IsUnique().HasFilter("schedule_id IS NOT NULL"); // the job may run twice
+        builder.HasIndex(s => new { s.GymId, s.LocationId, s.StartsAt });
     }
 }
