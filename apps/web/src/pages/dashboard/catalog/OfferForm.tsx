@@ -106,7 +106,7 @@ export function OfferForm({ gymId, currency, plan, onDone }: { gymId: string; cu
     meta: { handlesErrors: true },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: getGetPlansQueryKey(gymId) });
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
       onDone();
     },
     onError: (error) => {

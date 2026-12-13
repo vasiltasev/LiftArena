@@ -21,4 +21,6 @@ module.exports = {
     'node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|react-native-svg|lucide-react-native|nativewind|react-native-css-interop|culori|@noble/hashes))',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/.expo/'],
+  // The first test of a file also loads its screens; on a busy CI runner that took over Jest's default 5 s (#121).
+  testTimeout: 15000,
 };

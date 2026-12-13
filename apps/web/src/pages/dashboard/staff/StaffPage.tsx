@@ -227,7 +227,7 @@ function EditStaff({ gymId, member, locations, onDone }: { gymId: string; member
     meta: { handlesErrors: true },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: getGetStaffQueryKey(gymId) });
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
       onDone();
     },
   });

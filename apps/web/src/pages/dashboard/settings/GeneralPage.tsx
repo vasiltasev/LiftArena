@@ -81,7 +81,7 @@ function GymDetailsForm({ gym, canEdit, onSaved, submitLabel }: { gym: GymRespon
       queryClient.setQueryData(getGetGymQueryKey(gym.id), updated);
       void queryClient.invalidateQueries({ queryKey: getGetMyGymsQueryKey() }); // the name shows in the gym switcher
       reset({ name: updated.name, tagline: updated.tagline ?? '', defaultTimeZone: updated.defaultTimeZone, defaultLanguage: updated.defaultLanguage as 'mk' | 'en' });
-      toast.success(t('settings.saved'));
+      toast.success(t('common.saved'));
       onSaved?.();
     },
     onError: (error) => applyFieldErrors(error, setError, fields),
