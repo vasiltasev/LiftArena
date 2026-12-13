@@ -31,7 +31,7 @@ internal sealed record ClassTypeRequest(
     string Name, Guid ServiceId, string Color, int DefaultDurationMinutes, int DefaultCapacity, string? Description = null,
     int? DefaultMinParticipants = null, bool? IsActive = null)
 {
-    public ClassTypeSettings Settings => new(Name, Description, ServiceId, Color, DefaultDurationMinutes, DefaultCapacity, DefaultMinParticipants);
+    public ClassTypeSettings ToSettings() => new(Name, Description, ServiceId, Color, DefaultDurationMinutes, DefaultCapacity, DefaultMinParticipants);
 }
 
 internal sealed partial class ClassTypeRequestValidator : AbstractValidator<ClassTypeRequest>
@@ -96,7 +96,7 @@ internal static class ClassTypeEndpoints
             return ValidationProblems.Field("serviceId", SchedulingErrors.ServiceNotClass);
         }
 
-        var type = ClassType.Create(tenant.GymId!.Value, request.Settings);
+        var type = ClassType.Create(tenant.GymId!.Value, request.ToSettings());
         db.ClassTypes.Add(type);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Created($"/api/v1/gyms/{type.GymId}/class-types/{type.Id}", ClassTypeResponse.From(type, services, files));
@@ -116,7 +116,7 @@ internal static class ClassTypeEndpoints
             return ValidationProblems.Field("serviceId", SchedulingErrors.ServiceNotClass);
         }
 
-        type.Change(request.Settings);
+        type.Change(request.ToSettings());
         if (request.IsActive == true)
         {
             type.Restore();

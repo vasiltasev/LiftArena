@@ -8179,9 +8179,6 @@
               "null",
               "boolean"
             ]
-          },
-          "settings": {
-            "$ref": "#/components/schemas/ClassTypeSettings"
           }
         }
       },
@@ -8251,51 +8248,6 @@
           },
           "isActive": {
             "type": "boolean"
-          }
-        }
-      },
-      "ClassTypeSettings": {
-        "required": [
-          "name",
-          "description",
-          "serviceId",
-          "color",
-          "defaultDurationMinutes",
-          "defaultCapacity",
-          "defaultMinParticipants"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "serviceId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "color": {
-            "type": "string"
-          },
-          "defaultDurationMinutes": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "defaultCapacity": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "defaultMinParticipants": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
           }
         }
       },
@@ -11667,9 +11619,6 @@
               "null",
               "boolean"
             ]
-          },
-          "settings": {
-            "$ref": "#/components/schemas/SpaceSettings"
           }
         }
       },
@@ -11731,46 +11680,6 @@
           },
           "isActive": {
             "type": "boolean"
-          }
-        }
-      },
-      "SpaceSettings": {
-        "required": [
-          "name",
-          "capacity",
-          "serviceId",
-          "slotMinutes",
-          "slotCapacity"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "capacity": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "serviceId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "slotMinutes": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "slotCapacity": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
           }
         }
       },

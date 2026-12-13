@@ -29,7 +29,7 @@ internal sealed record SpaceResponse(
 /// <param name="IsActive">PUT only: true restores an archived space.</param>
 internal sealed record SpaceRequest(string Name, int Capacity, Guid? ServiceId = null, int? SlotMinutes = null, int? SlotCapacity = null, bool? IsActive = null)
 {
-    public SpaceSettings Settings => new(Name, Capacity, ServiceId, SlotMinutes, SlotCapacity);
+    public SpaceSettings ToSettings() => new(Name, Capacity, ServiceId, SlotMinutes, SlotCapacity);
 }
 
 internal sealed class SpaceRequestValidator : AbstractValidator<SpaceRequest>
@@ -93,12 +93,12 @@ internal static class SpaceEndpoints
 
         var services = await ServicesAsync(billing, cancellationToken);
         var service = Lookup(services, request.ServiceId);
-        if (SpaceRules.Check(request.Settings, service) is { } problem)
+        if (SpaceRules.Check(request.ToSettings(), service) is { } problem)
         {
             return ValidationProblems.Field(problem.Field, problem.Code);
         }
 
-        var space = Space.Create(gymId, locationId, request.Settings, service);
+        var space = Space.Create(gymId, locationId, request.ToSettings(), service);
         db.Spaces.Add(space);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Created($"/api/v1/gyms/{gymId}/spaces/{space.Id}", SpaceResponse.From(space, services));
@@ -119,12 +119,12 @@ internal static class SpaceEndpoints
 
         var services = await ServicesAsync(billing, cancellationToken);
         var service = Lookup(services, request.ServiceId);
-        if (SpaceRules.Check(request.Settings, service) is { } problem)
+        if (SpaceRules.Check(request.ToSettings(), service) is { } problem)
         {
             return ValidationProblems.Field(problem.Field, problem.Code);
         }
 
-        space.Change(request.Settings, service);
+        space.Change(request.ToSettings(), service);
         if (request.IsActive == true)
         {
             space.Restore();
