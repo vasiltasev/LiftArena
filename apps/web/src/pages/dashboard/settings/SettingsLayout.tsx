@@ -9,6 +9,7 @@ const pages = [
   { path: 'branding', labelKey: 'settings.branding' },
   { path: 'waiver', labelKey: 'waiver.settingsTitle' },
   { path: 'locations', labelKey: 'settings.locations' },
+  { path: 'spaces', labelKey: 'spaces.title' },
   { path: 'kiosks', labelKey: 'kiosks.title' },
   { path: 'payments', labelKey: 'payments.title' },
   { path: 'subscription', labelKey: 'subscription.title' },
@@ -18,7 +19,7 @@ export default function SettingsLayout() {
   const { t } = useTranslation();
   return (
     <div className="space-y-6">
-      <nav aria-label={t('settings.title')} className="mx-auto flex max-w-4xl gap-1 border-b">
+      <nav aria-label={t('settings.title')} className="mx-auto flex max-w-4xl flex-wrap gap-1 border-b">
         {pages.map(({ path, labelKey }) => (
           <NavLink
             key={path}
