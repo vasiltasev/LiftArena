@@ -348,7 +348,8 @@
     "tabs": {
       "offers": "Offers",
       "services": "Services",
-      "promos": "Promo codes"
+      "promos": "Promo codes",
+      "classTypes": "Class types"
     },
     "servicesHint": "Each service has a kind that decides how it works: entry, classes, training with a trainer, appointments or facilities.",
     "offersHint": "What members can buy: price, how long it lasts and what's included.",
@@ -1127,5 +1128,54 @@
     "paidUntilLabel": "Paid until",
     "recorded": "Saved for {{name}}",
     "notAllowed": "This page is for LiftArena staff only."
+  },
+  "spaces": {
+    "title": "Spaces",
+    "hint": "Rooms and areas inside a location: where classes are held and which facilities members can use. Two classes can never use the same space at the same time.",
+    "location": "Location",
+    "noLocations": "Add a location first (Settings → Locations).",
+    "add": "Add space",
+    "none": "No spaces at this location yet.",
+    "readOnly": "Only owners and managers change spaces.",
+    "capacity": "People",
+    "capacityHint": "How many fit. Classes held here get this many spots by default.",
+    "usedFor": "Used for",
+    "room": "Classes and training (a room)",
+    "facility": "Facility: {{name}}",
+    "slotMinutes": "Slot length (minutes)",
+    "slotCapacity": "People per slot",
+    "slotsHint": "Members book this facility in time slots.",
+    "walkInHint": "Walk-in: members just come and scan at the door.",
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "slots": "{{minutes}}-min slots, {{perSlot}} per slot",
+    "walkIn": "Walk-in"
+  },
+  "classTypes": {
+    "hint": "What classes you run. Each uses the allowance of one Class service, so members know which offer covers it.",
+    "add": "Add class type",
+    "none": "No class types yet.",
+    "noClassService": "Add a service of the kind Group class first (Services tab).",
+    "service": "Uses the allowance of",
+    "color": "Colour on the calendar",
+    "colorHint": "Only decoration: status is always shown with text.",
+    "colors": {
+      "blue": "Blue",
+      "amber": "Amber",
+      "violet": "Violet",
+      "green": "Green",
+      "red": "Red",
+      "pink": "Pink",
+      "teal": "Teal",
+      "slate": "Slate"
+    },
+    "duration": "Length (minutes)",
+    "capacity": "Spots",
+    "minimum": "Minimum to run",
+    "minimumHint": "Leave empty if it always runs. Too few bookings cancel the class automatically (coming soon).",
+    "summary": "{{minutes}} min · {{spots}} spots",
+    "summaryMin": "{{minutes}} min · {{spots}} spots · at least {{min}}",
+    "picture": "Picture",
+    "noPicture": "No picture"
   }
 }

@@ -2,12 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { cn } from 'cn';
+import { ClassTypesPanel } from './ClassTypesPanel';
 import { OffersPanel } from './OffersPanel';
 import { PromoCodesPanel } from './PromoCodesPanel';
 import { ServicesPanel } from './ServicesPanel';
 
 /**
- * Catalog (#30, #31, #35): services (what the gym provides), offers (what members buy) and promo codes. The tab is in the URL
+ * Catalog (#30, #31, #35, #120): services (what the gym provides), offers (what members buy), promo codes and class types. The tab is in the URL
  * (?tab=services), so a link or a reload opens the same one.
  */
 export default function CatalogPage() {
@@ -16,7 +17,13 @@ export default function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
   const canManagePromos = access.can('Catalog.Manage');
-  const tab = requested === 'services' ? 'services' : requested === 'promos' && canManagePromos ? 'promos' : 'offers';
+  const tabs = [
+    'offers',
+    'services',
+    ...(access.can('Schedule.Read') ? (['classTypes'] as const) : []),
+    ...(canManagePromos ? (['promos'] as const) : []),
+  ] as const;
+  const tab = tabs.find((key) => key === requested) ?? 'offers';
   const gymId = access.gym?.gymId ?? '';
   const canRead = access.can('Catalog.Read');
   const canManage = access.can('Catalog.Manage');
@@ -32,7 +39,7 @@ export default function CatalogPage() {
       {canRead && (
         <>
           <div role="tablist" aria-label={t('catalog.title')} className="flex gap-1 border-b">
-            {(canManagePromos ? (['offers', 'services', 'promos'] as const) : (['offers', 'services'] as const)).map((key) => (
+            {tabs.map((key) => (
               <button
                 key={key}
                 role="tab"
@@ -51,6 +58,7 @@ export default function CatalogPage() {
           <div role="tabpanel">
             {tab === 'offers' && <OffersPanel gymId={gymId} canManage={canManage} />}
             {tab === 'services' && <ServicesPanel gymId={gymId} canManage={canManage} />}
+            {tab === 'classTypes' && <ClassTypesPanel gymId={gymId} canManage={access.can('Schedule.Manage')} />}
             {tab === 'promos' && <PromoCodesPanel gymId={gymId} />}
           </div>
         </>

@@ -79,6 +79,7 @@ export const routes: RouteObject[] = [
                   { path: 'payments', lazy: page(() => import('@/pages/dashboard/settings/PaymentsPage')) },
                   { path: 'subscription', lazy: page(() => import('@/pages/dashboard/settings/SubscriptionPage')) },
                   { path: 'locations', lazy: page(() => import('@/pages/dashboard/settings/LocationsPage')) },
+                  { path: 'spaces', lazy: page(() => import('@/pages/dashboard/settings/SpacesPage')) },
                 ],
               },
               { path: ':section', lazy: page(() => import('@/pages/dashboard/DashboardPlaceholder')) },
