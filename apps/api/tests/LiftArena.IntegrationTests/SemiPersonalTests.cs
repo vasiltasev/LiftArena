@@ -71,10 +71,10 @@ public sealed class SemiPersonalTests(DatabaseFixture fixture) : IAsyncLifetime
     public async Task A_full_trainer_takes_no_new_members()
     {
         var (gym, offer, trainer) = await GymWithTrainerAsync();
-        (await Client(gym.DeskUserId).PutAsJsonAsync($"/api/v1/gyms/{gym.Gym}/staff/{trainer}/profile", new { maxSemiPersonalClients = 1 }, Ct))
+        (await Client(gym.DeskUserId).PutAsJsonAsync($"/api/v1/gyms/{gym.Gym}/staff/{trainer}/client-limit", new { maxSemiPersonalClients = 1 }, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.Forbidden, "front desk doesn't set limits");
         var manager = Client((await TestData.AddPersonAsync(Admin, gym.Gym, roles: ["Manager"])).UserId);
-        var profile = await manager.PutAsJsonAsync($"/api/v1/gyms/{gym.Gym}/staff/{trainer}/profile", new { maxSemiPersonalClients = 1 }, Ct);
+        var profile = await manager.PutAsJsonAsync($"/api/v1/gyms/{gym.Gym}/staff/{trainer}/client-limit", new { maxSemiPersonalClients = 1 }, Ct);
         profile.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await profile.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("maxSemiPersonalClients").GetInt32().ShouldBe(1);
 

@@ -76,5 +76,7 @@ internal sealed class StaffProfileConfiguration : IEntityTypeConfiguration<Staff
         builder.ToTable("staff_profiles");
         builder.HasKey(p => p.GymUserId);
         builder.HasOne<GymUser>().WithOne().HasForeignKey<StaffProfile>(p => p.GymUserId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(p => p.Bio).HasMaxLength(1000);
+        builder.Property(p => p.IsBookable).HasDefaultValue(true);
     }
 }

@@ -236,7 +236,7 @@ describe('trainer limits', () => {
     let body: unknown;
     signedIn();
     server.use(
-      http.put(api(`/api/v1/gyms/${gymId}/staff/gu-x/profile`), async ({ request }) => {
+      http.put(api(`/api/v1/gyms/${gymId}/staff/gu-x/client-limit`), async ({ request }) => {
         body = await request.json();
         return HttpResponse.json(person({ maxSemiPersonalClients: 10 }));
       }),

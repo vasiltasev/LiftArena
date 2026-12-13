@@ -20,7 +20,7 @@ internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITe
 
     public async Task<IReadOnlyList<ServiceInfo>> GetServicesAsync(CancellationToken cancellationToken) =>
         (await db.Services.AsNoTracking().ToListAsync(cancellationToken))
-        .Select(s => new ServiceInfo(s.Id, s.Name, s.Kind.ToString(), s.RequiresBooking, s.IsActive))
+        .Select(s => new ServiceInfo(s.Id, s.Name, s.Kind.ToString(), s.RequiresBooking, s.IsActive, s.RequiresApproval, s.DurationMinutes))
         .ToList();
 
     public async Task<IReadOnlyList<ServiceSummary>> GetAccessServicesAsync(CancellationToken cancellationToken) =>

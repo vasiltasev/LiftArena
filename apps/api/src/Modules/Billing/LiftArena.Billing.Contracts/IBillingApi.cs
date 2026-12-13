@@ -47,4 +47,6 @@ public sealed record ServiceSummary(Guid Id, string Name);
 
 /// <param name="Kind">"Access", "Class", "SemiPersonal", "Appointment" or "Facility".</param>
 /// <param name="RequiresBooking">Facility only: booked in slots (true) or walk-in.</param>
-public sealed record ServiceInfo(Guid Id, string Name, string Kind, bool RequiresBooking, bool IsActive);
+/// <param name="RequiresApproval">Appointment only: the provider confirms each request.</param>
+/// <param name="DurationMinutes">Appointment only: length of one appointment.</param>
+public sealed record ServiceInfo(Guid Id, string Name, string Kind, bool RequiresBooking, bool IsActive, bool RequiresApproval = false, int? DurationMinutes = null);

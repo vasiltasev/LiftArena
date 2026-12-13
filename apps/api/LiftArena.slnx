@@ -37,6 +37,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/LiftArena.ArchitectureTests/LiftArena.ArchitectureTests.csproj" />
     <Project Path="tests/LiftArena.Billing.Tests/LiftArena.Billing.Tests.csproj" />
+    <Project Path="tests/LiftArena.Scheduling.Tests/LiftArena.Scheduling.Tests.csproj" />
     <Project Path="tests/LiftArena.CheckIn.Tests/LiftArena.CheckIn.Tests.csproj" />
     <Project Path="tests/LiftArena.IntegrationTests/LiftArena.IntegrationTests.csproj" />
     <Project Path="tests/LiftArena.Notifications.Tests/LiftArena.Notifications.Tests.csproj" />

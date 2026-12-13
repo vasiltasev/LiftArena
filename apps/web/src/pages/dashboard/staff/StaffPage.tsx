@@ -7,7 +7,7 @@ import {
   getGetStaffQueryKey,
   removeStaffMember,
   setStaffLocations,
-  setStaffProfile,
+  setStaffClientLimit,
   setStaffRoles,
   useGetLocations,
   useGetStaff,
@@ -176,7 +176,7 @@ function ClientLimit({ gymId, member, name, canEdit }: { gymId: string; member: 
   const max = Number(value);
   const valid = Number.isInteger(max) && max >= 0 && max <= 200;
   const save = useMutation({
-    mutationFn: () => setStaffProfile(gymId, member.gymUserId, { maxSemiPersonalClients: max }),
+    mutationFn: () => setStaffClientLimit(gymId, member.gymUserId, { maxSemiPersonalClients: max }),
     meta: { handlesErrors: true },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: getGetStaffQueryKey(gymId) });

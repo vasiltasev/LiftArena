@@ -66,7 +66,7 @@ internal static class StaffEndpoints
             .WithValidation<SetStaffLocationsRequest>().RequirePermission(Permissions.StaffAssignRoles)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        staff.MapPut("/{gymUserId:guid}/profile", SetProfileAsync).WithName("SetStaffProfile")
+        staff.MapPut("/{gymUserId:guid}/client-limit", SetProfileAsync).WithName("SetStaffClientLimit")
             .WithSummary("A trainer's limit of semi-personal members (#37)").WithValidation<SetStaffProfileRequest>()
             .RequirePermission(Permissions.StaffEditProfile).ProducesProblem(StatusCodes.Status404NotFound);
 

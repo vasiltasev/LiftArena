@@ -14,6 +14,10 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
 
     public DbSet<ClassType> ClassTypes => Set<ClassType>();
 
+    public DbSet<StaffService> ServiceProviders => Set<StaffService>();
+
+    public DbSet<StaffAvailability> Availability => Set<StaffAvailability>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -37,5 +41,24 @@ internal sealed class ClassTypeConfiguration : IEntityTypeConfiguration<ClassTyp
         builder.Property(t => t.Color).HasMaxLength(7);
         builder.Property(t => t.ImageBlob).HasMaxLength(300);
         builder.HasIndex(t => new { t.GymId, t.ServiceId }); // "is this service in use?"
+    }
+}
+
+internal sealed class StaffServiceConfiguration : IEntityTypeConfiguration<StaffService>
+{
+    public void Configure(EntityTypeBuilder<StaffService> builder)
+    {
+        builder.ToTable("service_providers");
+        builder.HasKey(p => new { p.ServiceId, p.GymUserId });
+        builder.HasIndex(p => new { p.GymId, p.GymUserId }); // "what does this person offer?"
+    }
+}
+
+internal sealed class StaffAvailabilityConfiguration : IEntityTypeConfiguration<StaffAvailability>
+{
+    public void Configure(EntityTypeBuilder<StaffAvailability> builder)
+    {
+        builder.ToTable("staff_availability");
+        builder.HasIndex(a => new { a.GymId, a.GymUserId });
     }
 }

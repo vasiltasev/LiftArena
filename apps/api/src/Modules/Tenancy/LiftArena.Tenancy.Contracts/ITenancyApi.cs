@@ -41,6 +41,15 @@ public interface ITenancyApi
     Task<IReadOnlyList<TrainerSummary>> GetTrainersAsync(Guid gymId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Where an active staff member works (#121): their assigned open locations, or every open location for an Owner.
+    /// Null when the person isn't active staff at this gym.
+    /// </summary>
+    Task<IReadOnlyList<Guid>?> GetStaffLocationIdsAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken);
+
+    /// <summary>The public profiles of those of these people who are active staff (#121); others are left out.</summary>
+    Task<IReadOnlyList<StaffProfileSummary>> GetStaffProfilesAsync(Guid gymId, IReadOnlyCollection<Guid> gymUserIds, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Billing tells Tenancy what the gym's LiftArena subscription means for the gym (#38): Active (with <paramref name="paidUntil"/>
     /// for a bank transfer: read-only after that day), PastDue (still works, Stripe retries) or Cancelled (read-only).
     /// </summary>
@@ -74,6 +83,9 @@ public sealed record GymUsage(int ActiveLocations, int ActiveMembers);
 public sealed record GymAdminSummary(Guid Id, string Slug, string Name, GymStatus Status, DateTimeOffset? TrialEndsAt, DateTimeOffset? PaidUntil, DateTimeOffset CreatedAt);
 
 /// <param name="MaxSemiPersonalClients">The trainer's limit of semi-personal members at a time (staff profile, default 15).</param>
+/// <param name="IsBookable">Members may see and book this person.</param>
+public sealed record StaffProfileSummary(Guid GymUserId, Guid UserId, string? Bio, IReadOnlyList<string> Specialties, bool IsBookable);
+
 public sealed record TrainerSummary(Guid GymUserId, Guid UserId, int MaxSemiPersonalClients);
 
 /// <param name="Currency">ISO 4217: every price at this gym is in it.</param>
