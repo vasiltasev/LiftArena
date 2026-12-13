@@ -360,7 +360,7 @@ function AvailabilityEditor({
       {rows.length === 0 && <p className="text-sm text-muted-foreground">{t('staffDetail.noHours')}</p>}
       <ul className="space-y-3">
         {rows.map((row, index) => (
-          <li key={row.key} className="grid items-end gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_6rem_6rem_auto]">
+          <li key={row.key} className="grid items-end gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_9rem_9rem_auto]">
             <Field id={`day-${row.key}`} label={t('staffDetail.day', { n: index + 1 })}>
               <Select id={`day-${row.key}`} value={row.dayOfWeek} onChange={(e) => update(row.key, { dayOfWeek: e.target.value as DayOfWeek })}>
                 {weekdays.map((d) => (
