@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { Memberships } from './Memberships';
 import { MemberCheckIn } from './MemberCheckIn';
+import { MemberRestrictions } from './MemberRestrictions';
 import { MemberWaiver } from './MemberWaiver';
 
 /**
@@ -34,7 +35,7 @@ export default function MemberDetailPage() {
       </Link>
       {member.isError && <ErrorMessage error={member.error} onRetry={() => void member.refetch()} />}
       {member.isPending && <Skeleton className="h-80 w-full" />}
-      {member.data && <Detail gymId={gymId} member={member.data} canEdit={access.can('Members.Edit')} canSell={access.can('Payments.Record')} canCheckIn={access.can('CheckIns.Scan')} />}
+      {member.data && <Detail gymId={gymId} member={member.data} canEdit={access.can('Members.Edit')} canSell={access.can('Payments.Record')} canCheckIn={access.can('CheckIns.Scan')} canManageBookings={access.can('Bookings.Manage')} />}
     </div>
   );
 }
@@ -45,12 +46,14 @@ function Detail({
   canEdit,
   canSell,
   canCheckIn,
+  canManageBookings,
 }: {
   gymId: string;
   member: MemberDetailResponse;
   canEdit: boolean;
   canSell: boolean;
   canCheckIn: boolean;
+  canManageBookings: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -99,6 +102,7 @@ function Detail({
         <Notes gymId={gymId} member={member} canEdit={canEdit} />
       </div>
 
+      {canManageBookings && <MemberRestrictions gymId={gymId} gymUserId={member.gymUserId} />}
       <Memberships gymId={gymId} gymUserId={member.gymUserId} canSell={canSell} />
 
       <div className="grid gap-4 md:grid-cols-2">

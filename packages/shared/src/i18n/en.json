@@ -1341,7 +1341,6 @@
     "edited": "Changed by hand",
     "cancelReason": "Reason: {{reason}}",
     "bookedTitle": "Booked",
-    "rosterSoon": "Who booked and the waitlist appear here once booking is built.",
     "thisClassOnly": "This class only",
     "thisClassOnlyHint": "A substitute trainer or a different number of spots for this one class. The schedule stays as it is.",
     "cancelledToast": "Class cancelled.",
@@ -1349,5 +1348,33 @@
     "cancelReasonLabel": "Reason (members will see it)",
     "cancelWarning": "Once booking is built, everyone booked is told and gets their class back.",
     "cancelConfirm": "Cancel the class"
+  },
+  "restrictions": {
+    "title": "Booking blocks",
+    "blockedNoShows": "Can't book classes until {{date}}: too many no-shows.",
+    "blocked": "Can't book classes until {{date}}.",
+    "lift": "Lift block",
+    "reason": "Reason (kept with the block)",
+    "lifted": "Block lifted. They can book again.",
+    "past_one": "{{count}} earlier block",
+    "past_other": "{{count}} earlier blocks",
+    "liftedBecause": "lifted: {{reason}}"
+  },
+  "roster": {
+    "title_one": "{{count}} booked",
+    "title_other": "{{count}} booked",
+    "hint": "Mark who came. A check-in at the gym marks it by itself; after the class, the rest become no-shows.",
+    "notYet": "Who came can be marked from 30 minutes before the class.",
+    "empty": "Nobody has booked yet.",
+    "unknown": "Member",
+    "came": "Came",
+    "noShow": "No-show",
+    "statuses": {
+      "Booked": "Booked",
+      "Attended": "Came",
+      "NoShow": "No-show",
+      "Cancelled": "Cancelled",
+      "LateCancelled": "Cancelled late"
+    }
   }
 }

@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useGymAccess } from '@/gym/useGymAccess';
+import { RosterCard } from './RosterCard';
 import { useScheduleData } from './useScheduleData';
 
 /**
@@ -78,7 +79,7 @@ export default function SessionPage() {
               </div>
             ))}
           </dl>
-          <p className="text-sm text-muted-foreground">{t('schedule.rosterSoon')}</p>
+          {data.access.can('Bookings.Manage') && <RosterCard gymId={data.gymId} session={s} />}
           {canManage && open && (
             <ManageCard
               key={`${s.trainerGymUserId}-${s.capacity}`}
