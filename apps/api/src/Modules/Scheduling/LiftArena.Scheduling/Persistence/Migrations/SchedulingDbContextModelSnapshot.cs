@@ -553,6 +553,67 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                     b.ToTable("service_providers", "scheduling");
                 });
 
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.WaitlistEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid>("ClassSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("class_session_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<DateTimeOffset?>("PromotedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("promoted_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_waitlist_entries");
+
+                    b.HasIndex("ClassSessionId", "GymUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_waitlist_entries_class_session_id_gym_user_id")
+                        .HasFilter("status = 'Waiting'");
+
+                    b.HasIndex("ClassSessionId", "JoinedAt")
+                        .HasDatabaseName("ix_waitlist_entries_class_session_id_joined_at");
+
+                    b.ToTable("waitlist_entries", "scheduling");
+                });
+
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -763,6 +824,16 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_class_bookings_class_sessions_class_session_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.WaitlistEntry", b =>
+                {
+                    b.HasOne("LiftArena.Scheduling.Domain.ClassSession", null)
+                        .WithMany()
+                        .HasForeignKey("ClassSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waitlist_entries_class_sessions_class_session_id");
                 });
 
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.OutboxConsumer", b =>

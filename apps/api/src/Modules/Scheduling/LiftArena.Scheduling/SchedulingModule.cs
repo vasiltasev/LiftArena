@@ -28,6 +28,7 @@ public static class SchedulingModule
         StaffSchedulingEndpoints.Map(groups.Gym);
         ClassEndpoints.Map(groups.Gym);
         BookingEndpoints.Map(groups.Gym);
+        Waitlist.Map(groups.Gym);
         return groups;
     }
 }

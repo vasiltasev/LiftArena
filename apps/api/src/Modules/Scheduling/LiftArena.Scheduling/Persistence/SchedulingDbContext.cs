@@ -26,6 +26,8 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
 
     public DbSet<BookingRestriction> BookingRestrictions => Set<BookingRestriction>();
 
+    public DbSet<WaitlistEntry> Waitlist => Set<WaitlistEntry>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -112,5 +114,16 @@ internal sealed class BookingRestrictionConfiguration : IEntityTypeConfiguration
         builder.ToTable("booking_restrictions");
         builder.Property(r => r.Reason).HasMaxLength(200);
         builder.HasIndex(r => new { r.GymId, r.GymUserId });
+    }
+}
+
+internal sealed class WaitlistEntryConfiguration : IEntityTypeConfiguration<WaitlistEntry>
+{
+    public void Configure(EntityTypeBuilder<WaitlistEntry> builder)
+    {
+        builder.ToTable("waitlist_entries");
+        builder.HasOne<ClassSession>().WithMany().HasForeignKey(e => e.ClassSessionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => new { e.ClassSessionId, e.GymUserId }).IsUnique().HasFilter("status = 'Waiting'"); // one place per person
+        builder.HasIndex(e => new { e.ClassSessionId, e.JoinedAt });
     }
 }

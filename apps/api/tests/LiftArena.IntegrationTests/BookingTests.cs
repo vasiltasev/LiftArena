@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace LiftArena.IntegrationTests;
 
-/// <summary>#123: booking classes. Window, plan, one atomic spot, idempotent booking, cancelling in time / late, gym cancels.</summary>
+/// <summary>#123 booking classes (window, plan, one atomic spot, idempotent, cancelling in time / late, gym cancels) and #124 the waitlist.</summary>
 public class BookingTests(DatabaseFixture fixture)
 {
     private string Admin => fixture.AdminConnectionString;
@@ -120,6 +120,82 @@ public class BookingTests(DatabaseFixture fixture)
         (await RemainingAsync(w, b)).ShouldBe(8);
         (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.class_bookings WHERE class_session_id = $1 AND status = 'Cancelled'", session)).ShouldBe(2);
         (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.outbox_messages WHERE type = 'scheduling.class_cancelled' AND tenant_gym_id = $1", w.Gym)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_waitlist_is_for_full_classes_and_keeps_the_order()
+    {
+        var w = await WorldAsync();
+        var session = await w.SessionAsync(TimeSpan.FromDays(2), capacity: 1);
+        var (a, b, c) = (await w.MemberAsync(), await w.MemberAsync(), await w.MemberAsync());
+
+        (await b.Client.PostAsync(new Uri(w.Url($"class-sessions/{session}/waitlist"), UriKind.Relative), null, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.spots_free");
+        await w.BookAsync(a, session);
+        var first = await JoinAsync(w, b, session);
+        first.GetProperty("position").GetInt32().ShouldBe(1);
+        (await JoinAsync(w, c, session)).GetProperty("position").GetInt32().ShouldBe(2);
+        (await b.Client.PostAsync(new Uri(w.Url($"class-sessions/{session}/waitlist"), UriKind.Relative), null, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.already_waiting");
+        (await a.Client.PostAsync(new Uri(w.Url($"class-sessions/{session}/waitlist"), UriKind.Relative), null, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.already_booked");
+
+        (await b.Client.DeleteAsync(new Uri(w.Url($"waitlist/{first.GetProperty("id").GetGuid()}"), UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await c.Client.GetFromJsonAsync<JsonElement>(w.Url("me/waitlist"), Ct)).EnumerateArray().Single().GetProperty("position").GetInt32().ShouldBe(1, "b left: c moves up");
+    }
+
+    [Fact]
+    public async Task A_freed_spot_books_the_first_person_waiting_automatically()
+    {
+        var w = await WorldAsync();
+        var session = await w.SessionAsync(TimeSpan.FromDays(2), capacity: 1);
+        var (a, b, c) = (await w.MemberAsync(), await w.MemberAsync(), await w.MemberAsync());
+        var booking = await (await w.BookAsync(a, session)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        await JoinAsync(w, b, session);
+        await JoinAsync(w, c, session);
+
+        await a.Client.PostAsync(new Uri(w.Url($"bookings/{booking.GetProperty("id").GetGuid()}/cancel"), UriKind.Relative), null, Ct);
+
+        (await b.Client.GetFromJsonAsync<JsonElement>(w.Url("me/bookings"), Ct)).EnumerateArray().Single().GetProperty("status").GetString().ShouldBe("Booked");
+        (await RemainingAsync(w, b)).ShouldBe(7, "booked and paid like any booking");
+        (await BookedCountAsync(session)).ShouldBe(1);
+        (await c.Client.GetFromJsonAsync<JsonElement>(w.Url("me/waitlist"), Ct)).EnumerateArray().Single().GetProperty("position").GetInt32().ShouldBe(1);
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.outbox_messages WHERE type = 'scheduling.waitlist_promoted' AND tenant_gym_id = $1", w.Gym)).ShouldBe(1);
+
+        // More spots added by the gym go to the waitlist too.
+        var current = await w.Owner.GetFromJsonAsync<JsonElement>(w.Url($"class-sessions/{session}"), Ct);
+        await w.Owner.PutAsJsonAsync(w.Url($"class-sessions/{session}"), new { trainerGymUserId = current.GetProperty("trainerGymUserId").GetGuid(), capacity = 2 }, Ct);
+        (await c.Client.GetFromJsonAsync<JsonElement>(w.Url("me/bookings"), Ct)).EnumerateArray().Single().GetProperty("status").GetString().ShouldBe("Booked");
+    }
+
+    [Fact]
+    public async Task Close_to_the_class_the_first_to_claim_a_freed_spot_gets_it()
+    {
+        var w = await WorldAsync();
+        var session = await w.SessionAsync(TimeSpan.FromHours(1), capacity: 1); // promotion cutoff: 2 h before
+        var holder = await w.MemberAsync();
+        var booking = await (await w.BookAsync(holder, session)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var waiting = new List<(Member Member, Guid Entry)>();
+        for (var i = 0; i < 5; i++)
+        {
+            var m = await w.MemberAsync();
+            waiting.Add((m, (await JoinAsync(w, m, session)).GetProperty("id").GetGuid()));
+        }
+
+        await holder.Client.PostAsync(new Uri(w.Url($"bookings/{booking.GetProperty("id").GetGuid()}/cancel"), UriKind.Relative), null, Ct);
+        (await BookedCountAsync(session)).ShouldBe(0, "nobody is booked automatically this close to the class");
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.outbox_messages WHERE type = 'scheduling.spot_open_to_claim' AND tenant_gym_id = $1", w.Gym)).ShouldBe(1);
+        (await waiting[3].Member.Client.GetFromJsonAsync<JsonElement>(w.Url("me/waitlist"), Ct)).EnumerateArray().Single().GetProperty("canClaim").GetBoolean().ShouldBeTrue();
+
+        var answers = await Task.WhenAll(waiting.Select(x => x.Member.Client.PostAsync(new Uri(w.Url($"waitlist/{x.Entry}/claim"), UriKind.Relative), null, Ct)));
+
+        answers.Count(r => r.StatusCode == HttpStatusCode.OK).ShouldBe(1);
+        answers.Where(r => r.StatusCode != HttpStatusCode.OK).ShouldAllBe(r => r.StatusCode == HttpStatusCode.Conflict);
+        (await BookedCountAsync(session)).ShouldBe(1);
+    }
+
+    private async Task<JsonElement> JoinAsync(World w, Member member, Guid session)
+    {
+        var response = await member.Client.PostAsync(new Uri(w.Url($"class-sessions/{session}/waitlist"), UriKind.Relative), null, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
     }
 
     private async Task<int> BookedCountAsync(Guid session) =>

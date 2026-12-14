@@ -173,6 +173,9 @@ internal sealed class ClassSession : Entity, ITenantScoped
         IsEdited = true;
     }
 
+    /// <summary>A spot opened close to the class: tell everyone waiting that the first to claim it gets it (#124).</summary>
+    public void OfferSpot(IReadOnlyList<Guid> waiting, DateTimeOffset now) => Raise(new Contracts.SpotOpenToClaim(Id, waiting, StartsAt, now));
+
     /// <param name="booked">The people booked, told by the event.</param>
     public void Cancel(string? reason, DateTimeOffset now, IReadOnlyList<Guid> booked)
     {

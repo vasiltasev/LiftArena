@@ -94,45 +94,10 @@ internal static class BookingEndpoints
             return Problem(SchedulingErrors.NotCovered, ("reason", check.Denial?.ToString()));
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
-        // The spot: one statement, so two people can never both take the last one.
-        var taken = await db.ClassSessions
-            .Where(x => x.Id == id && x.Status == SessionStatus.Scheduled && x.BookedCount < x.Capacity)
-            .ExecuteUpdateAsync(set => set.SetProperty(x => x.BookedCount, x => x.BookedCount + 1), cancellationToken);
-        if (taken == 0)
+        var (booking, error, reason) = await TakeSpotAsync(db, billing, session, serviceId, me, now, cancellationToken);
+        if (booking is null)
         {
-            return SchedulingErrors.ClassFull.ToProblem(); // rolled back when the transaction is disposed
-        }
-
-        var booking = ClassBooking.Book(session, me, now);
-        db.ClassBookings.Add(booking);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return SchedulingErrors.AlreadyBooked.ToProblem(); // a double tap that raced past the check above
-        }
-
-        var decision = await billing.RecordUsageAsync(me, serviceId, session.LocationId, session.StartsAt, UsageReference, booking.Id, cancellationToken);
-        if (!decision.Allowed)
-        {
-            return Problem(SchedulingErrors.NotCovered, ("reason", decision.Denial?.ToString())); // e.g. the last class used meanwhile
-        }
-
-        booking.PaidBy(decision.MemberPlanId!.Value, session);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            // Billing already counted the use in its own transaction: give it back, so a failed booking costs nothing.
-            await billing.RefundUsageAsync(decision.MemberPlanId!.Value, serviceId, UsageReference, booking.Id, now, CancellationToken.None);
-            throw;
+            return reason is null ? error!.ToProblem() : Problem(error!, ("reason", reason));
         }
 
         return TypedResults.Created($"/api/v1/gyms/{gymId}/bookings/{booking.Id}", BookingResponse.From(booking));
@@ -169,6 +134,7 @@ internal static class BookingEndpoints
             await RefundAsync(db, billing, session, [booking], now, cancellationToken);
         }
 
+        await Waitlist.FillFreedSpotsAsync(db, tenancy, billing, session.Id, now, cancellationToken); // the freed spot goes to the waitlist
         return TypedResults.Ok(BookingResponse.From(booking));
     }
 
@@ -208,6 +174,60 @@ internal static class BookingEndpoints
         }).ToList());
     }
 
+    /// <summary>
+    /// The one way a spot becomes a booking (booking, waitlist auto-booking, claiming): in one transaction the spot is
+    /// taken with one atomic UPDATE (never more than the capacity), the booking row saved (one active per person), and
+    /// Billing records the use with the booking as reference. A Billing refusal rolls the spot back; a failed commit
+    /// gives the use back.
+    /// </summary>
+    /// <returns>The booking, or the error (and Billing's denial reason for <c>not_covered</c>).</returns>
+    public static async Task<(ClassBooking? Booking, Error? Error, string? Reason)> TakeSpotAsync(
+        SchedulingDbContext db, IBillingApi billing, ClassSession session, Guid serviceId, Guid gymUserId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var taken = await db.ClassSessions
+            .Where(x => x.Id == session.Id && x.Status == SessionStatus.Scheduled && x.BookedCount < x.Capacity)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.BookedCount, x => x.BookedCount + 1), cancellationToken);
+        if (taken == 0)
+        {
+            return (null, SchedulingErrors.ClassFull, null); // rolled back when the transaction is disposed
+        }
+
+        var booking = ClassBooking.Book(session, gymUserId, now);
+        db.ClassBookings.Add(booking);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.Entry(booking).State = EntityState.Detached;
+            return (null, SchedulingErrors.AlreadyBooked, null); // a double tap that raced past the caller's check
+        }
+
+        var decision = await billing.RecordUsageAsync(gymUserId, serviceId, session.LocationId, session.StartsAt, UsageReference, booking.Id, cancellationToken);
+        if (!decision.Allowed)
+        {
+            db.Entry(booking).State = EntityState.Detached;
+            return (null, SchedulingErrors.NotCovered, decision.Denial?.ToString()); // e.g. the last class used meanwhile
+        }
+
+        booking.PaidBy(decision.MemberPlanId!.Value, session);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            // Billing already counted the use in its own transaction: give it back, so a failed booking costs nothing.
+            await billing.RefundUsageAsync(decision.MemberPlanId!.Value, serviceId, UsageReference, booking.Id, now, CancellationToken.None);
+            throw;
+        }
+
+        return (booking, null, null);
+    }
+
     /// <summary>Gives the class back to each booking's plan (Billing does it once per booking, so a retry is harmless).</summary>
     public static async Task RefundAsync(SchedulingDbContext db, IBillingApi billing, ClassSession session, IEnumerable<ClassBooking> bookings, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -218,7 +238,7 @@ internal static class BookingEndpoints
         }
     }
 
-    private static ProblemHttpResult Problem(Error error, (string Key, object? Value) extension) =>
+    public static ProblemHttpResult Problem(Error error, (string Key, object? Value) extension) =>
         TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: error.Message,
             extensions: new Dictionary<string, object?> { ["code"] = error.Code, [extension.Key] = extension.Value });
 }
