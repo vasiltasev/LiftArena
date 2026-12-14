@@ -100,6 +100,30 @@ internal sealed partial class SchedulingApi(
         }
     }
 
+    public async Task ExpireAppointmentRequestsAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var gym in await tenancy.GetAllGymsAsync(cancellationToken))
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gym.Id);
+            var gymDb = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+            var billing = scope.ServiceProvider.GetRequiredService<IBillingApi>();
+            var due = await gymDb.Appointments.Where(a => a.Status == AppointmentStatus.Requested && a.RespondBy <= now).ToListAsync(cancellationToken);
+            if (due.Count == 0)
+            {
+                continue;
+            }
+
+            due.ForEach(a => a.Expire(now));
+            await gymDb.SaveChangesAsync(cancellationToken);
+            foreach (var appointment in due)
+            {
+                await AppointmentEndpoints.RefundAsync(billing, appointment, now, cancellationToken);
+            }
+        }
+    }
+
     /// <summary>Cancellation reason stored on classes the minimum check cancelled; the apps translate it.</summary>
     public const string MinimumNotReached = "MinimumNotReached";
 

@@ -51,6 +51,20 @@ internal static class SchedulingErrors
 
     public static readonly Error RestrictionNotFound = Error.NotFound("scheduling.restriction_not_found", "No such booking block.");
 
+    public static readonly Error ProviderNotFound = Error.NotFound("scheduling.provider_not_found", "This person doesn't offer that service here.");
+
+    public static readonly Error SlotUnavailable = Error.Conflict("scheduling.slot_unavailable", "That time isn't free any more. Pick another one.");
+
+    public static readonly Error AppointmentNotFound = Error.NotFound("scheduling.appointment_not_found", "No such appointment.");
+
+    public static readonly Error AppointmentNotActive = Error.Conflict("scheduling.appointment_not_active", "This appointment is already answered, cancelled or over.");
+
+    public static readonly Error AppointmentNotStarted = Error.Conflict("scheduling.appointment_not_started", "An appointment can be marked as held or missed only after it starts.");
+
+    public static readonly Error OwnAppointment = Error.Conflict("scheduling.own_appointment", "You can't book an appointment with yourself.");
+
+    public const string SlotRangeInvalid = "scheduling.slot_range_invalid";
+
     public static readonly Error ImageInvalid = Error.Validation("scheduling.image_invalid", "Upload a PNG, JPEG or WebP image.");
 
     public static readonly Error ImageTooLarge = Error.Validation("scheduling.image_too_large", "The image is too large.");

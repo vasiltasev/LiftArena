@@ -1170,7 +1170,14 @@
       "already_waiting": "You're already on the waitlist for this class.",
       "waitlist_entry_not_found": "This waitlist place doesn't exist (any more).",
       "attendance_not_open": "Attendance can be marked from 30 minutes before the class until a day after it.",
-      "restriction_not_found": "This booking block doesn't exist or isn't active."
+      "restriction_not_found": "This booking block doesn't exist or isn't active.",
+      "provider_not_found": "This person doesn't offer that service here.",
+      "slot_unavailable": "That time isn't free any more. Pick another one.",
+      "appointment_not_found": "This appointment doesn't exist.",
+      "appointment_not_active": "This appointment is already answered, cancelled or over.",
+      "appointment_not_started": "An appointment can be marked as held or missed only after it starts.",
+      "own_appointment": "You can't book an appointment with yourself.",
+      "slot_range_invalid": "Choose up to 31 days, the start before the end."
     }
   },
   "subscription": {
