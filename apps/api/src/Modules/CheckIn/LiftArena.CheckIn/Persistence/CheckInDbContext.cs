@@ -35,6 +35,7 @@ internal sealed class CheckInRecordConfiguration : IEntityTypeConfiguration<Chec
     public void Configure(EntityTypeBuilder<CheckInRecord> builder)
     {
         builder.ToTable("check_ins");
+        builder.Ignore(c => c.RemainingAfter);
         builder.HasIndex(c => new { c.LocationId, c.CheckedInAt }); // the desk feed and occupancy
         builder.HasIndex(c => new { c.GymUserId, c.CheckedInAt }); // re-entry today, a member's history
     }

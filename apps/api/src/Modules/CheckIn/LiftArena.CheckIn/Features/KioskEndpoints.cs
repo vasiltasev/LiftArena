@@ -101,8 +101,9 @@ internal static class KioskEndpoints
             return AccessErrors.Forbidden.ToProblem();
         }
 
-        // Access services only for now; kiosks at a facility door (sauna) come with facilities (Phase 2).
-        if (request.ServiceId is { } serviceId && (await billing.GetAccessServicesAsync(cancellationToken)).All(s => s.Id != serviceId))
+        // An entrance (Access service) or a facility door such as the sauna (#127).
+        if (request.ServiceId is { } serviceId
+            && !(await billing.GetServicesAsync(cancellationToken)).Any(s => s.Id == serviceId && s.IsActive && s.Kind is "Access" or "Facility"))
         {
             return ServiceInvalid.ToProblem();
         }

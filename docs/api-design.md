@@ -315,9 +315,12 @@ POST   /appointments/{id}/cancel             { reason }                         
 POST   /appointments/{id}/finish             { attended } held or missed, after the start  provider, 🧑‍💼👑
 POST   /appointment-series                   recurring request                      🙋
 POST   /appointment-series/{id}/approve                                             provider
-GET    /spaces/{id}/slots?date=              facility slots                         🙋 staff
-POST   /spaces/{id}/bookings                 book a facility slot                   🙋 (idempotent)
-POST   /facility-bookings/{id}/cancel                                               booker, 🛎️🧑‍💼👑
+GET    /facilities                           spaces with a Facility service, booked or walk-in  all
+GET    /spaces/{id}/slots?date=              opening hours cut by the slot length, places left  all
+POST   /spaces/{id}/bookings                 { startsAt } a place in a slot (atomic)   🙋 (idempotent)
+POST   /facility-bookings/{id}/cancel        free before the cutoff (desk: always)  booker, 🛎️🧑‍💼👑
+GET    /me/facility-bookings                                                        🙋
+GET    /facility-bookings?spaceId=&date=     who booked a facility that day         🛎️🧑‍💼👑
 ```
 
 ### Check-in and time clock
@@ -328,7 +331,7 @@ POST   /me/checkin-credential/reset          new secret: old codes stop working 
 POST   /members/{id}/checkin-credential/reset    lost phone, at the desk            🛎️🧑‍💼👑
 POST   /checkins/scan                        front desk scan (200 with result + reason) 🛎️
 POST   /checkins/manual                      dead phone, by name                    🛎️
-POST   /checkins/facility-use                record sauna etc. by hand              🛎️
+POST   /checkins/manual { serviceId }       a walk-in facility visit (sauna) by hand: same gate as a door kiosk  🛎️
 GET    /checkins?locationId=&cursor=         check-in history                       🛎️🧑‍💼👑
 GET    /checkins/services                    Access services a scan can check       🛎️🧑‍💼👑
 GET    /members/{id}/checkin-status?locationId=  would they get in now (no record)  🛎️🧑‍💼👑

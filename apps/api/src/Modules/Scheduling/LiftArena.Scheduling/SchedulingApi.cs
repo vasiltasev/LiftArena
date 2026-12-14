@@ -18,6 +18,24 @@ internal sealed partial class SchedulingApi(
         await db.ClassTypes.AnyAsync(t => t.IsActive && t.ServiceId == serviceId, cancellationToken)
         || await db.Spaces.AnyAsync(s => s.IsActive && s.ServiceId == serviceId, cancellationToken);
 
+    public async Task<bool> UseFacilityBookingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var spaces = await db.Spaces.Where(s => s.ServiceId == serviceId && s.LocationId == locationId).Select(s => s.Id).ToListAsync(cancellationToken);
+        var soon = at.AddMinutes(15);
+        var booking = await db.FacilityBookings
+            .Where(b => spaces.Contains(b.SpaceId) && b.GymUserId == gymUserId && b.StartsAt <= soon && b.EndsAt > at
+                && (b.Status == FacilityBookingStatus.Booked || b.Status == FacilityBookingStatus.Attended))
+            .OrderBy(b => b.StartsAt).FirstOrDefaultAsync(cancellationToken);
+        if (booking is null)
+        {
+            return false;
+        }
+
+        booking.Attend(); // scanning again during the slot is fine
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
     public async Task CreateUpcomingSessionsAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -52,6 +70,10 @@ internal sealed partial class SchedulingApi(
             await using var scope = scopes.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gym.Id);
             var gymDb = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+            // Facility bookings nobody used (#127): no-shows (no booking block, unlike classes).
+            (await gymDb.FacilityBookings.Where(b => b.Status == FacilityBookingStatus.Booked && b.EndsAt <= now).ToListAsync(cancellationToken)).ForEach(b => b.MissIt());
+            await gymDb.SaveChangesAsync(cancellationToken);
+
             var finished = await gymDb.ClassSessions.Where(s => s.Status == SessionStatus.Scheduled && s.EndsAt <= now).ToListAsync(cancellationToken);
             if (finished.Count == 0)
             {

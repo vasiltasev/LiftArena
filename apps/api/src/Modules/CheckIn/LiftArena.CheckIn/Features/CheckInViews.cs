@@ -9,7 +9,7 @@ internal sealed record CheckInPerson(Guid GymUserId, string FirstName, string La
 /// <param name="Person">Null for a code that isn't this gym's (nothing is revealed about who it claims to be).</param>
 internal sealed record CheckInResponse(
     Guid Id, Guid LocationId, DateTimeOffset CheckedInAt, CheckInMethod Method, CheckInResult Result, DenialReason? DenialReason,
-    bool IsReentry, bool InGracePeriod, CheckInPerson? Person);
+    bool IsReentry, bool InGracePeriod, CheckInPerson? Person, Guid? ServiceId = null, int? RemainingAfter = null);
 
 /// <summary>Turns check-ins into responses with the person's name (and photo for a single scan: the desk compares faces).</summary>
 internal static class CheckInViews
@@ -42,5 +42,5 @@ internal static class CheckInViews
     }
 
     private static CheckInResponse From(CheckInRecord r, CheckInPerson? person) =>
-        new(r.Id, r.LocationId, r.CheckedInAt, r.Method, r.Result, r.DenialReason, r.IsReentry, r.InGracePeriod, person);
+        new(r.Id, r.LocationId, r.CheckedInAt, r.Method, r.Result, r.DenialReason, r.IsReentry, r.InGracePeriod, person, r.ServiceId, r.RemainingAfter);
 }

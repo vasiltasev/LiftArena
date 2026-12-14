@@ -507,6 +507,134 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                     b.ToTable("class_types", "scheduling");
                 });
 
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.FacilityBooking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("BookedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("booked_at");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<Guid?>("MemberPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_plan_id");
+
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_id");
+
+                    b.Property<Guid>("SpaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("space_id");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_facility_bookings");
+
+                    b.HasIndex("SlotId", "GymUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_facility_bookings_slot_id_gym_user_id")
+                        .HasFilter("status = 'Booked'");
+
+                    b.HasIndex("SpaceId", "StartsAt")
+                        .HasDatabaseName("ix_facility_bookings_space_id_starts_at");
+
+                    b.HasIndex("GymId", "GymUserId", "StartsAt")
+                        .HasDatabaseName("ix_facility_bookings_gym_id_gym_user_id_starts_at");
+
+                    b.ToTable("facility_bookings", "scheduling");
+                });
+
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.FacilitySlot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BookedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("booked_count");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacity");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("SpaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("space_id");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_facility_slots");
+
+                    b.HasIndex("SpaceId", "StartsAt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_facility_slots_space_id_starts_at");
+
+                    b.ToTable("facility_slots", "scheduling");
+                });
+
             modelBuilder.Entity("LiftArena.Scheduling.Domain.Space", b =>
                 {
                     b.Property<Guid>("Id")
@@ -934,6 +1062,16 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_class_bookings_class_sessions_class_session_id");
+                });
+
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.FacilityBooking", b =>
+                {
+                    b.HasOne("LiftArena.Scheduling.Domain.FacilitySlot", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_facility_bookings_facility_slots_slot_id");
                 });
 
             modelBuilder.Entity("LiftArena.Scheduling.Domain.WaitlistEntry", b =>

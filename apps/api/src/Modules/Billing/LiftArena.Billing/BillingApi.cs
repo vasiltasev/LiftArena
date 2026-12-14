@@ -60,8 +60,10 @@ internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITe
             var entitlement = chosen.Plan.Entitlements.Single(e => e.ServiceId == serviceId);
             if (entitlement.AllowanceType != AllowanceType.Unlimited)
             {
+                var left = UsageRules.AllowanceOf(entitlement, chosen.Usages, at, zone).Remaining - 1; // this use isn't in the loaded ledger yet
                 db.Usages.Add(EntitlementUsage.Use(tenant.GymId!.Value, chosen.MemberPlan.Id, serviceId, referenceType, referenceId, at));
                 await db.SaveChangesAsync(cancellationToken);
+                decision = decision with { Remaining = left };
             }
         }
 

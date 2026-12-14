@@ -659,7 +659,8 @@
       "PaymentOverdue": "Payment is overdue and the grace period is over.",
       "MembershipFrozen": "The membership is frozen.",
       "NotValidAtThisLocation": "Their membership isn't valid at this location.",
-      "AllowanceUsedUp": "All visits of their membership are used up."
+      "AllowanceUsedUp": "All visits of their membership are used up.",
+      "NoFacilityBooking": "No booking for this facility now. They can book a time in the app."
     }
   },
   "waiver": {
@@ -729,7 +730,8 @@
       "PaymentOverdue": "Your payment is overdue.",
       "MembershipFrozen": "Your membership is frozen.",
       "NotValidAtThisLocation": "Your membership isn't valid at this location.",
-      "AllowanceUsedUp": "You've used all your visits."
+      "AllowanceUsedUp": "You've used all your visits.",
+      "NoFacilityBooking": "You have no booking here now. Book a time in the app."
     }
   },
   "kiosks": {
@@ -1205,7 +1207,11 @@
       "appointment_not_active": "This appointment is already answered, cancelled or over.",
       "appointment_not_started": "An appointment can be marked as held or missed only after it starts.",
       "own_appointment": "You can't book an appointment with yourself.",
-      "slot_range_invalid": "Choose up to 31 days, the start before the end."
+      "slot_range_invalid": "Choose up to 31 days, the start before the end.",
+      "facility_not_found": "No such bookable facility at this gym.",
+      "slot_full": "This time is full. Pick another one.",
+      "already_booked_slot": "You already have a place at this time.",
+      "facility_booking_not_found": "This facility booking doesn't exist."
     }
   },
   "subscription": {

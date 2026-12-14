@@ -149,6 +149,11 @@ internal sealed class MarkAttendedOnCheckIn(SchedulingDbContext db) : IDomainEve
 {
     public async Task HandleAsync(CheckedIn domainEvent, CancellationToken cancellationToken)
     {
+        if (!domainEvent.IsGymEntry)
+        {
+            return; // a sauna door scan says nothing about coming to a class
+        }
+
         var at = domainEvent.OccurredAt;
         var latest = at + Attendance.CheckInBefore;
         var bookings = await (
