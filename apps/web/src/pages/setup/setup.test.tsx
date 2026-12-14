@@ -251,10 +251,20 @@ describe('settings → rules', () => {
     await user.clear(grace);
     await user.type(grace, '5');
     await user.click(screen.getByRole('checkbox', { name: /Show members how many people/ }));
+    const decision = screen.getByRole('textbox', { name: /Minimum group size decided/ });
+    await user.clear(decision);
+    await user.type(decision, '6');
+    await user.click(screen.getByRole('checkbox', { name: 'Late cancellations count as no-shows' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(ifMatch).toBe('"41"'));
-    expect(body).toEqual({ ...settings, paymentGracePeriodDays: 5, showOccupancyToMembers: false });
+    expect(body).toEqual({
+      ...settings,
+      paymentGracePeriodDays: 5,
+      showOccupancyToMembers: false,
+      minGroupDecisionHours: 6,
+      lateCancelCountsAsNoShow: !settings.lateCancelCountsAsNoShow,
+    });
   });
 });
 

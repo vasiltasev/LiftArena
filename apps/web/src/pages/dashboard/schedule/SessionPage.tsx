@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban } from 'lucide-react';
+import { ArrowLeft, Ban, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -9,6 +9,7 @@ import {
   editClassSession,
   getGetClassSessionQueryKey,
   getGetClassSessionsQueryKey,
+  runClassAnyway,
   useGetClassSession,
   type ClassSessionResponse,
   type StaffMemberResponse,
@@ -65,7 +66,11 @@ export default function SessionPage() {
               {formatDateTime(s.startsAt, language, zone)}–{formatTime(s.endsAt, language, zone)} ·{' '}
               {data.spaces.find((x) => x.id === s.spaceId)?.name ?? '…'} · {data.location?.name}
             </p>
-            {s.cancellationReason && <p className="text-sm">{t('schedule.cancelReason', { reason: s.cancellationReason })}</p>}
+            {s.cancellationReason && (
+              <p className="text-sm">
+                {s.cancellationReason === 'MinimumNotReached' ? t('schedule.minimumNotReached') : t('schedule.cancelReason', { reason: s.cancellationReason })}
+              </p>
+            )}
           </div>
           <dl className="grid gap-4 sm:grid-cols-3">
             {[
@@ -79,10 +84,13 @@ export default function SessionPage() {
               </div>
             ))}
           </dl>
+          {s.minParticipants != null && open && (
+            <MinimumCard gymId={data.gymId} session={s} canDecide={canManage || s.trainerGymUserId === data.access.gymUserId} />
+          )}
           {data.access.can('Bookings.Manage') && <RosterCard gymId={data.gymId} session={s} />}
           {canManage && open && (
             <ManageCard
-              key={`${s.trainerGymUserId}-${s.capacity}`}
+              key={`${s.trainerGymUserId}-${s.capacity}-${s.minParticipants}`}
               gymId={data.gymId}
               session={s}
               trainers={data.trainers}
@@ -100,6 +108,7 @@ function ManageCard({ gymId, session, trainers, spaceCapacity }: { gymId: string
   const queryClient = useQueryClient();
   const [trainerId, setTrainerId] = useState(session.trainerGymUserId);
   const [capacity, setCapacity] = useState(String(session.capacity));
+  const [minimum, setMinimum] = useState(session.minParticipants?.toString() ?? '');
   const [reason, setReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const saved = (updated: ClassSessionResponse) => {
@@ -107,7 +116,8 @@ function ManageCard({ gymId, session, trainers, spaceCapacity }: { gymId: string
     void queryClient.invalidateQueries({ queryKey: getGetClassSessionsQueryKey(gymId) });
   };
   const edit = useMutation({
-    mutationFn: () => editClassSession(gymId, session.id, { trainerGymUserId: trainerId, capacity: Number(capacity) }),
+    mutationFn: () =>
+      editClassSession(gymId, session.id, { trainerGymUserId: trainerId, capacity: Number(capacity), minParticipants: minimum ? Number(minimum) : null }),
     meta: { handlesErrors: true },
     onSuccess: (updated) => {
       saved(updated);
@@ -123,6 +133,7 @@ function ManageCard({ gymId, session, trainers, spaceCapacity }: { gymId: string
     },
   });
   const capacityValid = /^\d+$/.test(capacity) && +capacity >= 1 && (spaceCapacity === undefined || +capacity <= spaceCapacity);
+  const minimumValid = minimum === '' || (/^\d+$/.test(minimum) && +minimum >= 1 && +minimum <= +capacity);
 
   return (
     <Card>
@@ -134,10 +145,10 @@ function ManageCard({ gymId, session, trainers, spaceCapacity }: { gymId: string
       </CardHeader>
       <CardContent className="space-y-6">
         <form
-          className="grid items-end gap-4 sm:grid-cols-[1fr_8rem_auto]"
+          className="grid items-end gap-4 sm:grid-cols-[1fr_7rem_7rem_auto]"
           onSubmit={(e) => {
             e.preventDefault();
-            if (capacityValid) edit.mutate();
+            if (capacityValid && minimumValid) edit.mutate();
           }}
         >
           <Field id="session-trainer" label={t('schedule.trainer')}>
@@ -151,6 +162,9 @@ function ManageCard({ gymId, session, trainers, spaceCapacity }: { gymId: string
           </Field>
           <Field id="session-capacity" label={t('classTypes.capacity')} error={capacityValid ? undefined : { type: 'invalid', message: 'scheduling.capacity_over_space' }}>
             <Input id="session-capacity" inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value.trim())} />
+          </Field>
+          <Field id="session-minimum" label={t('classTypes.minimum')} optional error={minimumValid ? undefined : { type: 'invalid', message: 'scheduling.min_participants_invalid' }}>
+            <Input id="session-minimum" inputMode="numeric" value={minimum} onChange={(e) => setMinimum(e.target.value.trim())} />
           </Field>
           <Button type="submit" disabled={edit.isPending}>
             {t('common.save')}
@@ -183,5 +197,42 @@ function ManageCard({ gymId, session, trainers, spaceCapacity }: { gymId: string
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Minimum group size (#49): until the decision time, a class with too few bookings shows how many are missing; its
+ * trainer or a manager can keep it anyway. After the check it says it runs (or it was cancelled, shown above).
+ */
+function MinimumCard({ gymId, session, canDecide }: { gymId: string; session: ClassSessionResponse; canDecide: boolean }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const missing = Math.max(0, (session.minParticipants ?? 0) - session.bookedCount);
+  const run = useMutation({
+    mutationFn: () => runClassAnyway(gymId, session.id),
+    meta: { handlesErrors: true },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(getGetClassSessionQueryKey(gymId, session.id), updated);
+      void queryClient.invalidateQueries({ queryKey: getGetClassSessionsQueryKey(gymId) });
+      toast.success(t('schedule.runsAnywayToast'));
+    },
+  });
+  const text = session.runAnyway
+    ? t('schedule.runsAnyway')
+    : session.minCheckedAt || missing === 0
+      ? t('schedule.minimumReached')
+      : t('schedule.minimumMissing', { count: missing });
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-info-subtle p-4 text-info-text">
+      <Users aria-hidden className="size-5 shrink-0" />
+      <p className="flex-1 text-sm font-medium">{text}</p>
+      {canDecide && !session.runAnyway && !session.minCheckedAt && missing > 0 && (
+        <Button variant="outline" size="sm" disabled={run.isPending} onClick={() => run.mutate()}>
+          {t('schedule.runAnyway')}
+        </Button>
+      )}
+      {run.isError && <ErrorMessage error={run.error} className="w-full" />}
+    </div>
   );
 }

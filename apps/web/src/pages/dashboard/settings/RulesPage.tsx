@@ -1,29 +1,39 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Info } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ApiError, getGetGymSettingsQueryKey, updateGymSettings, useGetGymSettings, type GymSettingsResponse } from '@liftarena/shared/api';
 import { errorKey } from '@liftarena/shared/i18n';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import { Field, Notice } from '@/components/form';
+import { Field } from '@/components/form';
 import { Skeleton } from '@/components/Skeleton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useGymAccess } from '@/gym/useGymAccess';
 
-/** Settings shown in Phase 1, with the same ranges as the API's validator (the API stays the authority). */
+/** Settings on the page, with the same ranges as the API's validator (the API stays the authority). */
 const numberFields = [
-  { key: 'paymentGracePeriodDays', label: 'settings.paymentGrace', hint: 'settings.paymentGraceHint', min: 0, max: 60 },
-  { key: 'autoCheckoutMinutes', label: 'settings.autoCheckout', hint: 'settings.autoCheckoutHint', min: 15, max: 1440 },
+  { section: 'general', key: 'paymentGracePeriodDays', label: 'settings.paymentGrace', hint: 'settings.paymentGraceHint', min: 0, max: 60 },
+  { section: 'general', key: 'autoCheckoutMinutes', label: 'settings.autoCheckout', hint: 'settings.autoCheckoutHint', min: 15, max: 1440 },
+  { section: 'classes', key: 'bookingOpensDaysBefore', label: 'settings.bookingOpens', hint: 'settings.bookingOpensHint', min: 1, max: 90 },
+  { section: 'classes', key: 'bookingClosesMinutesBefore', label: 'settings.bookingCloses', hint: 'settings.bookingClosesHint', min: 0, max: 1440 },
+  { section: 'classes', key: 'cancellationCutoffHours', label: 'settings.cancelCutoff', hint: 'settings.cancelCutoffHint', min: 0, max: 168 },
+  { section: 'classes', key: 'waitlistPromotionCutoffHours', label: 'settings.waitlistCutoff', hint: 'settings.waitlistCutoffHint', min: 0, max: 168 },
+  { section: 'classes', key: 'minGroupDecisionHours', label: 'settings.minGroupDecision', hint: 'settings.minGroupDecisionHint', min: 0, max: 168 },
+  { section: 'noShows', key: 'noShowLimit', label: 'settings.noShowLimit', hint: 'settings.noShowLimitHint', min: 1, max: 100 },
+  { section: 'noShows', key: 'noShowWindowDays', label: 'settings.noShowWindow', hint: 'settings.noShowWindowHint', min: 1, max: 365 },
+  { section: 'noShows', key: 'noShowBlockDays', label: 'settings.noShowBlock', hint: 'settings.noShowBlockHint', min: 0, max: 365 },
 ] as const;
 
-type Draft = Record<(typeof numberFields)[number]['key'], string> & { showOccupancyToMembers: boolean };
+const sections = ['general', 'classes', 'noShows'] as const;
+const flags = ['showOccupancyToMembers', 'lateCancelCountsAsNoShow'] as const;
+type NumberKey = (typeof numberFields)[number]['key'];
+type Draft = Record<NumberKey, string> & Record<(typeof flags)[number], boolean>;
 
 /**
- * Settings → Rules (GymSettings, #22). Only the rules Phase 1 uses are on the page; booking and no-show rules join with
- * scheduling (Phase 2). The API takes the whole set, so the hidden values are sent back unchanged. ETag / If-Match like
+ * Settings → Rules (GymSettings, #22; class booking and no-show rules since #49). Rules for later features (appointment
+ * approval) aren't on the page yet; the API takes the whole set, so the hidden values are sent back unchanged. ETag / If-Match like
  * branding: if someone saved in between, the page reloads their values instead of overwriting them.
  */
 export default function RulesPage() {
@@ -51,18 +61,17 @@ export default function RulesPage() {
 function RulesForm({ gymId, saved: { settings: saved, version } }: { gymId: string; saved: GymSettingsResponse }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Draft>({
-    paymentGracePeriodDays: String(saved.paymentGracePeriodDays),
-    autoCheckoutMinutes: String(saved.autoCheckoutMinutes),
+  const [draft, setDraft] = useState<Draft>(() => ({
+    ...(Object.fromEntries(numberFields.map(({ key }) => [key, String(saved[key])])) as Record<NumberKey, string>),
     showOccupancyToMembers: saved.showOccupancyToMembers,
-  });
+    lateCancelCountsAsNoShow: saved.lateCancelCountsAsNoShow,
+  }));
 
   const invalid = numberFields.filter(({ key, min, max }) => {
     const value = Number(draft[key]);
     return !/^\d+$/.test(draft[key]) || value < min || value > max;
   });
-  const dirty =
-    numberFields.some(({ key }) => draft[key] !== String(saved[key])) || draft.showOccupancyToMembers !== saved.showOccupancyToMembers;
+  const dirty = numberFields.some(({ key }) => draft[key] !== String(saved[key])) || flags.some((flag) => draft[flag] !== saved[flag]);
 
   const save = useMutation({
     mutationFn: () =>
@@ -70,9 +79,9 @@ function RulesForm({ gymId, saved: { settings: saved, version } }: { gymId: stri
         gymId,
         {
           ...saved, // rules not on this page yet go back unchanged
-          paymentGracePeriodDays: Number(draft.paymentGracePeriodDays),
-          autoCheckoutMinutes: Number(draft.autoCheckoutMinutes),
+          ...Object.fromEntries(numberFields.map(({ key }) => [key, Number(draft[key])])),
           showOccupancyToMembers: draft.showOccupancyToMembers,
+          lateCancelCountsAsNoShow: draft.lateCancelCountsAsNoShow,
         },
         { headers: { 'If-Match': `"${version}"` } },
       ),
@@ -91,29 +100,26 @@ function RulesForm({ gymId, saved: { settings: saved, version } }: { gymId: stri
   return (
     <Card>
       <CardContent className="space-y-5 pt-6">
-        {numberFields.map(({ key, label, hint, min, max }) => (
-          <Field
-            key={key}
-            id={key}
-            label={t(label)}
-            hint={t(hint)}
-            error={invalid.some((f) => f.key === key) ? { type: 'range', message: 'tenancy.setting_invalid' } : undefined}
-          >
-            <Input id={key} inputMode="numeric" min={min} max={max} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value.trim() })} className="w-32" />
-          </Field>
+        {sections.map((section) => (
+          <fieldset key={section} className="space-y-5 border-b pb-6 last-of-type:border-b-0">
+            <legend className="mb-4 text-base font-semibold">{t(`settings.rulesSections.${section}`)}</legend>
+            {numberFields
+              .filter((f) => f.section === section)
+              .map(({ key, label, hint, min, max }) => (
+                <Field
+                  key={key}
+                  id={key}
+                  label={t(label)}
+                  hint={t(hint)}
+                  error={invalid.some((f) => f.key === key) ? { type: 'range', message: 'tenancy.setting_invalid' } : undefined}
+                >
+                  <Input id={key} inputMode="numeric" min={min} max={max} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value.trim() })} className="w-32" />
+                </Field>
+              ))}
+            {section === 'general' && <Flag checked={draft.showOccupancyToMembers} onChange={(v) => setDraft({ ...draft, showOccupancyToMembers: v })} label={t('settings.showOccupancy')} />}
+            {section === 'noShows' && <Flag checked={draft.lateCancelCountsAsNoShow} onChange={(v) => setDraft({ ...draft, lateCancelCountsAsNoShow: v })} label={t('settings.lateCancelCounts')} />}
+          </fieldset>
         ))}
-        <label className="flex items-center gap-3 text-sm font-medium">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={draft.showOccupancyToMembers}
-            onChange={(event) => setDraft({ ...draft, showOccupancyToMembers: event.target.checked })}
-          />
-          {t('settings.showOccupancy')}
-        </label>
-        <Notice icon={<Info />}>
-          <p>{t('settings.rulesLater')}</p>
-        </Notice>
         {save.isError && save.error instanceof ApiError && save.error.status === 412 ? (
           <p role="alert" className="text-sm text-danger-text">
             {t(errorKey(save.error.code))}
@@ -126,5 +132,14 @@ function RulesForm({ gymId, saved: { settings: saved, version } }: { gymId: stri
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+function Flag({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
+  return (
+    <label className="flex items-center gap-3 text-sm font-medium">
+      <input type="checkbox" className="size-4 accent-primary" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      {label}
+    </label>
   );
 }

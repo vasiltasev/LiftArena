@@ -148,7 +148,7 @@ describe('schedule', () => {
     await user.type(screen.getByLabelText('Spots'), '10');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Changed by hand')).toBeInTheDocument();
-    expect(sent.edit).toEqual({ trainerGymUserId: 'gu-elena', capacity: 10 });
+    expect(sent.edit).toEqual({ trainerGymUserId: 'gu-elena', capacity: 10, minParticipants: 5 });
 
     await user.click(screen.getByRole('button', { name: 'Cancel this class' }));
     await user.type(screen.getByLabelText(/Reason \(members will see it\)/), 'Trainer ill');
@@ -191,5 +191,42 @@ describe('class roster', () => {
     await user.click(screen.getByRole('button', { name: 'No-show: Ana Petrovska' }));
     await waitFor(() => expect(marked).toEqual({ attended: false }));
     expect(await screen.findAllByText('No-show')).not.toHaveLength(0);
+  });
+});
+
+describe('minimum group size', () => {
+  const soon = new Date(Date.now() + 26 * 3_600_000).toISOString();
+  const soonEnd = new Date(Date.now() + 27 * 3_600_000).toISOString();
+
+  it('shows how many are missing and lets a manager run the class anyway', async () => {
+    const user = userEvent.setup();
+    let ran = false;
+    signedIn();
+    server.use(
+      ...scheduleApi(
+        [
+          http.post(api(`/api/v1/gyms/${gymId}/class-sessions/cs-1/run-anyway`), () => {
+            ran = true;
+            return HttpResponse.json(session({ minParticipants: 4, bookedCount: 1, runAnyway: true, startsAt: soon, endsAt: soonEnd }));
+          }),
+        ],
+        [session({ minParticipants: 4, bookedCount: 1, startsAt: soon, endsAt: soonEnd })],
+      ),
+    );
+    await renderRoute('/dashboard/schedule/sessions/cs-1');
+
+    expect(await screen.findByText(/Needs 3 more bookings to reach the minimum/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Run anyway' }));
+    await waitFor(() => expect(ran).toBe(true));
+    expect(await screen.findByText('Runs even if fewer than the minimum book.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run anyway' })).not.toBeInTheDocument();
+  });
+
+  it('explains a class the minimum check cancelled', async () => {
+    signedIn();
+    server.use(...scheduleApi([], [session({ minParticipants: 4, status: 'Cancelled', cancellationReason: 'MinimumNotReached' })]));
+    await renderRoute('/dashboard/schedule/sessions/cs-1');
+
+    expect(await screen.findByText(/Cancelled automatically: fewer people booked than the minimum/)).toBeInTheDocument();
   });
 });
