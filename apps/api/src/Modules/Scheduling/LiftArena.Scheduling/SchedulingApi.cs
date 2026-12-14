@@ -1,4 +1,5 @@
 using LiftArena.Scheduling.Contracts;
+using LiftArena.Scheduling.Domain;
 using LiftArena.Scheduling.Features;
 using LiftArena.Scheduling.Persistence;
 using LiftArena.SharedKernel.Tenancy;
@@ -38,6 +39,33 @@ internal sealed partial class SchedulingApi(
                 {
                     LogCreated(logger, schedule.Id, created);
                 }
+            }
+        }
+    }
+
+    public async Task CloseFinishedSessionsAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var gym in await tenancy.GetAllGymsAsync(cancellationToken))
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gym.Id);
+            var gymDb = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+            var finished = await gymDb.ClassSessions.Where(s => s.Status == SessionStatus.Scheduled && s.EndsAt <= now).ToListAsync(cancellationToken);
+            if (finished.Count == 0)
+            {
+                continue;
+            }
+
+            var ids = finished.Select(s => s.Id).ToList();
+            var open = await gymDb.ClassBookings.Where(b => ids.Contains(b.ClassSessionId) && b.Status == BookingStatus.Booked).ToListAsync(cancellationToken);
+            open.ForEach(b => b.MarkNoShow());
+            finished.ForEach(s => s.Complete());
+            (await gymDb.Waitlist.Where(e => ids.Contains(e.ClassSessionId) && e.Status == WaitlistStatus.Waiting).ToListAsync(cancellationToken)).ForEach(e => e.Expire());
+            await gymDb.SaveChangesAsync(cancellationToken);
+            foreach (var person in open.Select(b => b.GymUserId).Distinct())
+            {
+                await Attendance.BlockIfNeededAsync(gymDb, tenancy, gym.Id, person, now, cancellationToken);
             }
         }
     }

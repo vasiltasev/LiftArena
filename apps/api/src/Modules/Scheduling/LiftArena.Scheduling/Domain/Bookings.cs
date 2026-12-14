@@ -62,6 +62,21 @@ internal sealed class ClassBooking : Entity, ITenantScoped
         Raise(new BookingCancelled(Id, ClassSessionId, GymUserId, !inTime, now));
     }
 
+    /// <summary>Marked by the trainer or desk, or by a check-in shortly before the class (#125).</summary>
+    public void MarkAttended(DateTimeOffset now)
+    {
+        Status = BookingStatus.Attended;
+        AttendedAt = now;
+    }
+
+    public void MarkNoShow()
+    {
+        Status = BookingStatus.NoShow;
+        AttendedAt = null;
+    }
+
+    public bool CanBeMarked => Status is BookingStatus.Booked or BookingStatus.Attended or BookingStatus.NoShow;
+
     /// <summary>The gym cancelled the class: always free for the member (the class event tells them).</summary>
     public void CancelByGym(DateTimeOffset now)
     {
@@ -97,10 +112,48 @@ internal sealed class BookingRestriction : Entity, ITenantScoped
 
     public Guid? LiftedByGymUserId { get; private set; }
 
+    public string? LiftReason { get; private set; }
+
+    public const string NoShowsReason = "NoShows";
+
     public static BookingRestriction For(Guid gymId, Guid gymUserId, string reason, DateTimeOffset from, DateTimeOffset until) =>
         new(gymId, gymUserId, reason) { StartsAt = from, EndsAt = until };
 
+    public static BookingRestriction ForNoShows(Guid gymId, Guid gymUserId, int noShows, DateTimeOffset now, int days)
+    {
+        var restriction = For(gymId, gymUserId, NoShowsReason, now, now.AddDays(days));
+        restriction.Raise(new MemberBlockedFromBooking(restriction.Id, gymUserId, restriction.EndsAt, noShows, now));
+        return restriction;
+    }
+
+    /// <summary>Lifted early by the desk or a manager, with the reason kept (e.g. "was ill, brought a doctor's note").</summary>
+    public void Lift(Guid by, string reason, DateTimeOffset now)
+    {
+        LiftedAt = now;
+        LiftedByGymUserId = by;
+        LiftReason = reason.Trim();
+    }
+
     public bool IsActiveAt(DateTimeOffset now) => LiftedAt is null && StartsAt <= now && now < EndsAt;
+}
+
+/// <summary>When no-shows block booking (#125, pure, unit-tested).</summary>
+internal static class NoShowRules
+{
+    /// <param name="noShowStarts">When the classes started that the person missed (late cancellations included if the gym says so).</param>
+    /// <param name="lastBlockStart">Start of the person's latest block: no-shows before it were already punished.</param>
+    /// <returns>How many count now, and whether that reaches the limit.</returns>
+    public static (int Count, bool Block) Evaluate(IEnumerable<DateTimeOffset> noShowStarts, DateTimeOffset now, BookingRules rules, DateTimeOffset? lastBlockStart)
+    {
+        var since = now.AddDays(-rules.NoShowWindowDays);
+        if (lastBlockStart is { } block && block > since)
+        {
+            since = block;
+        }
+
+        var count = noShowStarts.Count(s => s >= since && s <= now);
+        return (count, rules.NoShowLimit > 0 && count >= rules.NoShowLimit);
+    }
 }
 
 /// <summary>When booking and cancelling are allowed (pure, unit-tested).</summary>

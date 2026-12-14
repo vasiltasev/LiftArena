@@ -292,7 +292,7 @@ PUT    /class-sessions/{id}                  substitute trainer, capacity (marks
 POST   /class-sessions/{id}/cancel                                                  👑🧑‍💼
 POST   /class-sessions/{id}/run-anyway       skip the minimum group size check      🏋️ (own class), 🧑‍💼👑
 POST   /class-sessions/{id}/bookings         book (atomic spot; 409 class_full / not_covered+reason / booking_blocked+until) 🙋 (idempotent)
-GET    /class-sessions/{id}/bookings         who booked                             🛎️🧑‍💼👑
+GET    /class-sessions/{id}/bookings         who booked                             🏋️ (own class), 🛎️🧑‍💼👑
 POST   /bookings/{id}/cancel                 before cutoff free + refund, after = LateCancelled booker, 🛎️🧑‍💼👑
 GET    /me/bookings                          from a day ago on, with class + space   🙋
 POST   /class-sessions/{id}/waitlist         join a full class (409 spots_free otherwise) 🙋
@@ -300,9 +300,9 @@ DELETE /waitlist/{id}                        leave                              
 POST   /waitlist/{id}/claim                  "first to claim" spot (atomic; 409 class_full when beaten) 🙋
 GET    /me/waitlist                          my places, position, canClaim          🙋
 GET    /class-sessions/{id}/roster           who's booked                           🏋️ (own class), 🛎️🧑‍💼👑
-POST   /bookings/{id}/attendance             attended / no-show                     🏋️ (own class), 🧑‍💼👑
-GET    /members/{id}/restrictions                                                   🛎️🧑‍💼👑
-POST   /restrictions/{id}/lift                                                      🛎️🧑‍💼👑
+POST   /bookings/{id}/attendance             { attended } from 30 min before to a day after 🏋️ (own class), 🛎️🧑‍💼👑
+GET    /members/{id}/restrictions            booking blocks, newest first           🛎️🧑‍💼👑
+POST   /restrictions/{id}/lift               { reason } (kept)                      🛎️🧑‍💼👑
 GET    /services/{serviceId}/providers                                              all
 GET    /providers/{gymUserId}/slots?serviceId=&from=&to=                            all
 POST   /appointments                         request or book                        🙋 (idempotent)

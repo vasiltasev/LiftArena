@@ -14,4 +14,10 @@ public interface ISchedulingApi
     /// run any number of times. A clash in a space skips only that session (and is logged).
     /// </summary>
     Task CreateUpcomingSessionsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The attendance job (#125): for every gym, finished classes are completed, bookings nobody marked become no-shows,
+    /// and the no-show rule may block those people from booking for a while.
+    /// </summary>
+    Task CloseFinishedSessionsAsync(CancellationToken cancellationToken);
 }

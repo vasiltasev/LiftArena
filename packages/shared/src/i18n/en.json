@@ -1140,7 +1140,9 @@
       "booking_not_active": "This booking is already cancelled or over.",
       "spots_free": "This class has free spots: book it instead.",
       "already_waiting": "You're already on the waitlist for this class.",
-      "waitlist_entry_not_found": "This waitlist place doesn't exist (any more)."
+      "waitlist_entry_not_found": "This waitlist place doesn't exist (any more).",
+      "attendance_not_open": "Attendance can be marked from 30 minutes before the class until a day after it.",
+      "restriction_not_found": "This booking block doesn't exist or isn't active."
     }
   },
   "subscription": {

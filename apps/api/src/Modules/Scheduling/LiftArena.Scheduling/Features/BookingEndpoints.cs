@@ -54,7 +54,8 @@ internal static class BookingEndpoints
             .WithSummary("My class bookings from a day ago on (cancelled ones too)").RequirePermission(Permissions.BookingsOwn);
 
         gym.MapGet("/class-sessions/{id:guid}/bookings", RosterAsync).WithName("GetClassRoster").WithTags("Scheduling")
-            .WithSummary("Who booked a class").RequirePermission(Permissions.BookingsManage).ProducesProblem(StatusCodes.Status404NotFound);
+            .WithSummary("Who booked a class (the class's trainer, desk, Manager, Owner)").RequirePermission(Permissions.GymRead)
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static async Task<Results<Created<BookingResponse>, ProblemHttpResult>> BookAsync(
@@ -159,7 +160,7 @@ internal static class BookingEndpoints
     private static async Task<Results<Ok<List<RosterEntry>>, ProblemHttpResult>> RosterAsync(
         Guid id, ITenantContext tenant, SchedulingDbContext db, ITenancyApi tenancy, IIdentityApi identity, CancellationToken cancellationToken)
     {
-        if (!await db.ClassSessions.AnyAsync(x => x.Id == id, cancellationToken))
+        if (await db.ClassSessions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken) is not { } session || !Attendance.MayManage(tenant, session))
         {
             return SchedulingErrors.SessionNotFound.ToProblem();
         }

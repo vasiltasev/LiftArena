@@ -21,3 +21,7 @@ public sealed record WaitlistPromoted(Guid EntryId, Guid ClassSessionId, Guid Gy
 /// <summary>A spot opened close to the class (#124): everyone waiting is told, the first to claim it gets it.</summary>
 [EventName("scheduling.spot_open_to_claim")]
 public sealed record SpotOpenToClaim(Guid ClassSessionId, IReadOnlyList<Guid> WaitingGymUserIds, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>Too many no-shows (#125): the member can't book classes until <paramref name="Until"/> (notice in Phase 3).</summary>
+[EventName("scheduling.member_blocked")]
+public sealed record MemberBlockedFromBooking(Guid RestrictionId, Guid GymUserId, DateTimeOffset Until, int NoShows, DateTimeOffset OccurredAt) : IDomainEvent;

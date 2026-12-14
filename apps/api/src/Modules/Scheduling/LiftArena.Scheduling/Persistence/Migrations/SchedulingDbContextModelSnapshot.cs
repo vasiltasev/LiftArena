@@ -49,6 +49,11 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("gym_user_id");
 
+                    b.Property<string>("LiftReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("lift_reason");
+
                     b.Property<DateTimeOffset?>("LiftedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("lifted_at");

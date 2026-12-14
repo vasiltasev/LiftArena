@@ -139,6 +139,7 @@ public static class RecurringJobs
 
     public const string TrialChecks = "trial-checks";
     public const string ClassSessions = "class-sessions";
+    public const string ClassAttendance = "class-attendance";
 
     public static void Register(IRecurringJobManager jobs)
     {
@@ -154,6 +155,9 @@ public static class RecurringJobs
 
         // 02:00 UTC: sessions for day 28 exist long before members wake up and look.
         jobs.AddOrUpdate<ClassSessionsJob>(ClassSessions, job => job.RunAsync(CancellationToken.None), Cron.Daily(2));
+
+        // Every 15 minutes: no-shows are known soon after a class ends (the worker runs it while the API sleeps).
+        jobs.AddOrUpdate<ClassAttendanceJob>(ClassAttendance, job => job.RunAsync(CancellationToken.None), "*/15 * * * *");
     }
 }
 
@@ -223,6 +227,12 @@ public sealed partial class UploadsCleanupJob(IFileStorage files, TimeProvider c
 public sealed class TrialChecksJob(ITenancyApi tenancy)
 {
     public Task RunAsync(CancellationToken cancellationToken) => tenancy.RunDailyTrialChecksAsync(cancellationToken);
+}
+
+/// <summary>Closes finished classes: no-shows and booking blocks (#125).</summary>
+public sealed class ClassAttendanceJob(ISchedulingApi scheduling)
+{
+    public Task RunAsync(CancellationToken cancellationToken) => scheduling.CloseFinishedSessionsAsync(cancellationToken);
 }
 
 /// <summary>Creates class sessions 4 weeks ahead from the schedules (#122).</summary>

@@ -2,6 +2,7 @@ using FluentValidation;
 using LiftArena.Scheduling.Contracts;
 using LiftArena.Scheduling.Features;
 using LiftArena.Scheduling.Persistence;
+using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ public static class SchedulingModule
     {
         services.AddModuleDbContext<SchedulingDbContext>(SchedulingDbContext.SchemaName);
         services.AddScoped<ISchedulingApi, SchedulingApi>();
+        services.AddDomainEventHandler<CheckIn.Contracts.CheckedIn, MarkAttendedOnCheckIn>();
         services.AddValidatorsFromAssembly(typeof(SchedulingModule).Assembly, includeInternalTypes: true);
         return services;
     }
@@ -29,6 +31,7 @@ public static class SchedulingModule
         ClassEndpoints.Map(groups.Gym);
         BookingEndpoints.Map(groups.Gym);
         Waitlist.Map(groups.Gym);
+        Attendance.Map(groups.Gym);
         return groups;
     }
 }

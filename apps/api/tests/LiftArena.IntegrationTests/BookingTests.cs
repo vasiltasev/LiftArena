@@ -1,10 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LiftArena.IntegrationTests;
 
-/// <summary>#123 booking classes (window, plan, one atomic spot, idempotent, cancelling in time / late, gym cancels) and #124 the waitlist.</summary>
+/// <summary>#123 booking classes (window, plan, one atomic spot, idempotent, cancelling in time / late, gym cancels), #124 the waitlist, #125 attendance and no-shows.</summary>
 public class BookingTests(DatabaseFixture fixture)
 {
     private string Admin => fixture.AdminConnectionString;
@@ -191,6 +192,82 @@ public class BookingTests(DatabaseFixture fixture)
         (await BookedCountAsync(session)).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task The_classes_trainer_and_the_desk_mark_who_came_and_a_check_in_marks_it_too()
+    {
+        var w = await WorldAsync();
+        var (a, b) = (await w.MemberAsync(), await w.MemberAsync());
+        var session = await w.SessionAsync(TimeSpan.FromHours(3));
+        var bookingA = (await (await w.BookAsync(a, session)).Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        var bookingB = (await (await w.BookAsync(b, session)).Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+
+        (await w.Trainer.PostAsJsonAsync(w.Url($"bookings/{bookingA}/attendance"), new { attended = true }, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.attendance_not_open");
+        await MoveSessionAsync(session, TimeSpan.FromMinutes(-10)); // the class started 10 minutes ago
+
+        (await w.Trainer.GetFromJsonAsync<JsonElement>(w.Url($"class-sessions/{session}/bookings"), Ct)).GetArrayLength().ShouldBe(2, "the class's own trainer sees the roster");
+        var otherTrainer = ClientFor((await TestData.AddPersonAsync(Admin, w.Gym, roles: ["Trainer"])).UserId);
+        (await otherTrainer.GetAsync(new Uri(w.Url($"class-sessions/{session}/bookings"), UriKind.Relative), Ct)).ShouldBeProblem(HttpStatusCode.NotFound, "scheduling.session_not_found");
+        (await a.Client.PostAsJsonAsync(w.Url($"bookings/{bookingA}/attendance"), new { attended = true }, Ct)).ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden");
+
+        var marked = await w.Trainer.PostAsJsonAsync(w.Url($"bookings/{bookingA}/attendance"), new { attended = false }, Ct);
+        (await marked.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("status").GetString().ShouldBe("NoShow");
+        (await w.Desk.PostAsJsonAsync(w.Url($"bookings/{bookingA}/attendance"), new { attended = true }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK, "corrected at the desk");
+
+        // B checks in at the gym 10 minutes into the class: the booking becomes Attended.
+        using (var scope = fixture.Api.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<LiftArena.SharedKernel.Tenancy.TenantContext>().SelectGym(w.Gym);
+            var handler = scope.ServiceProvider.GetRequiredService<LiftArena.SharedKernel.Messaging.IDomainEventHandler<LiftArena.CheckIn.Contracts.CheckedIn>>();
+            await handler.HandleAsync(new LiftArena.CheckIn.Contracts.CheckedIn(Guid.CreateVersion7(), w.Gym, w.Location, b.GymUserId, DateTimeOffset.UtcNow), Ct);
+        }
+
+        (await TestData.ScalarAsync<string>(Admin, "SELECT status FROM scheduling.class_bookings WHERE id = $1", bookingB)).ShouldBe("Attended");
+    }
+
+    [Fact]
+    public async Task Three_no_shows_block_booking_until_the_desk_lifts_it()
+    {
+        var w = await WorldAsync();
+        var member = await w.MemberAsync();
+        var sessions = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            var session = await w.SessionAsync(TimeSpan.FromDays(1));
+            await w.BookAsync(member, session);
+            sessions.Add(session);
+        }
+
+        foreach (var session in sessions)
+        {
+            await MoveSessionAsync(session, TimeSpan.FromHours(-2)); // over: started 2 h ago
+        }
+
+        var scheduling = fixture.Api.Services.CreateScope().ServiceProvider.GetRequiredService<LiftArena.Scheduling.Contracts.ISchedulingApi>();
+        await scheduling.CloseFinishedSessionsAsync(Ct);
+        await scheduling.CloseFinishedSessionsAsync(Ct); // twice: still one block
+
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.class_bookings WHERE gym_user_id = $1 AND status = 'NoShow'", member.GymUserId)).ShouldBe(3);
+        var next = await w.SessionAsync(TimeSpan.FromDays(2));
+        var refused = await w.BookAsync(member, next);
+        refused.ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.booking_blocked");
+        (await refused.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("until").GetDateTimeOffset().ShouldBeGreaterThan(DateTimeOffset.UtcNow.AddDays(6));
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.outbox_messages WHERE type = 'scheduling.member_blocked' AND tenant_gym_id = $1", w.Gym)).ShouldBe(1);
+
+        var restrictions = await w.Desk.GetFromJsonAsync<JsonElement>(w.Url($"members/{member.GymUserId}/restrictions"), Ct);
+        var restriction = restrictions.EnumerateArray().Single();
+        restriction.GetProperty("active").GetBoolean().ShouldBeTrue();
+        (await w.Desk.PostAsJsonAsync(w.Url($"restrictions/{restriction.GetProperty("id").GetGuid()}/lift"), new { reason = " " }, Ct)).ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
+        var lifted = await w.Desk.PostAsJsonAsync(w.Url($"restrictions/{restriction.GetProperty("id").GetGuid()}/lift"), new { reason = "Was ill, brought a note" }, Ct);
+        (await lifted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("liftReason").GetString().ShouldBe("Was ill, brought a note");
+
+        (await w.BookAsync(member, next)).StatusCode.ShouldBe(HttpStatusCode.Created, "booking works again; the old no-shows don't block again");
+        (await member.Client.GetAsync(new Uri(w.Url($"members/{member.GymUserId}/restrictions"), UriKind.Relative), Ct)).ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden");
+    }
+
+    private Task MoveSessionAsync(Guid session, TimeSpan startFromNow) =>
+        TestData.ExecuteAsync(Admin,
+            "UPDATE scheduling.class_sessions SET starts_at = now() + $2, ends_at = now() + $2 + interval '45 minutes' WHERE id = $1", session, startFromNow);
+
     private async Task<JsonElement> JoinAsync(World w, Member member, Guid session)
     {
         var response = await member.Client.PostAsync(new Uri(w.Url($"class-sessions/{session}/waitlist"), UriKind.Relative), null, Ct);
@@ -207,13 +284,15 @@ public class BookingTests(DatabaseFixture fixture)
 
     private sealed record Member(Guid GymUserId, HttpClient Client);
 
-    private sealed class World(BookingTests t, Guid gym, HttpClient owner, HttpClient desk, Guid space, Guid classType, Guid trainer, Guid offer)
+    private sealed class World(BookingTests t, Guid gym, HttpClient owner, HttpClient desk, Guid space, Guid classType, Guid trainer, Guid offer, HttpClient trainerClient)
     {
         public Guid Gym => gym;
 
         public HttpClient Owner => owner;
 
         public HttpClient Desk => desk;
+
+        public HttpClient Trainer => trainerClient;
 
         public string Url(string path) => $"/api/v1/gyms/{gym}/{path}";
 
@@ -241,6 +320,8 @@ public class BookingTests(DatabaseFixture fixture)
             space = await NextSpaceAsync(); // one-offs at overlapping times need their own space
             return (await response.Content.ReadFromJsonAsync<JsonElement>(t.Ct)).GetProperty("id").GetGuid();
         }
+
+        public Guid Location => _location;
 
         public Task<HttpResponseMessage> BookAsync(Member member, Guid session, string? key = null)
         {
@@ -283,7 +364,7 @@ public class BookingTests(DatabaseFixture fixture)
             minimumCommitmentMonths = 0, maxFreezeDaysPerYear = 0,
             entitlements = new[] { new { serviceId = service, allowanceType = "PerPeriod", quantity = 8, period = "Month" } },
         });
-        return new World(this, gym, owner, desk, space, classType, trainer.GymUserId, offer).WithLocation(location);
+        return new World(this, gym, owner, desk, space, classType, trainer.GymUserId, offer, fixture.Api.ClientFor(trainer.UserId)).WithLocation(location);
     }
 
     private async Task<Guid> IdAsync(HttpClient client, string url, object body)
