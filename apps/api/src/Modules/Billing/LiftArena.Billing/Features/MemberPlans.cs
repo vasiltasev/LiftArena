@@ -33,7 +33,8 @@ internal sealed record MemberPlanResponse(
     PaymentProviderKind Provider, DateTimeOffset StartedAt, DateTimeOffset CurrentPeriodStart, DateTimeOffset CurrentPeriodEnd,
     DateTimeOffset? CommitmentEndsAt, bool CancelAtPeriodEnd, IReadOnlyList<AllowanceResponse> Allowances,
     string? CancellationReason, bool CommitmentOverridden, int MaxFreezeDaysPerYear, int FreezeDaysLeft, FreezeResponse? Freeze,
-    DateTimeOffset? PastDueSince, bool PaidByCard, Guid? TrainerGymUserId, string? TrainerName);
+    DateTimeOffset? PastDueSince, bool PaidByCard, Guid? TrainerGymUserId, string? TrainerName, Guid? NextTrainerGymUserId = null,
+    string? NextTrainerName = null, DateTimeOffset? TrainerChangesAt = null);
 
 /// <summary>
 /// A member's plans and what's left of them (#32): the member's own (GET /me/plans, in the gym), and one plan for its
@@ -85,7 +86,15 @@ internal static class MemberPlanEndpoints
         var ids = memberPlans.Select(m => m.Id).ToList();
         var usages = await db.Usages.AsNoTracking().Where(u => ids.Contains(u.MemberPlanId)).ToListAsync(cancellationToken);
         var freezes = await db.Freezes.AsNoTracking().Where(f => ids.Contains(f.MemberPlanId)).ToListAsync(cancellationToken);
-        var trainerNames = await TrainerNamesAsync(tenancy, identity, gymId, [.. memberPlans.Select(m => m.TrainerGymUserId).OfType<Guid>()], cancellationToken);
+        // Semi-personal trainers come from the assignments (#130): the running one, and a planned change from the renewal.
+        var assignments = await db.TrainerAssignments.AsNoTracking()
+            .Where(a => a.MemberPlanId != null && ids.Contains(a.MemberPlanId.Value) && a.Type == TrainerAssignmentType.SemiPersonal && (a.EndsAt == null || a.EndsAt > now))
+            .ToListAsync(cancellationToken);
+        Guid? CurrentTrainer(MemberPlan m) =>
+            assignments.Where(a => a.MemberPlanId == m.Id && a.StartsAt <= now).MaxBy(a => a.StartsAt)?.TrainerGymUserId ?? m.TrainerGymUserId;
+        TrainerAssignment? Next(MemberPlan m) => assignments.Where(a => a.MemberPlanId == m.Id && a.StartsAt > now).MinBy(a => a.StartsAt);
+        var trainerNames = await TrainerNamesAsync(tenancy, identity, gymId,
+            [.. memberPlans.Select(CurrentTrainer).OfType<Guid>(), .. assignments.Select(a => a.TrainerGymUserId)], cancellationToken);
         var zone = TimeZoneInfo.FindSystemTimeZoneById((await tenancy.GetGymByIdAsync(gymId, cancellationToken))?.DefaultTimeZone ?? "Europe/Skopje");
 
         return [.. memberPlans.Select(m =>
@@ -103,7 +112,8 @@ internal static class MemberPlanEndpoints
                 m.StartedAt, m.CurrentPeriodStart, m.CurrentPeriodEnd, m.CommitmentEndsAt, m.CancelAtPeriodEnd, allowances,
                 m.CancellationReason, m.CommitmentOverriddenAt is not null, offer.MaxFreezeDaysPerYear, FreezeRules.DaysLeft(m, offer, freezes, now, zone),
                 freeze is null ? null : new FreezeResponse(freeze.Id, freeze.StartsOn, freeze.EndsOn, freeze.Days), m.PastDueSince, m.StripeSubscriptionRef is not null,
-                m.TrainerGymUserId, m.TrainerGymUserId is { } t ? trainerNames.GetValueOrDefault(t) : null);
+                CurrentTrainer(m), CurrentTrainer(m) is { } t ? trainerNames.GetValueOrDefault(t) : null,
+                Next(m)?.TrainerGymUserId, Next(m) is { } n ? trainerNames.GetValueOrDefault(n.TrainerGymUserId) : null, Next(m)?.StartsAt);
         })];
     }
 

@@ -39,7 +39,12 @@ internal static class MyMembersEndpoints
         ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, ICheckInApi checkIn, TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var assignments = await Current(db, tenant.GymUserId!.Value, clock.GetUtcNow()).ToListAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+        var assignments = await Current(db, tenant.GymUserId!.Value, now).ToListAsync(cancellationToken);
+        var linked = assignments.Where(a => a.MemberPlanId is not null).Select(a => a.MemberPlanId!.Value).ToList();
+        var running = (await db.MemberPlans.AsNoTracking().Where(m => linked.Contains(m.Id)).ToListAsync(cancellationToken))
+            .Where(m => m.IsRunning(now)).Select(m => m.Id).ToHashSet();
+        assignments = [.. assignments.Where(a => a.MemberPlanId is not { } plan || running.Contains(plan))]; // a plan that ran out (not renewed) ends it
         var latest = assignments.GroupBy(a => a.MemberGymUserId).Select(g => g.OrderByDescending(a => a.StartsAt).First()).ToList();
         var planIds = latest.Where(a => a.MemberPlanId is not null).Select(a => a.MemberPlanId!.Value).ToList();
         var planNames = await (

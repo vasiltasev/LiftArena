@@ -117,6 +117,7 @@ internal static class PlanLifecycleEndpoints
             }
 
             memberPlan.CancelAtEndOfPeriod(string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim());
+            await TrainerChangeEndpoints.DropPendingAsync(db, memberPlan.Id, now, cancellationToken); // no renewal, no new trainer (#130)
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -201,6 +202,7 @@ internal static class PlanLifecycleEndpoints
 
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
         db.Freezes.Add(MembershipFreeze.Create(memberPlan.GymId, memberPlan.Id, request.StartsOn, request.EndsOn, reason, tenant.GymUserId!.Value));
+        await TrainerChangeEndpoints.FollowRenewalAsync(db, memberPlan, now, cancellationToken); // a planned trainer change moves with the renewal
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(await ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken));
     }
@@ -243,6 +245,7 @@ internal static class PlanLifecycleEndpoints
             await gateway.MoveNextChargeAsync(account!, memberPlan.StripeSubscriptionRef!, memberPlan.CurrentPeriodEnd, cancellationToken);
         }
 
+        await TrainerChangeEndpoints.FollowRenewalAsync(db, memberPlan, now, cancellationToken); // a planned trainer change moves with the renewal
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(await ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken));
     }
@@ -275,7 +278,7 @@ internal static class PlanLifecycleEndpoints
     }
 
     /// <summary>The plan, if the caller owns it or works at the desk; anyone else's plan looks exactly like a missing one.</summary>
-    private static async Task<MemberPlan?> FindAsync(BillingDbContext db, ITenantContext tenant, Guid id, CancellationToken cancellationToken)
+    internal static async Task<MemberPlan?> FindAsync(BillingDbContext db, ITenantContext tenant, Guid id, CancellationToken cancellationToken)
     {
         var memberPlan = await db.MemberPlans.FirstOrDefaultAsync(m => m.Id == id && m.Status != MemberPlanStatus.Incomplete, cancellationToken);
         return memberPlan is not null && (memberPlan.GymUserId == tenant.GymUserId || tenant.HasPermission(Permissions.PaymentsRecord)) ? memberPlan : null;
@@ -297,7 +300,7 @@ internal static class PlanLifecycleEndpoints
     private static async Task<TimeZoneInfo> ZoneAsync(ITenancyApi tenancy, ITenantContext tenant, CancellationToken cancellationToken) =>
         TimeZoneInfo.FindSystemTimeZoneById((await tenancy.GetGymByIdAsync(tenant.GymId!.Value, cancellationToken))?.DefaultTimeZone ?? "Europe/Skopje");
 
-    private static async Task<MemberPlanResponse> ResponseAsync(
+    internal static async Task<MemberPlanResponse> ResponseAsync(
         BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, ITenantContext tenant, MemberPlan memberPlan, DateTimeOffset now, CancellationToken cancellationToken) =>
         (await MemberPlanEndpoints.ForMemberAsync(db, tenancy, identity, tenant.GymId!.Value, memberPlan.GymUserId, now, cancellationToken)).Single(p => p.Id == memberPlan.Id);
 }

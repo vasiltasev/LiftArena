@@ -127,6 +127,71 @@ public sealed class SemiPersonalTests(DatabaseFixture fixture) : IAsyncLifetime
         (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM billing.trainer_assignments WHERE trainer_gym_user_id = $1 AND ends_at IS NOT NULL", trainer)).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task Members_change_trainer_at_renewal_with_the_new_trainers_limit_checked_for_that_day()
+    {
+        var (gym, offer, marko) = await GymWithTrainerAsync();
+        var desk = Client(gym.DeskUserId);
+        async Task<Guid> Trainer()
+        {
+            var id = await TestData.AddUserToGymAsync(Admin, gym.Gym, await _world.AccountAsync(Ct), "Active", null, "Trainer");
+            return id;
+        }
+
+        var (elena, ivan) = (await Trainer(), await Trainer());
+        var owner = Client((await TestData.AddPersonAsync(Admin, gym.Gym, roles: ["Owner"])).UserId);
+        (await owner.PutAsJsonAsync($"/api/v1/gyms/{gym.Gym}/staff/{elena}/client-limit", new { maxSemiPersonalClients = 2 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        async Task<(Guid GymUserId, HttpClient Client, Guid Plan)> Member(Guid trainer)
+        {
+            var user = await _world.AccountAsync(Ct);
+            var gymUser = await TestData.AddUserToGymAsync(Admin, gym.Gym, user, "Active", null, "Member");
+            (await SellAsync(desk, gym, gymUser, offer, trainer)).StatusCode.ShouldBe(HttpStatusCode.Created);
+            var plan = await TestData.ScalarAsync<Guid>(Admin, "SELECT id FROM billing.member_plans WHERE gym_user_id = $1", gymUser);
+            return (gymUser, Client(user), plan);
+        }
+
+        var ana = await Member(marko);
+        var bojan = await Member(elena);
+        var carl = await Member(ivan);
+        string Url(Guid plan, string action) => $"/api/v1/gyms/{gym.Gym}/member-plans/{plan}/{action}";
+
+        // Ana takes Elena's second place from the renewal; Carl then finds her full on that day (future changes count).
+        var scheduled = await ana.Client.PostAsJsonAsync(Url(ana.Plan, "trainer-change"), new { trainerGymUserId = elena }, Ct);
+        scheduled.StatusCode.ShouldBe(HttpStatusCode.OK, await scheduled.Content.ReadAsStringAsync(Ct));
+        var plan = await scheduled.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        plan.GetProperty("trainerGymUserId").GetGuid().ShouldBe(marko, "until the renewal she stays with Marko");
+        plan.GetProperty("nextTrainerGymUserId").GetGuid().ShouldBe(elena);
+        plan.GetProperty("trainerChangesAt").GetDateTimeOffset().ShouldBe(plan.GetProperty("currentPeriodEnd").GetDateTimeOffset());
+        (await ana.Client.PostAsJsonAsync(Url(ana.Plan, "trainer-change"), new { trainerGymUserId = ivan }, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "billing.trainer_change_pending");
+        (await carl.Client.PostAsJsonAsync(Url(carl.Plan, "trainer-change"), new { trainerGymUserId = elena }, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "billing.trainer_full");
+        (await carl.Client.PostAsJsonAsync(Url(carl.Plan, "trainer-change"), new { trainerGymUserId = ivan }, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "billing.same_trainer");
+        (await bojan.Client.PostAsJsonAsync(Url(ana.Plan, "trainer-change"), new { trainerGymUserId = ivan }, Ct)).ShouldBeProblem(HttpStatusCode.NotFound, "billing.member_plan_not_found");
+
+        // Ana changes her mind: Elena's place on that day is free again.
+        var kept = await (await ana.Client.DeleteAsync(new Uri(Url(ana.Plan, "trainer-change"), UriKind.Relative), Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        kept.GetProperty("nextTrainerGymUserId").ValueKind.ShouldBe(JsonValueKind.Null);
+        (await carl.Client.PostAsJsonAsync(Url(carl.Plan, "trainer-change"), new { trainerGymUserId = elena }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Carl cancels his membership at the period end: no renewal, so no new trainer.
+        (await carl.Client.PostAsJsonAsync(Url(carl.Plan, "cancel"), new { }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var carlsPlan = await carl.Client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym.Gym}/member-plans/{carl.Plan}", Ct);
+        carlsPlan.GetProperty("nextTrainerGymUserId").ValueKind.ShouldBe(JsonValueKind.Null);
+        (await carl.Client.PostAsJsonAsync(Url(carl.Plan, "trainer-change"), new { trainerGymUserId = elena }, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "billing.plan_not_renewing");
+
+        // A manager moves Bojan to Marko at once, with a reason.
+        (await desk.PostAsJsonAsync(Url(bojan.Plan, "reassign-trainer"), new { trainerGymUserId = marko, reason = "Elena left" }, Ct)).ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden");
+        (await owner.PostAsJsonAsync(Url(bojan.Plan, "reassign-trainer"), new { trainerGymUserId = marko, reason = " " }, Ct)).ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
+        var moved = await owner.PostAsJsonAsync(Url(bojan.Plan, "reassign-trainer"), new { trainerGymUserId = marko, reason = "Elena left" }, Ct);
+        moved.StatusCode.ShouldBe(HttpStatusCode.OK, await moved.Content.ReadAsStringAsync(Ct));
+        (await moved.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("trainerGymUserId").GetGuid().ShouldBe(marko);
+        (await TestData.ScalarAsync<string>(Admin, "SELECT assign_reason FROM billing.trainer_assignments WHERE member_plan_id = $1 AND ends_at IS NULL", bojan.Plan)).ShouldBe("Elena left");
+
+        var events = await TestData.ScalarAsync<long>(Admin,
+            "SELECT count(*) FROM billing.outbox_messages WHERE tenant_gym_id = $1 AND type IN ('billing.trainer_change_scheduled', 'billing.trainer_change_cancelled', 'billing.trainer_reassigned')", gym.Gym);
+        events.ShouldBe(5, "2 scheduled, 2 cancelled (Ana, Carl's cancellation), 1 reassigned");
+    }
+
     /// <summary>The check-in world's gym plus a semi-personal service, an offer "Monthly with trainer" and a trainer with a real account.</summary>
     private async Task<(CheckInWorld.Desk Gym, Guid Offer, Guid Trainer)> GymWithTrainerAsync()
     {

@@ -106,7 +106,8 @@ internal sealed class SubscriptionDeletedHandler(IStripeGateway gateway, Subscri
 
         var now = clock.GetUtcNow();
         memberPlan.Cancel(now, memberPlan.Status == MemberPlanStatus.PastDue ? "Payment failed" : null);
-        foreach (var assignment in await db.TrainerAssignments.Where(a => a.MemberPlanId == memberPlan.Id && a.EndsAt == null).ToListAsync(cancellationToken))
+        await Features.TrainerChangeEndpoints.DropPendingAsync(db, memberPlan.Id, now, cancellationToken); // not renewed: no new trainer (#130)
+        foreach (var assignment in await db.TrainerAssignments.Where(a => a.MemberPlanId == memberPlan.Id && (a.EndsAt == null || a.EndsAt > now) && a.StartsAt <= now).ToListAsync(cancellationToken))
         {
             assignment.End(now); // the trainer's place frees up (#37)
         }

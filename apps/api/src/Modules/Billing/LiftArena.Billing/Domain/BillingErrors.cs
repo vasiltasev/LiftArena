@@ -72,6 +72,16 @@ internal static class BillingErrors
 
     public static readonly Error CantRefund = Error.Conflict("billing.cant_refund", "This payment has nothing left to refund.");
 
+    public static readonly Error NoTrainerOnPlan = Error.Conflict("billing.no_trainer_on_plan", "This membership has no trainer to change.");
+
+    public static readonly Error PlanNotRenewing = Error.Conflict("billing.plan_not_renewing", "This membership won't renew, so there's no renewal to change the trainer at.");
+
+    public static readonly Error TrainerChangePending = Error.Conflict("billing.trainer_change_pending", "A trainer change is already planned. Cancel it first to choose someone else.");
+
+    public static readonly Error NoTrainerChange = Error.Conflict("billing.no_trainer_change", "There's no planned trainer change to cancel.");
+
+    public static readonly Error SameTrainer = Error.Conflict("billing.same_trainer", "That's already the trainer.");
+
     public static readonly Error TrainerFull = Error.Conflict("billing.trainer_full", "This trainer has no room for new members. Choose another one.");
 
     /// <summary>Stripe refused the request or couldn't be reached (logged with Stripe's message).</summary>
