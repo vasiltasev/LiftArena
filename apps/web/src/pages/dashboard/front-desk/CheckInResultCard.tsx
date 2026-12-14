@@ -35,6 +35,7 @@ export function CheckInResultCard({ result }: { result: CheckInResponse }) {
         {person && <p className="truncate text-xl font-semibold text-foreground">{`${person.firstName} ${person.lastName}`}</p>}
         {result.denialReason && <p className="text-base">{t(`checkin.reasons.${result.denialReason}`)}</p>}
         {result.isReentry && <p className="text-sm">{t('checkin.reentry')}</p>}
+        {result.remainingAfter != null && <p className="text-sm">{t('checkin.visitsLeft', { count: result.remainingAfter })}</p>}
         {result.inGracePeriod && (
           <p className="flex items-center gap-1 text-sm text-warning-text">
             <CircleAlert aria-hidden className="size-4" />

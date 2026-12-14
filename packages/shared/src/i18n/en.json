@@ -661,7 +661,9 @@
       "NotValidAtThisLocation": "Their membership isn't valid at this location.",
       "AllowanceUsedUp": "All visits of their membership are used up.",
       "NoFacilityBooking": "No booking for this facility now. They can book a time in the app."
-    }
+    },
+    "visitsLeft_one": "{{count}} visit left",
+    "visitsLeft_other": "{{count}} visits left"
   },
   "waiver": {
     "settingsTitle": "Waiver",
@@ -732,7 +734,9 @@
       "NotValidAtThisLocation": "Your membership isn't valid at this location.",
       "AllowanceUsedUp": "You've used all your visits.",
       "NoFacilityBooking": "You have no booking here now. Book a time in the app."
-    }
+    },
+    "visitsLeft_one": "{{count}} visit left",
+    "visitsLeft_other": "{{count}} visits left"
   },
   "kiosks": {
     "title": "Kiosks",
@@ -963,7 +967,8 @@
       "waitingPosition": "Your place in line: {{position}}.",
       "segments": {
         "classes": "Classes",
-        "appointments": "Appointments"
+        "appointments": "Appointments",
+        "facilities": "Facilities"
       }
     },
     "roster": {
@@ -993,6 +998,19 @@
       "requests_one": "{{count}} request to answer",
       "requests_other": "{{count}} requests to answer",
       "coming": "Coming up"
+    },
+    "facilities": {
+      "none": "This gym has no facilities to book.",
+      "bookSlot": "Book a {{minutes}}-minute time",
+      "walkIn": "Walk in: scan your code at the door",
+      "mine": "Your bookings",
+      "noSlots": "No times this day.",
+      "yours": "Booked: see you then",
+      "left_one": "{{count}} place left",
+      "left_other": "{{count}} places left",
+      "book": "Book {{time}}",
+      "bookShort": "Book",
+      "cancelLate": "Cancelling now still uses the visit."
     }
   },
   "errors": {
@@ -1360,7 +1378,8 @@
     "hint": "Classes by week, and the repeating schedules they come from.",
     "tabs": {
       "calendar": "Week calendar",
-      "schedules": "Class schedules"
+      "schedules": "Class schedules",
+      "facilities": "Facilities"
     },
     "previousWeek": "Previous week",
     "nextWeek": "Next week",
@@ -1473,6 +1492,22 @@
       "Cancelled": "Cancelled",
       "Completed": "Held",
       "NoShow": "Missed"
+    }
+  },
+  "facilities": {
+    "date": "Day",
+    "none": "This location has no facilities. Add one in Settings → Spaces (a space with a Facility service).",
+    "walkInHint": "Walk-in, no bookings: {{names}}. Visits are recorded at the door (a kiosk for that service, or pick the service at the front desk).",
+    "slotInfo": "{{minutes}}-minute slots, {{places}} per slot",
+    "noBookings": "No bookings this day.",
+    "cancel": "Cancel",
+    "cancelled": "Booking cancelled. The member got the visit back.",
+    "statuses": {
+      "Booked": "Booked",
+      "Attended": "Came",
+      "NoShow": "No-show",
+      "LateCancelled": "Cancelled late",
+      "Cancelled": "Cancelled"
     }
   }
 }

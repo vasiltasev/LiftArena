@@ -230,3 +230,38 @@ describe('minimum group size', () => {
     expect(await screen.findByText(/Cancelled automatically: fewer people booked than the minimum/)).toBeInTheDocument();
   });
 });
+
+describe('facilities tab', () => {
+  it('shows who booked the sauna on a day and lets the desk cancel', async () => {
+    const user = userEvent.setup();
+    let cancelled = false;
+    const startsAt = new Date(Date.now() + 30 * 3_600_000).toISOString();
+    const endsAt = new Date(Date.now() + 31 * 3_600_000).toISOString();
+    const booking = { id: 'fb-1', spaceId: 'sp-sauna', spaceName: 'Sauna', locationId: 'loc-1', gymUserId: 'gu-ana', firstName: 'Ana', lastName: 'Petrovska', startsAt, endsAt, cancelsFreeUntil: startsAt };
+    signedIn();
+    server.use(
+      ...scheduleApi([
+        http.get(api(`/api/v1/gyms/${gymId}/facilities`), () =>
+          HttpResponse.json([
+            { spaceId: 'sp-sauna', name: 'Sauna', locationId: 'loc-1', serviceId: 's-sauna', serviceName: 'Sauna', requiresBooking: true, slotMinutes: 60, slotCapacity: 4 },
+            { spaceId: 'sp-sol', name: 'Solarium', locationId: 'loc-1', serviceId: 's-sol', serviceName: 'Solarium', requiresBooking: false, slotMinutes: null, slotCapacity: null },
+          ]),
+        ),
+        http.get(api(`/api/v1/gyms/${gymId}/facility-bookings`), () => HttpResponse.json([{ ...booking, status: cancelled ? 'Cancelled' : 'Booked' }])),
+        http.post(api(`/api/v1/gyms/${gymId}/facility-bookings/fb-1/cancel`), () => {
+          cancelled = true;
+          return HttpResponse.json({ ...booking, status: 'Cancelled' });
+        }),
+      ]),
+    );
+    await renderRoute('/dashboard/schedule?tab=facilities');
+
+    expect(await screen.findByRole('heading', { name: 'Sauna' })).toBeInTheDocument();
+    expect(screen.getByText('60-minute slots, 4 per slot')).toBeInTheDocument();
+    expect(screen.getByText(/Walk-in, no bookings: Solarium/)).toBeInTheDocument();
+    expect(await screen.findByText('Ana Petrovska')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel: Ana Petrovska' }));
+    await waitFor(() => expect(cancelled).toBe(true));
+    expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+  });
+});
