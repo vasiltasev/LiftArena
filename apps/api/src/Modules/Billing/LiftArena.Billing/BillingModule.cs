@@ -37,6 +37,7 @@ public static class BillingModule
         services.AddScoped<IInboxHandler, SubscriptionDeletedHandler>();
         services.AddScoped<IInboxHandler, SetupIntentSucceededHandler>();
         services.AddDomainEventHandler<PaymentsRecorded, SendReceiptEmail>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentConfirmed, Features.AssignPersonalClient>();
         services.AddValidatorsFromAssembly(typeof(BillingModule).Assembly, includeInternalTypes: true);
         return services;
     }

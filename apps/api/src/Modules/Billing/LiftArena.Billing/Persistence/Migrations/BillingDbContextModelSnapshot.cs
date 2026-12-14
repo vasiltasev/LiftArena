@@ -1226,6 +1226,11 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.HasIndex("TrainerGymUserId")
                         .HasDatabaseName("ix_trainer_assignments_trainer_gym_user_id");
 
+                    b.HasIndex("TrainerGymUserId", "MemberGymUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trainer_assignments_personal")
+                        .HasFilter("type = 'Personal' AND ends_at IS NULL");
+
                     b.ToTable("trainer_assignments", "billing");
                 });
 
