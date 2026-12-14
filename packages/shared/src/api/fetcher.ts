@@ -13,6 +13,8 @@ export interface ProblemDetails {
   traceId?: string;
   /** Validation errors: field → error codes (e.g. { slug: ["tenancy.slug_invalid"] }). */
   errors?: Record<string, string[]>;
+  /** Extra facts some errors carry, e.g. `at` (when) for scheduling.space_taken. */
+  [extension: string]: unknown;
 }
 
 /** A failed request. `code` is what the apps translate (see i18n `errors.*`). */
@@ -21,6 +23,8 @@ export class ApiError extends Error {
   readonly code: string;
   readonly fieldErrors: Record<string, string[]>;
   readonly traceId: string | undefined;
+  /** The whole ProblemDetails, for errors with extra facts (e.g. `at` of scheduling.space_taken). */
+  readonly problem: ProblemDetails | undefined;
 
   constructor(status: number, problem: ProblemDetails | undefined) {
     const code = problem?.code ?? (status === 0 ? 'common.network_error' : 'common.unexpected_error');
@@ -30,6 +34,7 @@ export class ApiError extends Error {
     this.code = code;
     this.fieldErrors = problem?.errors ?? {};
     this.traceId = problem?.traceId;
+    this.problem = problem;
   }
 }
 
