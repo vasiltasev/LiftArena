@@ -97,6 +97,9 @@ internal sealed class MemberPlan : Entity, ITenantScoped
     /// <summary>The trainer chosen for a semi-personal offer (#37); the assignment is created when the plan is paid.</summary>
     public Guid? TrainerGymUserId { get; private set; }
 
+    /// <summary>A manager moved the member to another trainer (#130).</summary>
+    public void ChangeTrainer(Guid trainerGymUserId) => TrainerGymUserId = trainerGymUserId;
+
     public bool IsIncomplete => Status == MemberPlanStatus.Incomplete;
 
     /// <summary>A purchase starting at <paramref name="startsAt"/>, for one billing period (recurring) or its validity (one-time).</summary>

@@ -1,3 +1,4 @@
+using LiftArena.Billing.Contracts;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
 
@@ -41,6 +42,60 @@ internal sealed class TrainerAssignment : Entity, ITenantScoped
     /// <summary>Null while it runs.</summary>
     public DateTimeOffset? EndsAt { get; private set; }
 
+    /// <summary>A manager's immediate reassignment (#130): who, and why. Kept until the audit log (Phase 4).</summary>
+    public Guid? AssignedByGymUserId { get; private set; }
+
+    public string? AssignReason { get; private set; }
+
+    /// <summary>
+    /// The member's next trainer from the renewal (#130, flow 9): this assignment starts then, the current one ends then.
+    /// Until the renewal it can be cancelled; it counts towards the new trainer's limit on and after that date.
+    /// </summary>
+    public static TrainerAssignment NextTrainer(TrainerAssignment current, Guid trainerGymUserId, DateTimeOffset renewal, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        current.EndsAt = renewal;
+        var next = new TrainerAssignment(current.GymId, trainerGymUserId, current.MemberGymUserId, TrainerAssignmentType.SemiPersonal)
+        {
+            MemberPlanId = current.MemberPlanId,
+            StartsAt = renewal,
+        };
+        next.Raise(new TrainerChangeScheduled(current.MemberPlanId!.Value, current.MemberGymUserId, current.TrainerGymUserId, trainerGymUserId, renewal, now));
+        return next;
+    }
+
+    /// <summary>Undoes <see cref="NextTrainer"/>: the current trainer stays (the caller deletes the future row).</summary>
+    public void CancelNext(TrainerAssignment next, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        EndsAt = null;
+        Raise(new TrainerChangeCancelled(next.MemberPlanId!.Value, MemberGymUserId, TrainerGymUserId, next.TrainerGymUserId, now));
+    }
+
+    /// <summary>A manager moves the member now (#130): the current assignment ends, this one starts.</summary>
+    public static TrainerAssignment Reassigned(MemberPlan plan, Guid? fromTrainer, Guid trainerGymUserId, Guid by, string reason, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var next = new TrainerAssignment(plan.GymId, trainerGymUserId, plan.GymUserId, TrainerAssignmentType.SemiPersonal)
+        {
+            MemberPlanId = plan.Id,
+            StartsAt = now,
+            AssignedByGymUserId = by,
+            AssignReason = reason,
+        };
+        next.Raise(new TrainerReassigned(plan.Id, plan.GymUserId, fromTrainer, trainerGymUserId, by, reason, now));
+        return next;
+    }
+
+    /// <summary>A planned change follows the renewal date when a freeze moves it (#36).</summary>
+    public static void MoveSwitch(TrainerAssignment current, TrainerAssignment next, DateTimeOffset renewal)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(next);
+        current.EndsAt = renewal;
+        next.StartsAt = renewal;
+    }
+
     public static TrainerAssignment SemiPersonal(MemberPlan plan, Guid trainerGymUserId)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -50,7 +105,8 @@ internal sealed class TrainerAssignment : Entity, ITenantScoped
     public static TrainerAssignment Personal(Guid gymId, Guid trainerGymUserId, Guid memberGymUserId, DateTimeOffset at) =>
         new(gymId, trainerGymUserId, memberGymUserId, TrainerAssignmentType.Personal) { StartsAt = at };
 
-    public void End(DateTimeOffset at) => EndsAt ??= at;
+    /// <summary>Ends it at <paramref name="at"/>, or keeps an earlier end (e.g. a planned change ends it sooner).</summary>
+    public void End(DateTimeOffset at) => EndsAt = EndsAt is { } end && end < at ? end : at;
 }
 
 /// <summary>

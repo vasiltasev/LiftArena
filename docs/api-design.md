@@ -253,9 +253,9 @@ POST   /member-plans/{id}/undo-cancel        keep a plan that was set to end    
 POST   /member-plans/{id}/renew              manual renewal                         🛎️🧑‍💼👑 (idempotent)
 POST   /member-plans/{id}/freeze             { startsOn, endsOn, reason? } local dates; period end moves plan owner, 🛎️🧑‍💼👑
 DELETE /member-plans/{id}/freezes/{freezeId} remove an upcoming freeze / end the current one today plan owner, 🛎️🧑‍💼👑
-POST   /member-plans/{id}/trainer-change     switch at renewal                      plan owner
+POST   /member-plans/{id}/trainer-change     { trainerGymUserId } from the renewal; limit checked for that day plan owner
 DELETE /member-plans/{id}/trainer-change     cancel the pending switch              plan owner
-POST   /member-plans/{id}/reassign-trainer   immediate, audit-logged                👑🧑‍💼
+POST   /member-plans/{id}/reassign-trainer   { trainerGymUserId, reason } now; who + why kept 👑🧑‍💼
 POST   /member-plans/{id}/override-commitment { reason } kept on the plan          👑🧑‍💼
 POST   /me/payment-method                    update card: SetupIntent; setup_intent.succeeded switches the card subscriptions 🙋
 GET    /payments?member=&from=&to=&page=                                            👑🧑‍💼🛎️

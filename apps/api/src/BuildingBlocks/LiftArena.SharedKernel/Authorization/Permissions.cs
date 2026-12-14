@@ -67,6 +67,7 @@ public static class Permissions
 
     /// <summary>Letting a member cancel before their minimum commitment ends (#36): Owners and Managers.</summary>
     public const string CommitmentOverride = "Commitment.Override";
+    public const string TrainersReassign = "Trainers.Reassign";
 
     /// <summary>The gym's LiftArena subscription and payouts: Owner only (CLAUDE.md, Manager role).</summary>
     public const string BillingManage = "Billing.Manage";
@@ -122,6 +123,7 @@ public static class RolePermissions
         [Permissions.PaymentsRecord] = Desk,
         [Permissions.PaymentsRefund] = Management,
         [Permissions.CommitmentOverride] = Management,
+        [Permissions.TrainersReassign] = Management,
         [Permissions.BillingManage] = OwnerOnly,
         [Permissions.ScheduleRead] = Everyone,
         [Permissions.ScheduleManage] = Management,

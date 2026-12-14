@@ -379,3 +379,53 @@ describe('booking blocks', () => {
     await waitFor(() => expect(screen.queryByText(/Can't book classes/)).not.toBeInTheDocument());
   });
 });
+
+describe('trainer reassignment', () => {
+  it('shows a planned change and lets a manager move the member now with a reason', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    const semi = {
+      ...memberPlan(),
+      id: 'mp-semi',
+      planName: 'Monthly with trainer',
+      trainerGymUserId: 'gu-marko',
+      trainerName: 'Marko Ilievski',
+      nextTrainerGymUserId: 'gu-elena',
+      nextTrainerName: 'Elena Stojanova',
+      trainerChangesAt: '2027-01-05T10:00:00Z',
+    };
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+        HttpResponse.json({ gymId, gymUserId: 'gu-mgr', roles: ['Manager'], locationIds: [], permissions: ['Members.Read', 'Trainers.Reassign', 'Catalog.Read'], gymReadOnly: false }),
+      ),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/plans`), () => HttpResponse.json(sent ? [{ ...semi, trainerGymUserId: 'gu-ivan', trainerName: 'Ivan Petrov', nextTrainerGymUserId: null, nextTrainerName: null, trainerChangesAt: null }] : [semi])),
+      http.get(api(`/api/v1/gyms/${gymId}/trainers`), () =>
+        HttpResponse.json([
+          { gymUserId: 'gu-marko', firstName: 'Marko', lastName: 'Ilievski', clients: 3, maxClients: 15, available: true },
+          { gymUserId: 'gu-ivan', firstName: 'Ivan', lastName: 'Petrov', clients: 2, maxClients: 15, available: true },
+          { gymUserId: 'gu-full', firstName: 'Sara', lastName: 'Full', clients: 15, maxClients: 15, available: false },
+        ]),
+      ),
+      http.post(api(`/api/v1/gyms/${gymId}/member-plans/mp-semi/reassign-trainer`), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(semi);
+      }),
+      ...base(),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/members/gu-1');
+
+    expect(await screen.findByText('Trainer: Marko Ilievski')).toBeInTheDocument();
+    expect(screen.getByText(/→ Elena Stojanova from/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reassign trainer' }));
+    expect(screen.getByRole('option', { name: 'Sara Full (15/15)' })).toBeDisabled();
+    expect(screen.queryByRole('option', { name: /Marko/ })).not.toBeInTheDocument(); // already the trainer
+    await user.selectOptions(screen.getByLabelText('New trainer'), 'gu-ivan');
+    expect(screen.getByRole('button', { name: 'Move now' })).toBeDisabled(); // a reason is required
+    await user.type(screen.getByLabelText('Reason'), 'Marko left the gym');
+    await user.click(screen.getByRole('button', { name: 'Move now' }));
+    await waitFor(() => expect(sent).toEqual({ trainerGymUserId: 'gu-ivan', reason: 'Marko left the gym' }));
+    expect(await screen.findByText('Trainer: Ivan Petrov')).toBeInTheDocument();
+  });
+});

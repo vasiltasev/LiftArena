@@ -616,7 +616,14 @@
     "trainer": "Trainer",
     "trainerLoad": "{{clients}} of {{max}} members",
     "trainerFull": "full ({{clients}} of {{max}})",
-    "trainerOf": "Trainer: {{name}}"
+    "trainerOf": "Trainer: {{name}}",
+    "trainerChange": "→ {{name}} from {{date}}",
+    "reassign": "Reassign trainer",
+    "reassignHint": "Moves the member to another trainer now (a change they planned for the renewal is replaced). The reason is kept.",
+    "newTrainer": "New trainer",
+    "reassignConfirm": "Move now",
+    "reassigned": "Trainer changed.",
+    "chooseTrainer": "Choose a trainer"
   },
   "checkin": {
     "allowed": "Welcome in",
@@ -1043,6 +1050,14 @@
       "label": "View",
       "staff": "Staff",
       "member": "Member"
+    },
+    "trainerChange": {
+      "start": "Change trainer at renewal",
+      "hint": "You stay with {{name}} until your membership renews on {{date}}; the new trainer takes over then.",
+      "from": "From {{date}}",
+      "full": "Full on that day",
+      "planned": "From {{date}} your trainer is {{name}}.",
+      "keep": "Keep {{name}}"
     }
   },
   "errors": {
@@ -1186,7 +1201,12 @@
       "platform_gym_not_found": "This gym doesn't exist.",
       "platform_paid_until_invalid": "The paid-until day can't be in the past.",
       "stripe_error": "Stripe didn't accept the request. Try again in a moment; if it keeps happening, contact LiftArena.",
-      "service_in_schedule": "Class types or spaces use this service. Archive or change them first."
+      "service_in_schedule": "Class types or spaces use this service. Archive or change them first.",
+      "no_trainer_on_plan": "This membership has no trainer to change.",
+      "plan_not_renewing": "This membership won't renew, so there's no renewal to change the trainer at.",
+      "trainer_change_pending": "A trainer change is already planned. Cancel it first to choose someone else.",
+      "no_trainer_change": "There's no planned trainer change to cancel.",
+      "same_trainer": "That's already the trainer."
     },
     "waivers": {
       "no_waiver": "This gym has no waiver to sign.",

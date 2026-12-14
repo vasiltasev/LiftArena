@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Banknote, CreditCard, Plus, RotateCw, Undo2, Unlock } from 'lucide-react';
+import { ArrowLeftRight, Banknote, CreditCard, Plus, RotateCw, Undo2, Unlock } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import {
   getGetMemberPlansQueryKey,
   getGetPaymentsQueryKey,
   overrideCommitment,
+  reassignTrainer,
   refundPayment,
   renewPlan,
   sellPlan,
@@ -102,6 +103,7 @@ function PlanRow({ gymId, plan, canRenew }: { gymId: string; plan: MemberPlanRes
   const access = useGymAccess();
   const [renewing, setRenewing] = useState(false);
   const [overriding, setOverriding] = useState(false);
+  const [reassigning, setReassigning] = useState(false);
   const renewable = canRenew && plan.billingType === 'Recurring' && plan.provider === 'Manual' && plan.status !== 'Cancelled';
   const running = plan.status === 'Active' || plan.status === 'PastDue' || plan.status === 'Frozen';
   const committed = running && Boolean(plan.commitmentEndsAt && plan.commitmentEndsAt > plan.currentPeriodEnd);
@@ -129,7 +131,21 @@ function PlanRow({ gymId, plan, canRenew }: { gymId: string; plan: MemberPlanRes
           )}
         </div>
       </div>
-      {plan.trainerName && <p className="text-sm">{t('desk.trainerOf', { name: plan.trainerName })}</p>}
+      {plan.trainerGymUserId && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{t('desk.trainerOf', { name: plan.trainerName ?? '' })}</span>
+          {plan.nextTrainerGymUserId && plan.trainerChangesAt && (
+            <span className="text-muted-foreground">{t('desk.trainerChange', { name: plan.nextTrainerName ?? '', date: day(plan.trainerChangesAt) })}</span>
+          )}
+          {running && access.can('Trainers.Reassign') && !reassigning && (
+            <Button variant="outline" size="sm" onClick={() => setReassigning(true)}>
+              <ArrowLeftRight aria-hidden />
+              {t('desk.reassign')}
+            </Button>
+          )}
+        </div>
+      )}
+      {reassigning && <ReassignForm gymId={gymId} plan={plan} onDone={() => setReassigning(false)} />}
       {(plan.cancelAtPeriodEnd || plan.freeze || committed) && (
         <ul className="space-y-0.5 text-sm">
           {plan.cancelAtPeriodEnd && running && (
@@ -344,6 +360,62 @@ function RenewForm({ gymId, plan, onDone }: { gymId: string; plan: MemberPlanRes
 }
 
 /** Owners and Managers let a member cancel before the minimum commitment ends; the reason is kept on the plan. */
+/**
+ * A manager moves a semi-personal member to another trainer now (#130), e.g. when a trainer leaves: a reason is required
+ * and kept; a change the member had planned for the renewal is replaced. Trainers without room today are disabled.
+ */
+function ReassignForm({ gymId, plan, onDone }: { gymId: string; plan: MemberPlanResponse; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const trainers = useGetTrainers(gymId, { availableOn: today });
+  const [trainer, setTrainer] = useState('');
+  const [reason, setReason] = useState('');
+  const refresh = useRefresh(gymId, plan.gymUserId);
+  const save = useMutation({
+    mutationFn: () => reassignTrainer(gymId, plan.id, { trainerGymUserId: trainer, reason: reason.trim() }),
+    meta: { handlesErrors: true },
+    onSuccess: () => {
+      refresh();
+      toast.success(t('desk.reassigned'));
+      onDone();
+    },
+  });
+  const options = (trainers.data ?? []).filter((x) => x.gymUserId !== plan.trainerGymUserId);
+  return (
+    <form
+      className="space-y-3 border-t pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (trainer && reason.trim()) save.mutate();
+      }}
+    >
+      <p className="text-sm text-muted-foreground">{t('desk.reassignHint')}</p>
+      <Field id={`reassign-trainer-${plan.id}`} label={t('desk.newTrainer')}>
+        <Select id={`reassign-trainer-${plan.id}`} value={trainer} onChange={(e) => setTrainer(e.target.value)}>
+          <option value="">{t('desk.chooseTrainer')}</option>
+          {options.map((x) => (
+            <option key={x.gymUserId} value={x.gymUserId} disabled={!x.available}>
+              {`${x.firstName} ${x.lastName}`.trim()} ({x.clients}/{x.maxClients})
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id={`reassign-reason-${plan.id}`} label={t('desk.lifecycle.reason')}>
+        <Input id={`reassign-reason-${plan.id}`} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      {save.isError && <ErrorMessage error={save.error} />}
+      <div className="flex gap-2">
+        <Button size="sm" type="submit" disabled={!trainer || !reason.trim() || save.isPending}>
+          {t('desk.reassignConfirm')}
+        </Button>
+        <Button size="sm" type="button" variant="ghost" onClick={onDone}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function OverrideForm({ gymId, plan, onDone }: { gymId: string; plan: MemberPlanResponse; onDone: () => void }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');

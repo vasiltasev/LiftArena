@@ -1170,6 +1170,15 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AssignReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("assign_reason");
+
+                    b.Property<Guid?>("AssignedByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by_gym_user_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1221,7 +1230,7 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.HasIndex("MemberPlanId")
                         .IsUnique()
                         .HasDatabaseName("ix_trainer_assignments_member_plan_id")
-                        .HasFilter("member_plan_id IS NOT NULL");
+                        .HasFilter("member_plan_id IS NOT NULL AND ends_at IS NULL");
 
                     b.HasIndex("TrainerGymUserId")
                         .HasDatabaseName("ix_trainer_assignments_trainer_gym_user_id");

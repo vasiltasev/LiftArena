@@ -96,4 +96,36 @@ describe('my membership', () => {
     expect(initStripe).toHaveBeenCalledWith(expect.objectContaining({ stripeAccountId: 'acct_gym' }));
     expect(initPaymentSheet).toHaveBeenCalledWith(expect.objectContaining({ setupIntentClientSecret: 'seti_1_secret' }));
   });
+
+  it('changes the semi-personal trainer from the renewal, and can keep the current one', async () => {
+    const semi = plan({ provider: 'Manual', paidByCard: false, trainerGymUserId: 'gu-marko', trainerName: 'Marko Ilievski', nextTrainerGymUserId: null, nextTrainerName: null, trainerChangesAt: null });
+    const planned = { ...semi, nextTrainerGymUserId: 'gu-elena', nextTrainerName: 'Elena Stojanova', trainerChangesAt: semi.currentPeriodEnd };
+    const requests = fakeApi(
+      on('GET', '/api/v1/gyms/g-1/me/plans', { status: 200, body: [semi] }),
+      on('GET', '/api/v1/gyms/g-1/locations', { status: 200, body: [{ id: 'loc-1', name: 'Centar', address: null, city: null, timeZone: 'Europe/Skopje', maxCapacity: null, isActive: true, hours: [] }] }),
+      on('GET', '/api/v1/gyms/g-1/staff/gu-marko/availability', { status: 200, body: [] }),
+      on('GET', '/api/v1/gyms/g-1/trainers', {
+        status: 200,
+        body: [
+          { gymUserId: 'gu-marko', firstName: 'Marko', lastName: 'Ilievski', clients: 3, maxClients: 15, available: true },
+          { gymUserId: 'gu-elena', firstName: 'Elena', lastName: 'Stojanova', clients: 4, maxClients: 15, available: true },
+          { gymUserId: 'gu-sara', firstName: 'Sara', lastName: 'Full', clients: 15, maxClients: 15, available: false },
+        ],
+      }),
+      on('POST', '/api/v1/gyms/g-1/member-plans/mp-1/trainer-change', { status: 200, body: planned }),
+      on('DELETE', '/api/v1/gyms/g-1/member-plans/mp-1/trainer-change', { status: 200, body: semi }),
+    );
+    await renderScreen(<MyMembership />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Change trainer at renewal' }));
+    expect(await screen.findByText(/You stay with Marko Ilievski until your membership renews on 10 Jan 2027/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Sara Full/ })).toBeDisabled();
+    expect(requests.find((r) => r.url.includes('/trainers'))?.url).toContain('availableOn=2027-01-10');
+    await fireEvent.press(screen.getByRole('button', { name: /Elena Stojanova/ }));
+
+    expect(await screen.findByText(/From .*2027 your trainer is Elena Stojanova\./)).toBeOnTheScreen();
+    expect(requests.find((r) => r.method === 'POST' && r.url.endsWith('/trainer-change'))?.body).toEqual({ trainerGymUserId: 'gu-elena' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep Marko Ilievski' }));
+    expect(await screen.findByRole('button', { name: 'Change trainer at renewal' })).toBeOnTheScreen();
+  });
 });

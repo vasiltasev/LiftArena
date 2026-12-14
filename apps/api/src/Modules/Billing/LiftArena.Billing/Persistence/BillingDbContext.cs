@@ -226,7 +226,10 @@ internal sealed class TrainerAssignmentConfiguration : IEntityTypeConfiguration<
         builder.HasOne<MemberPlan>().WithMany().HasForeignKey(a => a.MemberPlanId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(a => a.TrainerGymUserId); // "this trainer's members"
         builder.HasIndex(a => a.MemberGymUserId);
-        builder.HasIndex(a => a.MemberPlanId).IsUnique().HasFilter("member_plan_id IS NOT NULL"); // one per plan: retried webhooks can't add a second
+        // One open-ended assignment per plan: retried webhooks can't add a second. A planned trainer change (#130) ends
+        // the current one at the renewal, so the future one is the only open-ended row.
+        builder.HasIndex(a => a.MemberPlanId).IsUnique().HasFilter("member_plan_id IS NOT NULL AND ends_at IS NULL");
+        builder.Property(a => a.AssignReason).HasMaxLength(500);
         // One running personal assignment per trainer and member (#129): a redelivered "appointment confirmed" can't add a second.
         builder.HasIndex(a => new { a.TrainerGymUserId, a.MemberGymUserId }).IsUnique().HasFilter("type = 'Personal' AND ends_at IS NULL")
             .HasDatabaseName("ix_trainer_assignments_personal");

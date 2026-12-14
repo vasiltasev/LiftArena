@@ -10,6 +10,7 @@ import {
   cancelMemberPlan,
   freezeMemberPlan,
   getGetMyPlansQueryKey,
+  useGetLocations,
   undoCancelMemberPlan,
   unfreezeMemberPlan,
   updateMyPaymentMethod,
@@ -22,6 +23,7 @@ import { DateField } from '@/components/DateField';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Notice, Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
+import { TrainerChange } from '@/staff/TrainerChange';
 import { TrainerHours } from '@/staff/TrainerHours';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -44,6 +46,7 @@ export default function MyMembership() {
   const gymId = gym?.id ?? '';
   const plans = useGetMyPlans(gymId, { query: { enabled: Boolean(gym) } });
   const plan = plans.data?.find((p) => p.id === id);
+  const zone = useGetLocations(gymId, { query: { enabled: Boolean(gym) } }).data?.find((l) => l.isActive)?.timeZone ?? 'Europe/Skopje';
   const [panel, setPanel] = useState<Panel>('none');
   const [reason, setReason] = useState('');
   const [cardSaved, setCardSaved] = useState(false);
@@ -132,6 +135,7 @@ export default function MyMembership() {
         </Text>
         {plan.trainerName && <Text className="font-inter text-sm text-foreground">{t('mobile.myPlan.trainer', { name: plan.trainerName })}</Text>}
         {plan.trainerGymUserId && <TrainerHours trainerGymUserId={plan.trainerGymUserId} />}
+        {plan.trainerGymUserId && <TrainerChange plan={plan} zone={zone} />}
         {committed && plan.commitmentEndsAt && (
           <Text className="font-inter text-sm text-muted-foreground">{t('mobile.myPlan.commitment', { date: formatDate(day(plan.commitmentEndsAt), language) })}</Text>
         )}
