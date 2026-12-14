@@ -9,7 +9,7 @@ internal sealed record CheckInPerson(Guid GymUserId, string FirstName, string La
 /// <param name="Person">Null for a code that isn't this gym's (nothing is revealed about who it claims to be).</param>
 internal sealed record CheckInResponse(
     Guid Id, Guid LocationId, DateTimeOffset CheckedInAt, CheckInMethod Method, CheckInResult Result, DenialReason? DenialReason,
-    bool IsReentry, bool InGracePeriod, CheckInPerson? Person, Guid? ServiceId = null, int? RemainingAfter = null);
+    bool IsReentry, bool InGracePeriod, CheckInPerson? Person, Guid? ServiceId = null, int? RemainingAfter = null, TimeClockAction? TimeClock = null);
 
 /// <summary>Turns check-ins into responses with the person's name (and photo for a single scan: the desk compares faces).</summary>
 internal static class CheckInViews
@@ -26,6 +26,26 @@ internal static class CheckInViews
         }
 
         return From(record, person);
+    }
+
+    /// <summary>A scan's answer: a check-in, or a staff time clock scan (#131) in the same shape (TimeClock set).</summary>
+    public static async Task<CheckInResponse> ScanAsync(Guid gymId, ScanResult scan, ITenancyApi tenancy, IIdentityApi identity, CancellationToken cancellationToken)
+    {
+        if (scan.CheckIn is { } record)
+        {
+            return await OneAsync(record, tenancy, identity, cancellationToken);
+        }
+
+        var c = scan.Clock!;
+        CheckInPerson? person = null;
+        if (await tenancy.GetGymUserAsync(gymId, c.GymUserId, cancellationToken) is { } gymUser && await identity.GetProfileAsync(gymUser.UserId, cancellationToken) is { } profile)
+        {
+            person = new CheckInPerson(c.GymUserId, profile.FirstName, profile.LastName, profile.PhotoUrl);
+        }
+
+        return new CheckInResponse(
+            c.EntryId ?? Guid.CreateVersion7(), c.LocationId, c.At, c.Method, c.Denial is null ? CheckInResult.Allowed : CheckInResult.Denied, c.Denial,
+            false, false, person, null, null, c.Action);
     }
 
     /// <summary>Names without photos (a feed of many rows would need one signed photo link each).</summary>

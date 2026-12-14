@@ -18,6 +18,19 @@ internal sealed partial class SchedulingApi(
         await db.ClassTypes.AnyAsync(t => t.IsActive && t.ServiceId == serviceId, cancellationToken)
         || await db.Spaces.AnyAsync(s => s.IsActive && s.ServiceId == serviceId, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, DeliveredWork>> GetDeliveredWorkAsync(DateTimeOffset from, DateTimeOffset to, Guid? locationId, CancellationToken cancellationToken)
+    {
+        var classes = await db.ClassSessions.AsNoTracking()
+            .Where(s => s.Status == SessionStatus.Completed && s.StartsAt >= from && s.StartsAt < to && (locationId == null || s.LocationId == locationId))
+            .GroupBy(s => s.TrainerGymUserId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        var appointments = await db.Appointments.AsNoTracking()
+            .Where(a => a.Status == AppointmentStatus.Completed && a.StartsAt >= from && a.StartsAt < to && (locationId == null || a.LocationId == locationId))
+            .GroupBy(a => a.ProviderGymUserId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        return classes.Select(c => c.Id).Union(appointments.Select(a => a.Id)).ToDictionary(
+            id => id,
+            id => new DeliveredWork(classes.FirstOrDefault(c => c.Id == id)?.Count ?? 0, appointments.FirstOrDefault(a => a.Id == id)?.Count ?? 0));
+    }
+
     public async Task<bool> UseFacilityBookingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         var spaces = await db.Spaces.Where(s => s.ServiceId == serviceId && s.LocationId == locationId).Select(s => s.Id).ToListAsync(cancellationToken);

@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
+import { Clock } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { getGetAppointmentsQueryKey, useGetAppointments, useGetClassSessions, useGetClassTypes, useGetLocations } from '@liftarena/shared/api';
+import { getGetAppointmentsQueryKey, useGetAppointments, useGetClassSessions, useGetClassTypes, useGetLocations, useGetMyTimeClock } from '@liftarena/shared/api';
 import { formatTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
@@ -10,10 +11,12 @@ import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { addDays, zonedDate } from '@/schedule/days';
 import { ProviderAppointmentRow } from '@/staff/ProviderAppointmentRow';
 import { useAppView } from '@/staff/view';
+import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Staff tab "Today" (#128, design/screens.md): the classes I teach today (tap for the roster) and today's appointments.
- * Specialists see appointments only. The Clock in / out button joins with the staff time clock (#131).
+ * Specialists see appointments only. On top, the time clock (#131): clocked in since when, and Clock in / out, which
+ * opens the Check-in tab on its Time clock segment.
  */
 export default function Today() {
   const { t, i18n } = useTranslation();
@@ -35,10 +38,28 @@ export default function Today() {
   const visits = (appointments.data ?? [])
     .filter((a) => (a.status === 'Confirmed' || a.status === 'Completed' || a.status === 'NoShow') && zonedDate(a.startsAt, zoneOf(a.locationId)) === today)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const { palette } = useTheme();
+  const clock = useGetMyTimeClock(gymId, { query: { enabled: Boolean(gym), refetchInterval: 30_000 } });
   const weekday = new Intl.DateTimeFormat(language === 'mk' ? 'mk-MK' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone }).format(now);
 
   return (
     <Screen title={t('mobile.today.title')} subtitle={`${gym?.name ?? ''} · ${weekday}`}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/check-in', params: { mode: 'clock' } })}
+        className={`flex-row items-center gap-3 rounded-lg p-4 ${clock.data?.clockedIn ? 'bg-success-subtle' : 'bg-primary'}`}
+      >
+        <Clock size={22} color={clock.data?.clockedIn ? palette['--color-status-success-text'] : palette['--brand-on-primary']} />
+        <View className="flex-1">
+          <Text className={`font-inter-semibold text-base ${clock.data?.clockedIn ? 'text-success-text' : 'text-primary-foreground'}`}>
+            {clock.data?.clockedIn ? t('mobile.timeClock.clockOut') : t('mobile.timeClock.clockIn')}
+          </Text>
+          {clock.data?.clockedIn && clock.data.clockedInSince && (
+            <Text className="font-inter text-sm text-success-text">{t('mobile.timeClock.inSince', { time: formatTime(clock.data.clockedInSince, language, zone) })}</Text>
+          )}
+        </View>
+      </Pressable>
+      {(clock.data?.needsReview ?? 0) > 0 && <Text className="font-inter text-sm text-warning-text">{t('mobile.timeClock.needsReview', { count: clock.data!.needsReview })}</Text>}
       {isTrainer && (
         <View className="gap-2">
           <Text className="font-inter-semibold text-base text-foreground">{t('mobile.today.classes')}</Text>

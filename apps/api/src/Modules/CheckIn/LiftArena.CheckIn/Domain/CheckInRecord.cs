@@ -32,6 +32,9 @@ internal enum DenialReason
     NotValidAtThisLocation,
     AllowanceUsedUp,
 
+    /// <summary>A TimeClock code (#131) of someone who isn't staff at this location.</summary>
+    NotStaffHere,
+
     /// <summary>A facility booked in slots (#127): no booking of this person now or starting within 15 minutes.</summary>
     NoFacilityBooking,
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, UserMinus } from 'lucide-react';
+import { Clock, Pencil, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -42,9 +42,19 @@ export default function StaffPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="space-y-1">
-        <h1 className="font-heading text-2xl font-bold">{t('staff.title')}</h1>
-        <p className="text-muted-foreground">{t('staff.hint')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="font-heading text-2xl font-bold">{t('staff.title')}</h1>
+          <p className="text-muted-foreground">{t('staff.hint')}</p>
+        </div>
+        {access.can('TimeClock.Manage') && (
+          <Button asChild variant="outline">
+            <Link to="/dashboard/staff/timesheets">
+              <Clock aria-hidden />
+              {t('timesheets.title')}
+            </Link>
+          </Button>
+        )}
       </div>
       {!access.isPending && !access.gym && <p className="text-muted-foreground">{t('settings.noGym')}</p>}
       {access.gym && !access.isPending && !canRead && <p className="text-muted-foreground">{t('settings.notAllowed')}</p>}

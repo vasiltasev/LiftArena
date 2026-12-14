@@ -72,8 +72,10 @@ public sealed class QrCodesTests
         var secret = QrCodes.Secret(MasterKey, Person, 1);
         Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(secret).ShouldBe(SecretVector);
         QrCodes.Code(secret, 1, Person, 59_366_400, CodePurpose.Entry).ShouldBe(CodeVector);
+        QrCodes.Code(secret, 1, Person, 59_366_400, CodePurpose.TimeClock).ShouldBe(TimeClockVector); // #131: staff clock in / out
     }
 
     internal const string SecretVector = "fBuSB6tP0Fl3EqGpVstRTu4c0wirJGFE2lwxJoZqz-Q";
     internal const string CodeVector = "1.0193a5b27c417d2e9f10123456789abc.59366400.E.8AAcAr3DTmLDY9u5zu_Lkw";
+    internal const string TimeClockVector = "1.0193a5b27c417d2e9f10123456789abc.59366400.T.beyin7uYMXGINOElGaQxVA";
 }

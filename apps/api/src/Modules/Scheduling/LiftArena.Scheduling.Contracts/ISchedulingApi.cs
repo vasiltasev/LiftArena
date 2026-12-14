@@ -37,5 +37,13 @@ public interface ISchedulingApi
     /// The door of a facility booked in slots (#127): uses this person's booking of the service at the location that
     /// starts within 15 minutes or is running now, marking it attended. False when there's none. Already paid at booking.
     /// </summary>
+    /// <summary>
+    /// Work delivered per staff member between two instants (#131 timesheets): classes taught that took place
+    /// (Completed) and appointments held (Completed), optionally at one location. Current gym from the request.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, DeliveredWork>> GetDeliveredWorkAsync(DateTimeOffset from, DateTimeOffset to, Guid? locationId, CancellationToken cancellationToken);
+
     Task<bool> UseFacilityBookingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken);
 }
+
+public sealed record DeliveredWork(int Classes, int Appointments);

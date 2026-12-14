@@ -36,31 +36,31 @@ internal sealed class CheckInGate(
     IOptions<CheckInOptions> options,
     TimeProvider clock)
 {
-    public async Task<CheckInRecord> ScanAsync(string code, Attempt attempt, CancellationToken cancellationToken)
+    public async Task<ScanResult> ScanAsync(string code, Attempt attempt, CancellationToken cancellationToken)
     {
         var record = Start(attempt);
         var parsed = QrCodes.Parse(code);
-        if (parsed is not { Purpose: CodePurpose.Entry } || !QrCodes.HasValidSignature(parsed, options.Value.MasterKeyBytes))
+        if (parsed is null || !QrCodes.HasValidSignature(parsed, options.Value.MasterKeyBytes))
         {
-            return await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken);
+            return Entry(await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken));
         }
 
         // Row-level security: another gym's member has no credential here, so their (valid) code is just invalid.
         var credential = await db.Credentials.FirstOrDefaultAsync(c => c.GymUserId == parsed.GymUserId, cancellationToken);
         if (credential is null)
         {
-            return await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken);
+            return Entry(await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken));
         }
 
         record.For(parsed.GymUserId, attempt.ServiceId);
         if (credential.CredentialVersion != parsed.Version)
         {
-            return await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken); // the phone was reset: shown with the person
+            return Entry(await SaveAsync(record.Deny(DenialReason.InvalidCode), cancellationToken)); // the phone was reset: shown with the person
         }
 
         if (!QrCodes.IsFresh(parsed, record.CheckedInAt))
         {
-            return await SaveAsync(record.Deny(DenialReason.ExpiredCode), cancellationToken);
+            return Entry(await SaveAsync(record.Deny(DenialReason.ExpiredCode), cancellationToken));
         }
 
         // One atomic statement claims the window: of two scans of one code at the same moment, exactly one updates the row.
@@ -74,10 +74,43 @@ internal sealed class CheckInGate(
             cancellationToken);
         if (claimed == 0)
         {
-            return await SaveAsync(record.Deny(DenialReason.AlreadyUsed), cancellationToken);
+            return Entry(await SaveAsync(record.Deny(DenialReason.AlreadyUsed), cancellationToken));
         }
 
-        return await DecideAsync(record, parsed.GymUserId, attempt, cancellationToken);
+        // A staff member's TimeClock code (#131): clock in or out, not an entry.
+        return parsed.Purpose == CodePurpose.TimeClock
+            ? new ScanResult(null, await ClockAsync(parsed.GymUserId, attempt, record.CheckedInAt, cancellationToken))
+            : Entry(await DecideAsync(record, parsed.GymUserId, attempt, cancellationToken));
+    }
+
+    private static ScanResult Entry(CheckInRecord record) => new(record, null);
+
+    /// <summary>
+    /// The staff time clock (#131): only staff who work at this location; the person's entry opened today closes,
+    /// otherwise a new one opens. An entry still open from an earlier day stays open for the manager to correct.
+    /// </summary>
+    private async Task<TimeClockResult> ClockAsync(Guid gymUserId, Attempt attempt, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var gymId = tenant.GymId!.Value;
+        var locations = await tenancy.GetStaffLocationIdsAsync(gymId, gymUserId, cancellationToken);
+        if (locations is null || !locations.Contains(attempt.LocationId))
+        {
+            return new TimeClockResult(attempt.LocationId, at, attempt.Method, gymUserId, DenialReason.NotStaffHere, null, null);
+        }
+
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(await tenancy.GetLocationTimeZoneAsync(gymId, attempt.LocationId, cancellationToken) ?? "Europe/Skopje");
+        var open = await db.TimeClock.Where(e => e.GymUserId == gymUserId && e.ClockOutAt == null).OrderByDescending(e => e.ClockInAt).ToListAsync(cancellationToken);
+        if (open.FirstOrDefault(e => !e.NeedsReview(at, zone)) is { } today)
+        {
+            today.ClockOut(at);
+            await db.SaveChangesAsync(cancellationToken);
+            return new TimeClockResult(attempt.LocationId, at, attempt.Method, gymUserId, null, TimeClockAction.ClockedOut, today.Id);
+        }
+
+        var entry = TimeClockEntry.ClockIn(gymId, attempt.LocationId, gymUserId, at, attempt.Method);
+        db.TimeClock.Add(entry);
+        await db.SaveChangesAsync(cancellationToken);
+        return new TimeClockResult(attempt.LocationId, at, attempt.Method, gymUserId, null, TimeClockAction.ClockedIn, entry.Id);
     }
 
     /// <summary>The desk checks someone in by name (dead phone). Null when the person isn't at this gym.</summary>

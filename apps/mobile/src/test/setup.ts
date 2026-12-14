@@ -15,7 +15,7 @@ jest.mock('expo-secure-store', () => {
 
 // Expo Router's navigation is replaced by spies; screens are rendered on their own, without a navigator.
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), setParams: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(() => ({})),
   Redirect: () => null,
 }));

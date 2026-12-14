@@ -7,6 +7,9 @@ describe('QR codes on the phone', () => {
     expect(entryCode(secret, 1, '0193a5b2-7c41-7d2e-9f10-123456789abc', 59_366_400)).toBe(
       '1.0193a5b27c417d2e9f10123456789abc.59366400.E.8AAcAr3DTmLDY9u5zu_Lkw',
     );
+    expect(entryCode(secret, 1, '0193a5b2-7c41-7d2e-9f10-123456789abc', 59_366_400, 'T')).toBe(
+      '1.0193a5b27c417d2e9f10123456789abc.59366400.T.beyin7uYMXGINOElGaQxVA',
+    );
   });
 
   it('changes every 30 seconds and counts down to the change', () => {
