@@ -7,12 +7,17 @@ import { Image, Text, View } from 'react-native';
 import {
   bookClass,
   cancelBooking,
+  claimWaitlistSpot,
+  getGetMyWaitlistQueryKey,
+  joinWaitlist,
+  leaveWaitlist,
   getGetClassSessionQueryKey,
   getGetMyBookingsQueryKey,
   useGetClassSession,
   useGetClassTypes,
   useGetLocations,
   useGetMyBookings,
+  useGetMyWaitlist,
   useGetStaffProfile,
 } from '@liftarena/shared/api';
 import { formatDateTime, formatTime, type Language } from '@liftarena/shared/format';
@@ -46,13 +51,19 @@ export default function ClassDetail() {
   const location = locations.data?.find((l) => l.id === s?.locationId);
   const zone = location?.timeZone ?? 'Europe/Skopje';
   const booking = mine.data?.find((b) => b.classSessionId === id && b.status === 'Booked');
+  const waitlist = useGetMyWaitlist(gymId, { query: { enabled: Boolean(gym) } });
+  const place = waitlist.data?.find((e) => e.classSessionId === id);
   // One key per opened screen (a double tap books once); the time is read once too (render must be pure).
   const [key] = useState(() => `${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const [openedAt] = useState(() => Date.now());
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: getGetMyBookingsQueryKey(gymId) });
     void queryClient.invalidateQueries({ queryKey: getGetClassSessionQueryKey(gymId, id) });
+    void queryClient.invalidateQueries({ queryKey: getGetMyWaitlistQueryKey(gymId) });
   };
+  const join = useMutation({ mutationFn: () => joinWaitlist(gymId, id), meta: { handlesErrors: true }, onSuccess: refresh });
+  const leave = useMutation({ mutationFn: () => leaveWaitlist(gymId, place!.id), meta: { handlesErrors: true }, onSuccess: refresh });
+  const claim = useMutation({ mutationFn: () => claimWaitlistSpot(gymId, place!.id), meta: { handlesErrors: true }, onSuccess: refresh });
   const book = useMutation({
     mutationFn: () => bookClass(gymId, id, { headers: { 'Idempotency-Key': key } }),
     meta: { handlesErrors: true },
@@ -137,14 +148,37 @@ export default function ClassDetail() {
               </Button>
             </View>
           ) : (
-            s.status === 'Scheduled' && (
+            s.status === 'Scheduled' &&
+            (place ? (
               <View className="gap-2">
-                {book.isError && <ErrorMessage error={book.error} />}
-                <Button loading={book.isPending} disabled={left <= 0} onPress={() => book.mutate()}>
-                  {left > 0 ? t('mobile.schedule.book') : t('mobile.schedule.full')}
+                <Notice tone="info" icon={<Users size={18} color={palette['--color-status-info-text']} />} text={t('mobile.schedule.waitingPosition', { position: place.position })} />
+                <Text className="font-inter text-sm text-muted-foreground">{t('mobile.schedule.waitlistHint')}</Text>
+                {(claim.isError || leave.isError) && <ErrorMessage error={claim.error ?? leave.error} />}
+                {place.canClaim && (
+                  <Button loading={claim.isPending} onPress={() => claim.mutate()}>
+                    {t('mobile.schedule.claim')}
+                  </Button>
+                )}
+                <Button variant="outline" loading={leave.isPending} onPress={() => leave.mutate()}>
+                  {t('mobile.schedule.leaveWaitlist')}
                 </Button>
               </View>
-            )
+            ) : left > 0 ? (
+              <View className="gap-2">
+                {book.isError && <ErrorMessage error={book.error} />}
+                <Button loading={book.isPending} onPress={() => book.mutate()}>
+                  {t('mobile.schedule.book')}
+                </Button>
+              </View>
+            ) : (
+              <View className="gap-2">
+                <Text className="font-inter text-sm text-muted-foreground">{t('mobile.schedule.waitlistHint')}</Text>
+                {join.isError && <ErrorMessage error={join.error} />}
+                <Button loading={join.isPending} onPress={() => join.mutate()}>
+                  {t('mobile.schedule.joinWaitlist')}
+                </Button>
+              </View>
+            ))
           )}
         </>
       )}

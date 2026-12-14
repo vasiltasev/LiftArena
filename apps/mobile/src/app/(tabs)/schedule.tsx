@@ -3,7 +3,7 @@ import { CalendarCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { useGetClassSessions, useGetClassTypes, useGetLocations, useGetMyBookings, type ClassSessionResponse } from '@liftarena/shared/api';
+import { useGetClassSessions, useGetClassTypes, useGetLocations, useGetMyBookings, useGetMyWaitlist, type ClassSessionResponse } from '@liftarena/shared/api';
 import { formatTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
@@ -33,6 +33,7 @@ export default function Schedule() {
   const types = useGetClassTypes(gymId, undefined, { query: { enabled: Boolean(gym) } });
   const mine = useGetMyBookings(gymId, { query: { enabled: Boolean(gym) } });
   const booked = new Set((mine.data ?? []).filter((b) => b.status === 'Booked').map((b) => b.classSessionId));
+  const waiting = new Map((useGetMyWaitlist(gymId, { query: { enabled: Boolean(gym) } }).data ?? []).map((e) => [e.classSessionId, e.position]));
   const shown = (sessions.data ?? [])
     .filter((s) => zonedDate(s.startsAt, zone) === day && (!typeId || s.classTypeId === typeId))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -44,6 +45,7 @@ export default function Schedule() {
     const left = s.capacity - s.bookedCount;
     if (s.status === 'Cancelled') return { text: t('mobile.schedule.cancelled'), tone: 'bg-danger-subtle text-danger-text' };
     if (booked.has(s.id)) return { text: t('mobile.schedule.booked'), tone: 'bg-success-subtle text-success-text' };
+    if (waiting.has(s.id)) return { text: t('mobile.schedule.waitlistBadge', { position: waiting.get(s.id) }), tone: 'bg-info-subtle text-info-text' };
     if (left <= 0) return { text: t('mobile.schedule.full'), tone: 'bg-muted text-muted-foreground' };
     if (s.minParticipants != null && s.bookedCount < s.minParticipants) return { text: t('mobile.schedule.needsMore', { count: s.minParticipants - s.bookedCount }), tone: 'bg-info-subtle text-info-text' };
     return { text: t('mobile.schedule.left', { count: left }), tone: left <= 3 ? 'bg-warning-subtle text-warning-text' : 'bg-muted text-muted-foreground' };
