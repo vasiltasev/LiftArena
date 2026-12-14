@@ -9,7 +9,7 @@ import Roster from '@/app/staff/roster/[id]';
 
 const started = new Date(Date.now() - 10 * 60_000).toISOString();
 const ends = new Date(Date.now() + 35 * 60_000).toISOString();
-const session = { id: 'cs-1', classTypeId: 'ct-spin', locationId: 'loc-1', spaceId: 'sp-a', scheduleId: null, trainerGymUserId: 'gu-marko', startsAt: started, endsAt: ends, capacity: 12, bookedCount: 2, minParticipants: null, status: 'Scheduled', cancellationReason: null, isEdited: false };
+const session = { id: 'cs-1', classTypeId: 'ct-spin', locationId: 'loc-1', spaceId: 'sp-a', scheduleId: null, trainerGymUserId: 'gu-marko', startsAt: started, endsAt: ends, capacity: 12, bookedCount: 2, minParticipants: null, status: 'Scheduled', cancellationReason: null, isEdited: false, runAnyway: false, minCheckedAt: null };
 const spin = { id: 'ct-spin', name: 'Spin', description: null, serviceId: 's-1', serviceName: 'Group classes', color: '#3B82F6', imageUrl: null, defaultDurationMinutes: 45, defaultCapacity: 12, defaultMinParticipants: null, isActive: true };
 const location = { id: 'loc-1', name: 'Centar', address: null, city: null, timeZone: 'Europe/Skopje', maxCapacity: null, isActive: true, hours: [] };
 

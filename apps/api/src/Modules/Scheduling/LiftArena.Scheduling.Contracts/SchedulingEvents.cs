@@ -25,3 +25,7 @@ public sealed record SpotOpenToClaim(Guid ClassSessionId, IReadOnlyList<Guid> Wa
 /// <summary>Too many no-shows (#125): the member can't book classes until <paramref name="Until"/> (notice in Phase 3).</summary>
 [EventName("scheduling.member_blocked")]
 public sealed record MemberBlockedFromBooking(Guid RestrictionId, Guid GymUserId, DateTimeOffset Until, int NoShows, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>The minimum group size check ran (#49); the trainer is told either way (Phase 3). Not running → also ClassCancelled.</summary>
+[EventName("scheduling.minimum_group_checked")]
+public sealed record MinimumGroupChecked(Guid ClassSessionId, Guid TrainerGymUserId, int Booked, int Minimum, bool Runs, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;

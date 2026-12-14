@@ -9060,6 +9060,77 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/class-sessions/{id}/run-anyway": {
+      "post": {
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Keep a class even if fewer than the minimum book it (its trainer, Manager, Owner)",
+        "operationId": "RunClassAnyway",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassSessionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/class-sessions/{id}/cancel": {
       "post": {
         "tags": [
@@ -10347,7 +10418,9 @@
           "minParticipants",
           "status",
           "cancellationReason",
-          "isEdited"
+          "isEdited",
+          "runAnyway",
+          "minCheckedAt"
         ],
         "type": "object",
         "properties": {
@@ -10412,6 +10485,16 @@
           },
           "isEdited": {
             "type": "boolean"
+          },
+          "runAnyway": {
+            "type": "boolean"
+          },
+          "minCheckedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -10899,6 +10982,13 @@
           },
           "capacity": {
             "type": "integer",
+            "format": "int32"
+          },
+          "minParticipants": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           }
         }

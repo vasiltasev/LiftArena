@@ -20,7 +20,7 @@ const elena = { ...marko, gymUserId: 'gu-elena', firstName: 'Elena', lastName: '
 const session = (over: Partial<ClassSessionResponse> = {}): ClassSessionResponse => ({
   id: 'cs-1', classTypeId: 'ct-spin', locationId: 'loc-1', spaceId: 'sp-a', scheduleId: 'sch-1', trainerGymUserId: 'gu-marko',
   startsAt: `${addDays(monday, 2)}T17:00:00Z`, endsAt: `${addDays(monday, 2)}T17:45:00Z`, capacity: 12, bookedCount: 3, minParticipants: 5,
-  status: 'Scheduled', cancellationReason: null, isEdited: false, ...over,
+  status: 'Scheduled', cancellationReason: null, isEdited: false, runAnyway: false, minCheckedAt: null, ...over,
 });
 const schedule: ClassScheduleResponse = {
   id: 'sch-1', classTypeId: 'ct-spin', locationId: 'loc-1', spaceId: 'sp-a', trainerGymUserId: 'gu-marko', daysOfWeek: ['Monday', 'Wednesday'],

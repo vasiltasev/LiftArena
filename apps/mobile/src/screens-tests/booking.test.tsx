@@ -17,7 +17,7 @@ const at = (day: string) => `${day}T17:00:00Z`;
 const session = (over: Record<string, unknown> = {}) => ({
   id: 'cs-1', classTypeId: 'ct-spin', locationId: 'loc-1', spaceId: 'sp-a', scheduleId: null, trainerGymUserId: 'gu-marko',
   startsAt: at(tomorrow), endsAt: at(tomorrow).replace('17:00', '17:45'), capacity: 12, bookedCount: 3, minParticipants: 5,
-  status: 'Scheduled', cancellationReason: null, isEdited: false, ...over,
+  status: 'Scheduled', cancellationReason: null, isEdited: false, runAnyway: false, minCheckedAt: null, ...over,
 });
 const spin = { id: 'ct-spin', name: 'Spin', description: '45 minutes on the bike.', serviceId: 's-1', serviceName: 'Group classes', color: '#3B82F6', imageUrl: null, defaultDurationMinutes: 45, defaultCapacity: 12, defaultMinParticipants: 5, isActive: true };
 const yoga = { ...spin, id: 'ct-yoga', name: 'Yoga', color: '#10B981' };

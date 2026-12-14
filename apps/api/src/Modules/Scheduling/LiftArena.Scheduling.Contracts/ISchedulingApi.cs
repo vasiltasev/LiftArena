@@ -20,4 +20,10 @@ public interface ISchedulingApi
     /// and the no-show rule may block those people from booking for a while.
     /// </summary>
     Task CloseFinishedSessionsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Minimum group size (#49): classes reaching <c>MinGroupDecisionHours</c> before their start are checked once; too
+    /// few booked and nobody chose "run anyway" → cancelled, everyone refunded, waitlist cleared. Safe to run repeatedly.
+    /// </summary>
+    Task CheckMinimumGroupSizesAsync(CancellationToken cancellationToken);
 }

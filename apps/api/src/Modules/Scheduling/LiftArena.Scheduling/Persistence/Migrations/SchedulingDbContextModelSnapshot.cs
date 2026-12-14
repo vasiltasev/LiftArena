@@ -286,9 +286,17 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("location_id");
 
+                    b.Property<DateTimeOffset?>("MinCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("min_checked_at");
+
                     b.Property<int?>("MinParticipants")
                         .HasColumnType("integer")
                         .HasColumnName("min_participants");
+
+                    b.Property<bool>("RunAnyway")
+                        .HasColumnType("boolean")
+                        .HasColumnName("run_anyway");
 
                     b.Property<Guid?>("ScheduleId")
                         .HasColumnType("uuid")
