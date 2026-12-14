@@ -928,7 +928,13 @@
         "LateCancelled": "Cancelled late",
         "Attended": "Attended",
         "NoShow": "Didn't come"
-      }
+      },
+      "joinWaitlist": "Join the waitlist",
+      "leaveWaitlist": "Leave the waitlist",
+      "claim": "Claim the spot",
+      "waitlistHint": "If a spot opens, the first in line is booked automatically and told. Close to the class, everyone waiting is told and the first to claim it gets it.",
+      "waitlistBadge": "Waitlist · {{position}}",
+      "waitingPosition": "Your place in line: {{position}}."
     }
   },
   "errors": {

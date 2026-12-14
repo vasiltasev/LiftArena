@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setupApi } from '@/lib/api';
 import { i18n } from '@/lib/i18n';
@@ -73,7 +73,9 @@ describe('my staff profile', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Add to my week' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save hours' }));
 
-    expect(await screen.findByText('Monday 07:00–12:00')).toBeOnTheScreen();
+    // The row is on screen before saving too; wait until the saved week replaced the editor (no unsaved changes left).
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save hours' })).not.toBeOnTheScreen());
+    expect(screen.getByText('Monday 07:00–12:00')).toBeOnTheScreen();
     expect(requests.find((r) => r.method === 'PUT' && r.url.endsWith('/availability'))?.body).toEqual({
       intervals: [
         { locationId: 'loc-1', dayOfWeek: 'Monday', startTimeLocal: '07:00', endTimeLocal: '12:00', validFrom: null, validUntil: null },

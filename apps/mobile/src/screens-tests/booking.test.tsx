@@ -37,6 +37,7 @@ afterEach(() => jest.clearAllMocks());
 
 const common = [
   on('GET', '/api/v1/gyms/g-1/locations', { status: 200, body: [location] }),
+  on('GET', '/api/v1/gyms/g-1/me/waitlist', { status: 200, body: [] }),
   on('GET', '/api/v1/gyms/g-1/class-types', { status: 200, body: [spin, yoga] }),
 ];
 
@@ -120,5 +121,34 @@ describe('my bookings', () => {
     expect(names).toEqual(['Spin', 'Yoga']);
     expect(screen.getByText('Earlier and cancelled')).toBeOnTheScreen();
     expect(screen.getByText(/Cancelled late/)).toBeOnTheScreen();
+  });
+});
+
+describe('waitlist', () => {
+  it('joins the waitlist of a full class, shows the place in line, and claims a freed spot', async () => {
+    let place: Record<string, unknown> | null = null;
+    const requests = fakeApi(
+      on('GET', '/api/v1/gyms/g-1/me/waitlist', () => ({ status: 200, body: place ? [place] : [] })),
+      ...common,
+      on('GET', '/api/v1/gyms/g-1/class-sessions/cs-1', { status: 200, body: session({ bookedCount: 12 }) }),
+      on('GET', '/api/v1/gyms/g-1/staff/gu-marko/profile', { status: 404, body: { code: 'tenancy.staff_not_found' } }),
+      on('GET', '/api/v1/gyms/g-1/me/bookings', { status: 200, body: [] }),
+      on('POST', '/api/v1/gyms/g-1/class-sessions/cs-1/waitlist', () => {
+        place = { id: 'w-1', classSessionId: 'cs-1', status: 'Waiting', joinedAt: '2026-12-01T10:00:00Z', position: 2, canClaim: true, bookingId: null };
+        return { status: 201, body: place };
+      }),
+      on('POST', '/api/v1/gyms/g-1/waitlist/w-1/claim', { status: 409, body: { code: 'scheduling.class_full', status: 409 } }),
+    );
+    await renderScreen(<ClassDetail />);
+
+    expect(await screen.findByText('Full')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Book this class' })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the waitlist' }));
+    expect(await screen.findByText('Your place in line: 2.')).toBeOnTheScreen();
+    expect(requests.some((r) => r.method === 'POST' && r.url.endsWith('/waitlist'))).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Claim the spot' }));
+    expect(await screen.findByText('This class is full.')).toBeOnTheScreen(); // someone else was quicker
+    expect(screen.getByRole('button', { name: 'Leave the waitlist' })).toBeOnTheScreen();
   });
 });
