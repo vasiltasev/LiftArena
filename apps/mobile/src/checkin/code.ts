@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 
 /**
  * Rotating QR codes on the phone (#40, ADR 0006): the same rules as the API's `QrCodes` class.
- * code = "version.gymUserId.window.E.signature", window = Unix seconds / 30,
+ * code = "version.gymUserId.window.E.signature" (T for the staff time clock), window = Unix seconds / 30,
  * signature = first 16 bytes of HMAC-SHA256(secret, "gymUserId.window.E"), base64url; gymUserId without dashes.
  * Works offline: the secret came from the API once and lives in SecureStore. Both sides test the same vector.
  */
@@ -54,9 +54,12 @@ export function secondsLeft(epochMs: number): number {
   return windowSeconds - (Math.floor(epochMs / 1000) % windowSeconds);
 }
 
-export function entryCode(secret: Uint8Array, version: number, gymUserId: string, window: number): string {
+/** "E" lets someone in (the Check-in tab); "T" clocks a staff member in or out (#131). The signature covers it. */
+export type CodePurpose = 'E' | 'T';
+
+export function entryCode(secret: Uint8Array, version: number, gymUserId: string, window: number, purpose: CodePurpose = 'E'): string {
   const id = gymUserId.replaceAll('-', '').toLowerCase();
-  const message = new TextEncoder().encode(`${id}.${window}.E`);
+  const message = new TextEncoder().encode(`${id}.${window}.${purpose}`);
   const signature = toBase64Url(hmac(sha256, secret, message).slice(0, 16));
-  return `${version}.${id}.${window}.E.${signature}`;
+  return `${version}.${id}.${window}.${purpose}.${signature}`;
 }

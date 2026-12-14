@@ -30,7 +30,7 @@ export function CheckInResultCard({ result }: { result: CheckInResponse }) {
       <div className="min-w-0 space-y-1">
         <p className="flex items-center gap-2 text-2xl font-bold">
           {allowed ? <CircleCheck aria-hidden className="size-7" /> : <CircleX aria-hidden className="size-7" />}
-          {allowed ? t('checkin.allowed') : t('checkin.denied')}
+          {allowed ? (result.timeClock ? t(`checkin.timeClock.${result.timeClock}`) : t('checkin.allowed')) : t('checkin.denied')}
         </p>
         {person && <p className="truncate text-xl font-semibold text-foreground">{`${person.firstName} ${person.lastName}`}</p>}
         {result.denialReason && <p className="text-base">{t(`checkin.reasons.${result.denialReason}`)}</p>}

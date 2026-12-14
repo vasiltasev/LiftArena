@@ -79,8 +79,8 @@ internal static class CheckInEndpoints
         }
 
         var attempt = new Attempt(CheckInMethod.QrFrontDesk, request.LocationId, request.ServiceId, tenant.GymUserId, null);
-        var record = await gate.ScanAsync(request.Code, attempt, cancellationToken);
-        return TypedResults.Ok(await CheckInViews.OneAsync(record, tenancy, identity, cancellationToken));
+        var scan = await gate.ScanAsync(request.Code, attempt, cancellationToken);
+        return TypedResults.Ok(await CheckInViews.ScanAsync(tenant.GymId!.Value, scan, tenancy, identity, cancellationToken));
     }
 
     private static async Task<Results<Ok<CheckInResponse>, ProblemHttpResult>> ManualAsync(

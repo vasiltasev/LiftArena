@@ -173,8 +173,8 @@ internal static class KioskEndpoints
         KioskScanRequest request, HttpContext http, CheckInGate gate, ITenancyApi tenancy, IIdentityApi identity, CancellationToken cancellationToken)
     {
         var device = KioskDeviceFilter.Device(http);
-        var record = await gate.ScanAsync(request.Code ?? string.Empty, new Attempt(CheckInMethod.QrKiosk, device.LocationId, device.ServiceId, null, device.Id), cancellationToken);
-        return TypedResults.Ok(await CheckInViews.OneAsync(record, tenancy, identity, cancellationToken));
+        var scan = await gate.ScanAsync(request.Code ?? string.Empty, new Attempt(CheckInMethod.QrKiosk, device.LocationId, device.ServiceId, null, device.Id), cancellationToken);
+        return TypedResults.Ok(await CheckInViews.ScanAsync(device.GymId, scan, tenancy, identity, cancellationToken));
     }
 
     /// <summary>A fresh code for the device; older codes of the same device stop working. Retries the rare collision.</summary>

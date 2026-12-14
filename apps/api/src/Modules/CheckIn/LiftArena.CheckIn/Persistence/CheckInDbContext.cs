@@ -16,6 +16,8 @@ internal sealed class CheckInDbContext(DbContextOptions<CheckInDbContext> option
 
     public DbSet<CheckInDevice> Devices => Set<CheckInDevice>();
 
+    public DbSet<TimeClockEntry> TimeClock => Set<TimeClockEntry>();
+
     public DbSet<KioskPairingCode> PairingCodes => Set<KioskPairingCode>();
 
     protected override string Schema => SchemaName;
@@ -59,5 +61,17 @@ internal sealed class KioskPairingCodeConfiguration : IEntityTypeConfiguration<K
         builder.HasKey(c => c.CodeHash);
         builder.Property(c => c.CodeHash).HasMaxLength(64);
         builder.HasIndex(c => c.DeviceId);
+    }
+}
+
+internal sealed class TimeClockEntryConfiguration : IEntityTypeConfiguration<TimeClockEntry>
+{
+    public void Configure(EntityTypeBuilder<TimeClockEntry> builder)
+    {
+        builder.ToTable("time_clock_entries");
+        builder.Property(e => e.Method).HasMaxLength(20);
+        builder.Property(e => e.EditReason).HasMaxLength(500);
+        builder.HasIndex(e => new { e.GymId, e.GymUserId, e.ClockInAt });
+        builder.HasIndex(e => new { e.GymId, e.LocationId, e.ClockInAt });
     }
 }

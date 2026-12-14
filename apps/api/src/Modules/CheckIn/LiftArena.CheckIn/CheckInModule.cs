@@ -33,6 +33,7 @@ public static class CheckInModule
         CredentialEndpoints.Map(groups.Gym);
         CheckInEndpoints.Map(groups.Gym);
         KioskEndpoints.Map(groups.Gym, groups.Kiosk);
+        TimeClockEndpoints.Map(groups.Gym);
         return groups;
     }
 }

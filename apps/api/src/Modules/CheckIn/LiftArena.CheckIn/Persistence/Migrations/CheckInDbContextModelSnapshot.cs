@@ -249,6 +249,83 @@ namespace LiftArena.CheckIn.Persistence.Migrations
                     b.ToTable("kiosk_pairing_codes", "checkin");
                 });
 
+            modelBuilder.Entity("LiftArena.CheckIn.Domain.TimeClockEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ClockInAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("clock_in_at");
+
+                    b.Property<DateTimeOffset?>("ClockOutAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("clock_out_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("EditReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("edit_reason");
+
+                    b.Property<DateTimeOffset?>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
+                    b.Property<Guid?>("EditedByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edited_by_gym_user_id");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("method");
+
+                    b.Property<DateTimeOffset?>("OriginalClockInAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("original_clock_in_at");
+
+                    b.Property<DateTimeOffset?>("OriginalClockOutAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("original_clock_out_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_time_clock_entries");
+
+                    b.HasIndex("GymId", "GymUserId", "ClockInAt")
+                        .HasDatabaseName("ix_time_clock_entries_gym_id_gym_user_id_clock_in_at");
+
+                    b.HasIndex("GymId", "LocationId", "ClockInAt")
+                        .HasDatabaseName("ix_time_clock_entries_gym_id_location_id_clock_in_at");
+
+                    b.ToTable("time_clock_entries", "checkin");
+                });
+
             modelBuilder.Entity("LiftArena.SharedKernel.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")

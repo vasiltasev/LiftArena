@@ -667,10 +667,15 @@
       "MembershipFrozen": "The membership is frozen.",
       "NotValidAtThisLocation": "Their membership isn't valid at this location.",
       "AllowanceUsedUp": "All visits of their membership are used up.",
-      "NoFacilityBooking": "No booking for this facility now. They can book a time in the app."
+      "NoFacilityBooking": "No booking for this facility now. They can book a time in the app.",
+      "NotStaffHere": "Not staff at this location."
     },
     "visitsLeft_one": "{{count}} visit left",
-    "visitsLeft_other": "{{count}} visits left"
+    "visitsLeft_other": "{{count}} visits left",
+    "timeClock": {
+      "ClockedIn": "Clocked in",
+      "ClockedOut": "Clocked out"
+    }
   },
   "waiver": {
     "settingsTitle": "Waiver",
@@ -740,7 +745,8 @@
       "MembershipFrozen": "Your membership is frozen.",
       "NotValidAtThisLocation": "Your membership isn't valid at this location.",
       "AllowanceUsedUp": "You've used all your visits.",
-      "NoFacilityBooking": "You have no booking here now. Book a time in the app."
+      "NoFacilityBooking": "You have no booking here now. Book a time in the app.",
+      "NotStaffHere": "You don't work at this location."
     },
     "visitsLeft_one": "{{count}} visit left",
     "visitsLeft_other": "{{count}} visits left"
@@ -1058,6 +1064,18 @@
       "full": "Full on that day",
       "planned": "From {{date}} your trainer is {{name}}.",
       "keep": "Keep {{name}}"
+    },
+    "timeClock": {
+      "segments": {
+        "entry": "Entry",
+        "clock": "Time clock"
+      },
+      "inSince": "Clocked in since {{time}}",
+      "scanToStart": "Scan at the desk or a kiosk to clock in.",
+      "clockIn": "Clock in",
+      "clockOut": "Clock out",
+      "needsReview_one": "{{count}} earlier day was left open: your manager will correct it.",
+      "needsReview_other": "{{count}} earlier days were left open: your manager will correct them."
     }
   },
   "errors": {
@@ -1222,7 +1240,10 @@
       "kiosk_not_found": "No such kiosk at this gym.",
       "pairing_code_invalid": "This pairing code is wrong or has expired.",
       "service_invalid": "Choose one of the gym's access services.",
-      "kiosk_unauthorized": "This kiosk isn't paired or was revoked. Pair it again."
+      "kiosk_unauthorized": "This kiosk isn't paired or was revoked. Pair it again.",
+      "time_clock_times_invalid": "Clock-out must be after clock-in, at most 24 hours later.",
+      "time_clock_entry_not_found": "No such time clock entry.",
+      "timesheet_range_invalid": "Choose up to 93 days, the start before the end."
     },
     "scheduling": {
       "space_not_found": "This space doesn't exist (any more).",
@@ -1561,5 +1582,29 @@
       "LateCancelled": "Cancelled late",
       "Cancelled": "Cancelled"
     }
+  },
+  "timesheets": {
+    "title": "Timesheets",
+    "hint": "Hours from the time clock with the classes and appointments each person delivered. Entries left open past their day are flagged: correct them with a reason.",
+    "from": "From",
+    "to": "To",
+    "allLocations": "All locations",
+    "csv": "Download CSV",
+    "empty": "Nobody clocked in or delivered classes in this period.",
+    "staff": "Staff member",
+    "hours": "Hours",
+    "classes": "Classes",
+    "appointments": "Appointments",
+    "open_one": "{{count}} open",
+    "open_other": "{{count}} open",
+    "entries": "Time clock entries",
+    "reviewCount_one": "{{count}} entry left open needs a correction.",
+    "reviewCount_other": "{{count}} entries left open need a correction.",
+    "stillOpen": "still open",
+    "needsReview": "Forgot to clock out?",
+    "edited": "corrected: {{reason}}",
+    "correct": "Correct",
+    "clockIn": "Clock in",
+    "clockOut": "Clock out"
   }
 }

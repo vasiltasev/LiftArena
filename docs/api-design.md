@@ -345,9 +345,10 @@ DELETE /devices/{id}                         revoke: the token stops at once    
 POST   /api/v1/kiosk/pair                    kiosk exchanges pairing code for token  pairing code (5/min/IP)
 GET    /api/v1/kiosk/me                      which gym / kiosk (401 once revoked)   device token
 POST   /api/v1/kiosk/scan                    kiosk scan                             device token
-GET    /time-clock/entries?staffId=&from=&to=                                       🧑‍💼👑, self
-PATCH  /time-clock/entries/{id}              correct, with reason                   🧑‍💼👑
-GET    /timesheets?from=&to=&locationId=&format=csv                                 🧑‍💼👑
+GET    /me/time-clock                        clocked in now? + entries needing review  staff
+GET    /time-clock/entries?gymUserId=&from=&to=   local dates; needsReview = open past its day  🧑‍💼👑 (their locations), self
+PATCH  /time-clock/entries/{id}              { clockInAt, clockOutAt?, reason } originals kept  🧑‍💼👑
+GET    /timesheets?from=&to=&locationId=&format=csv   hours + classes / appointments delivered (max 93 days)  🧑‍💼👑
 ```
 
 ### Notifications

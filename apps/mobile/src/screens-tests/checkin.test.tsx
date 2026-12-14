@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import type * as ReactNative from 'react-native';
 import { endSession } from '@/auth/session';
@@ -71,5 +72,23 @@ describe('the check-in QR code', () => {
 
     await endSession();
     expect(await SecureStore.getItemAsync('liftarena.checkin.g-1')).toBeNull();
+  });
+
+  it('staff show their time clock code (purpose T) on the Time clock segment, with when they clocked in', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ mode: 'clock' });
+    fakeApi(
+      on('GET', '/api/v1/gyms/g-1/me/checkin-credential', { status: 200, body: credential }),
+      me,
+      on('GET', '/api/v1/gyms/g-1/me', { status: 200, body: { gymId: 'g-1', gymUserId: credential.gymUserId, roles: ['Trainer'], locationIds: [], permissions: [], gymReadOnly: false } }),
+      on('GET', '/api/v1/gyms/g-1/locations', { status: 200, body: [{ id: 'loc-1', name: 'Centar', address: null, city: null, timeZone: 'UTC', maxCapacity: null, isActive: true, hours: [] }] }),
+      on('GET', '/api/v1/gyms/g-1/me/time-clock', { status: 200, body: { clockedIn: true, clockedInSince: '2026-12-14T07:05:00Z', locationId: 'loc-1', needsReview: 0 } }),
+    );
+    await renderScreen(<CheckIn />);
+
+    expect(await screen.findByText('1.0193a5b27c417d2e9f10123456789abc.59366400.T.beyin7uYMXGINOElGaQxVA')).toBeOnTheScreen(); // the shared vector
+    expect(await screen.findByText('Clocked in since 07:05')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Entry' }));
+    expect(router.setParams).toHaveBeenCalledWith({ mode: undefined });
+    jest.mocked(useLocalSearchParams).mockReturnValue({});
   });
 });

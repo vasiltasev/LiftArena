@@ -135,6 +135,11 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
     return undefined as T;
   }
 
+  // Files (a timesheet as CSV, #131) come back as a Blob the page can save; everything else is JSON.
+  if (response.headers.get('Content-Type')?.startsWith('text/csv')) {
+    return (await response.blob()) as T;
+  }
+
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }

@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
 import { setupApi } from '@/lib/api';
 import { i18n } from '@/lib/i18n';
 import { fakeApi, on, renderScreen } from '@/test/render';
@@ -64,6 +65,7 @@ describe('staff tabs', () => {
       access(['Trainer']),
       on('GET', '/api/v1/gyms/g-1/locations', { status: 200, body: [location] }),
       on('GET', '/api/v1/gyms/g-1/class-types', { status: 200, body: [{ id: 'ct-spin', name: 'Spin', color: '#3B82F6' }] }),
+      on('GET', '/api/v1/gyms/g-1/me/time-clock', { status: 200, body: { clockedIn: false, clockedInSince: null, locationId: null, needsReview: 1 } }),
       on('GET', '/api/v1/gyms/g-1/class-sessions', {
         status: 200,
         body: [{ id: 'cs-1', classTypeId: 'ct-spin', locationId: 'loc-1', spaceId: 'sp', scheduleId: null, trainerGymUserId: 'gu-marko', startsAt: soon, endsAt: later(105), capacity: 12, bookedCount: 7, minParticipants: null, status: 'Scheduled', cancellationReason: null, isEdited: false, runAnyway: false, minCheckedAt: null }],
@@ -79,6 +81,9 @@ describe('staff tabs', () => {
     await renderScreen(<Today />);
 
     expect(await screen.findByText('7 of 12 booked')).toBeOnTheScreen();
+    expect(screen.getByText('1 earlier day was left open: your manager will correct it.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^Clock in/ }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/check-in', params: { mode: 'clock' } });
     expect(await screen.findByText('Ana Petrovska')).toBeOnTheScreen();
     expect(screen.queryByText('Sara Nikolova')).toBeNull(); // requests live in the Requests tab
   });

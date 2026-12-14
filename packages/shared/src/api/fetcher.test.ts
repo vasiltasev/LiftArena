@@ -22,6 +22,16 @@ describe('apiFetch', () => {
     expect(headers.get('Authorization')).toBe('Bearer token-1');
   });
 
+  it('returns a CSV file as a Blob instead of parsing it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Staff,Hours\nAna,8.00\n', { status: 200, headers: { 'Content-Type': 'text/csv' } })));
+    configureApi({ baseUrl: 'https://api.test' });
+
+    const file = await apiFetch<Blob>('/api/v1/gyms/g/timesheets?format=csv');
+
+    expect(file).toBeInstanceOf(Blob);
+    expect(await file.text()).toBe('Staff,Hours\nAna,8.00\n');
+  });
+
   it('turns ProblemDetails into an ApiError with the code', async () => {
     vi.stubGlobal('fetch', respond(404, { status: 404, code: 'tenancy.gym_not_found', traceId: 't-1' }));
     configureApi({ baseUrl: 'http://api.test' });

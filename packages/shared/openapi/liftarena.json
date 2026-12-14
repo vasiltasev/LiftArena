@@ -7066,6 +7066,288 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/me/time-clock": {
+      "get": {
+        "tags": [
+          "Time clock"
+        ],
+        "summary": "Am I clocked in now? (staff)",
+        "operationId": "GetMyTimeClock",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyTimeClockResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/time-clock/entries": {
+      "get": {
+        "tags": [
+          "Time clock"
+        ],
+        "summary": "Time clock entries in a range: one's own, or everyone's at the manager's locations",
+        "operationId": "GetTimeClockEntries",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gymUserId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeClockEntryResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/time-clock/entries/{id}": {
+      "patch": {
+        "tags": [
+          "Time clock"
+        ],
+        "summary": "Correct an entry with a reason; the original times are kept (Owner, Manager)",
+        "operationId": "CorrectTimeClockEntry",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeClockEntryResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/timesheets": {
+      "get": {
+        "tags": [
+          "Time clock"
+        ],
+        "summary": "Hours per staff member with classes and appointments delivered; format=csv for a file (Owner, Manager)",
+        "operationId": "GetTimesheet",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimesheetRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/staff": {
       "get": {
         "tags": [
@@ -11829,6 +12111,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "timeClock": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimeClockAction"
+              }
+            ]
           }
         }
       },
@@ -12295,6 +12587,30 @@
           }
         }
       },
+      "CorrectEntryRequest": {
+        "required": [
+          "clockInAt",
+          "clockOutAt",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "clockInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clockOutAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "CreateGymRequest": {
         "required": [
           "name",
@@ -12546,6 +12862,7 @@
           "MembershipFrozen",
           "NotValidAtThisLocation",
           "AllowanceUsedUp",
+          "NotStaffHere",
           "NoFacilityBooking",
           null
         ]
@@ -14301,6 +14618,38 @@
             "items": {
               "$ref": "#/components/schemas/PaymentResponse"
             }
+          }
+        }
+      },
+      "MyTimeClockResponse": {
+        "required": [
+          "clockedIn",
+          "clockedInSince",
+          "locationId",
+          "needsReview"
+        ],
+        "type": "object",
+        "properties": {
+          "clockedIn": {
+            "type": "boolean"
+          },
+          "clockedInSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "needsReview": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -16453,6 +16802,144 @@
           }
         }
       },
+      "TimeClockAction": {
+        "enum": [
+          "ClockedIn",
+          "ClockedOut",
+          null
+        ]
+      },
+      "TimeClockEntryResponse": {
+        "required": [
+          "id",
+          "gymUserId",
+          "firstName",
+          "lastName",
+          "locationId",
+          "clockInAt",
+          "clockOutAt",
+          "hours",
+          "needsReview",
+          "originalClockInAt",
+          "originalClockOutAt",
+          "editReason",
+          "editedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gymUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clockInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clockOutAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "hours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "needsReview": {
+            "type": "boolean"
+          },
+          "originalClockInAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "originalClockOutAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "editReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "editedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TimesheetRow": {
+        "required": [
+          "gymUserId",
+          "firstName",
+          "lastName",
+          "hours",
+          "entries",
+          "openEntries",
+          "classes",
+          "appointments"
+        ],
+        "type": "object",
+        "properties": {
+          "gymUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openEntries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "classes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "appointments": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "TokenResponse": {
         "required": [
           "accessToken",
@@ -16953,6 +17440,9 @@
     },
     {
       "name": "Kiosks"
+    },
+    {
+      "name": "Time clock"
     },
     {
       "name": "Staff"
