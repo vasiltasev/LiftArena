@@ -8,7 +8,7 @@ internal enum TrainerAssignmentType
     /// <summary>Chosen when buying an offer with a semi-personal service; tied to that plan.</summary>
     SemiPersonal,
 
-    /// <summary>Created when the first personal training appointment is confirmed (Phase 2).</summary>
+    /// <summary>Created when the first personal training appointment with this trainer is confirmed (#129); runs on, kept as history.</summary>
     Personal,
 }
 
@@ -46,6 +46,9 @@ internal sealed class TrainerAssignment : Entity, ITenantScoped
         ArgumentNullException.ThrowIfNull(plan);
         return new(plan.GymId, trainerGymUserId, plan.GymUserId, TrainerAssignmentType.SemiPersonal) { MemberPlanId = plan.Id, StartsAt = plan.StartedAt };
     }
+
+    public static TrainerAssignment Personal(Guid gymId, Guid trainerGymUserId, Guid memberGymUserId, DateTimeOffset at) =>
+        new(gymId, trainerGymUserId, memberGymUserId, TrainerAssignmentType.Personal) { StartsAt = at };
 
     public void End(DateTimeOffset at) => EndsAt ??= at;
 }

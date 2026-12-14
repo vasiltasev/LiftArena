@@ -115,6 +115,46 @@ public class AppointmentTests(DatabaseFixture fixture)
         (await w.BookAsync(members[1], w.Massage, classSlot)).ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.slot_unavailable");
     }
 
+    [Fact]
+    public async Task The_first_confirmed_appointment_with_a_trainer_makes_the_member_their_personal_client()
+    {
+        var w = await WorldAsync();
+        var (ana, bojan) = (await w.MemberAsync(), await w.MemberAsync());
+        var slots = await w.SlotsAsync(ana, w.Massage);
+        (await w.BookAsync(ana, w.Massage, slots[0])).StatusCode.ShouldBe(HttpStatusCode.Created); // instant: confirmed now
+        (await w.BookAsync(ana, w.Massage, slots[2])).StatusCode.ShouldBe(HttpStatusCode.Created); // a second one: still one client
+        var request = await (await w.BookAsync(bojan, w.Pt, slots[4])).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        (await w.Provider.PostAsync(new Uri(w.Url($"appointments/{request.GetProperty("id").GetGuid()}/approve"), UriKind.Relative), null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Deliver the outbox's "appointment confirmed" events to Billing, twice (a redelivery must change nothing).
+        var events = (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.outbox_messages WHERE type = 'scheduling.appointment_confirmed' AND tenant_gym_id = $1", w.Gym));
+        events.ShouldBe(3);
+        var specialist = await TestData.AddPersonAsync(Admin, w.Gym, roles: ["Specialist"]);
+        async Task Deliver(Guid provider, Guid member)
+        {
+            using var scope = fixture.Api.Services.CreateScope();
+            scope.ServiceProvider.GetRequiredService<LiftArena.SharedKernel.Tenancy.TenantContext>().SelectGym(w.Gym);
+            foreach (var handler in scope.ServiceProvider.GetServices<LiftArena.SharedKernel.Messaging.IDomainEventHandler<LiftArena.Scheduling.Contracts.AppointmentConfirmed>>())
+            {
+                await handler.HandleAsync(new(Guid.CreateVersion7(), provider, member, w.Massage, DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow), Ct);
+            }
+        }
+
+        foreach (var _ in Enumerable.Range(0, 2))
+        {
+            await Deliver(w.ProviderId, ana.GymUserId);
+            await Deliver(w.ProviderId, ana.GymUserId);
+            await Deliver(w.ProviderId, bojan.GymUserId);
+            await Deliver(specialist.GymUserId, bojan.GymUserId); // massage with a specialist: nobody's client
+        }
+
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM billing.trainer_assignments WHERE gym_id = $1 AND type = 'Personal'", w.Gym))
+            .ShouldBe(2, "one per trainer and member, none for the specialist");
+        var mine = await w.Provider.GetFromJsonAsync<JsonElement>(w.Url("trainers/me/members"), Ct);
+        mine.EnumerateArray().Select(m => m.GetProperty("gymUserId").GetGuid()).Order().ShouldBe(new[] { ana.GymUserId, bojan.GymUserId }.Order());
+        mine.EnumerateArray().ShouldAllBe(m => m.GetProperty("type").GetString() == "Personal");
+    }
+
     private sealed record Person(Guid UserId, Guid GymUserId, HttpClient Client);
 
     private Task<long> UsesAsync(JsonElement appointment) =>
