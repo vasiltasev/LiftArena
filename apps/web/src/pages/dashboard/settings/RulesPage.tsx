@@ -21,19 +21,20 @@ const numberFields = [
   { section: 'classes', key: 'cancellationCutoffHours', label: 'settings.cancelCutoff', hint: 'settings.cancelCutoffHint', min: 0, max: 168 },
   { section: 'classes', key: 'waitlistPromotionCutoffHours', label: 'settings.waitlistCutoff', hint: 'settings.waitlistCutoffHint', min: 0, max: 168 },
   { section: 'classes', key: 'minGroupDecisionHours', label: 'settings.minGroupDecision', hint: 'settings.minGroupDecisionHint', min: 0, max: 168 },
+  { section: 'appointments', key: 'appointmentApprovalTimeoutHours', label: 'settings.approvalTimeout', hint: 'settings.approvalTimeoutHint', min: 1, max: 168 },
   { section: 'noShows', key: 'noShowLimit', label: 'settings.noShowLimit', hint: 'settings.noShowLimitHint', min: 1, max: 100 },
   { section: 'noShows', key: 'noShowWindowDays', label: 'settings.noShowWindow', hint: 'settings.noShowWindowHint', min: 1, max: 365 },
   { section: 'noShows', key: 'noShowBlockDays', label: 'settings.noShowBlock', hint: 'settings.noShowBlockHint', min: 0, max: 365 },
 ] as const;
 
-const sections = ['general', 'classes', 'noShows'] as const;
+const sections = ['general', 'classes', 'appointments', 'noShows'] as const;
 const flags = ['showOccupancyToMembers', 'lateCancelCountsAsNoShow'] as const;
 type NumberKey = (typeof numberFields)[number]['key'];
 type Draft = Record<NumberKey, string> & Record<(typeof flags)[number], boolean>;
 
 /**
- * Settings → Rules (GymSettings, #22; class booking and no-show rules since #49). Rules for later features (appointment
- * approval) aren't on the page yet; the API takes the whole set, so the hidden values are sent back unchanged. ETag / If-Match like
+ * Settings → Rules (GymSettings, #22; class booking and no-show rules since #49). Appointment approval since #126. The
+ * API takes the whole set, so values not on the page (late tolerance, unused since shifts were dropped) go back unchanged. ETag / If-Match like
  * branding: if someone saved in between, the page reloads their values instead of overwriting them.
  */
 export default function RulesPage() {
