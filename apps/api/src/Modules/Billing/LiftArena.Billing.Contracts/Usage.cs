@@ -20,7 +20,8 @@ public enum UsageDenial
 
 /// <param name="MemberPlanId">The plan that covers it (and is charged when the use is recorded).</param>
 /// <param name="InGracePeriod">Allowed, but a payment is overdue: the desk sees a warning.</param>
-public sealed record UsageDecision(bool Allowed, Guid? MemberPlanId, UsageDenial? Denial, bool InGracePeriod = false)
+/// <param name="Remaining">After a recorded use: what's left of a limited allowance (e.g. "3 sauna visits left"); null = unlimited or not known.</param>
+public sealed record UsageDecision(bool Allowed, Guid? MemberPlanId, UsageDenial? Denial, bool InGracePeriod = false, int? Remaining = null)
 {
     public static UsageDecision Allow(Guid memberPlanId, bool inGracePeriod = false) => new(true, memberPlanId, null, inGracePeriod);
 

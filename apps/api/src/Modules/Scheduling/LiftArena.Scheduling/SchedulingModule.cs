@@ -33,6 +33,7 @@ public static class SchedulingModule
         Waitlist.Map(groups.Gym);
         Attendance.Map(groups.Gym);
         AppointmentEndpoints.Map(groups.Gym);
+        FacilityEndpoints.Map(groups.Gym);
         return groups;
     }
 }

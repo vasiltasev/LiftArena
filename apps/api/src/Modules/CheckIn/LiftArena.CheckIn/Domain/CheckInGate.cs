@@ -1,5 +1,6 @@
 using LiftArena.Billing.Contracts;
 using LiftArena.CheckIn.Persistence;
+using LiftArena.Scheduling.Contracts;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
 using LiftArena.Waivers.Contracts;
@@ -17,7 +18,9 @@ internal sealed record Attempt(CheckInMethod Method, Guid LocationId, Guid? Serv
 /// <item>code: signature, this person at this gym, current version (a reset phone's codes fail), fresh window;</item>
 /// <item>not used before: the window is claimed first with one atomic UPDATE, so two scans of one code can't both pass;</item>
 /// <item>person active at the gym, waiver signed;</item>
-/// <item>the service (the location's Access service unless the scan names one);</item>
+/// <item>the service (the location's Access service unless the scan names one: another Access service, or a Facility
+/// such as the sauna door, #127);</item>
+/// <item>a facility booked in slots: the person's booking now is the ticket (paid when booking), nothing else;</item>
 /// <item>same local day, same service, already let in: in again without a second visit (day passes, popping out);</item>
 /// <item>otherwise Billing decides and records the use (CanUse, ADR 0003).</item>
 /// </list>
@@ -29,6 +32,7 @@ internal sealed class CheckInGate(
     ITenancyApi tenancy,
     IBillingApi billing,
     IWaiversApi waivers,
+    ISchedulingApi scheduling,
     IOptions<CheckInOptions> options,
     TimeProvider clock)
 {
@@ -96,9 +100,15 @@ internal sealed class CheckInGate(
             return (denied, false);
         }
 
-        if (await ServiceAsync(serviceId, cancellationToken) is not { } service)
+        if (await ServiceAsync(serviceId, cancellationToken) is not { } info)
         {
             return (DenialReason.NoAccessService, false);
+        }
+
+        var service = info.Id;
+        if (info.RequiresBooking)
+        {
+            return (null, false); // the booking decides at the door; the status card doesn't use it up
         }
 
         if (await EarlierTodayAsync(gymId, gymUserId, service, locationId, clock.GetUtcNow(), cancellationToken) is not null)
@@ -121,20 +131,33 @@ internal sealed class CheckInGate(
             return await SaveAsync(record.Deny(denied), cancellationToken);
         }
 
-        if (await ServiceAsync(attempt.ServiceId, cancellationToken) is not { } service)
+        if (await ServiceAsync(attempt.ServiceId, cancellationToken) is not { } info)
         {
             return await SaveAsync(record.Deny(DenialReason.NoAccessService), cancellationToken);
         }
 
+        var service = info.Id;
+        var gymEntry = info.Kind == "Access";
         record.For(gymUserId, service);
+        if (info.RequiresBooking)
+        {
+            return await SaveAsync(
+                await scheduling.UseFacilityBookingAsync(gymUserId, service, attempt.LocationId, record.CheckedInAt, cancellationToken)
+                    ? record.Allow(null, reentry: false, inGracePeriod: false, gymEntry: false)
+                    : record.Deny(DenialReason.NoFacilityBooking),
+                cancellationToken);
+        }
+
         if (await EarlierTodayAsync(gymId, gymUserId, service, attempt.LocationId, record.CheckedInAt, cancellationToken) is { } earlier)
         {
-            return await SaveAsync(record.Allow(earlier.MemberPlanId, reentry: true, earlier.InGracePeriod), cancellationToken);
+            return await SaveAsync(record.Allow(earlier.MemberPlanId, reentry: true, earlier.InGracePeriod, gymEntry: gymEntry), cancellationToken);
         }
 
         var decision = await billing.RecordUsageAsync(gymUserId, service, attempt.LocationId, record.CheckedInAt, "checkin", record.Id, cancellationToken);
         return await SaveAsync(
-            decision.Allowed ? record.Allow(decision.MemberPlanId, reentry: false, decision.InGracePeriod) : record.Deny(Map(decision.Denial)),
+            decision.Allowed
+                ? record.Allow(decision.MemberPlanId, reentry: false, decision.InGracePeriod, decision.Remaining, gymEntry)
+                : record.Deny(Map(decision.Denial)),
             cancellationToken);
     }
 
@@ -149,11 +172,20 @@ internal sealed class CheckInGate(
         return await waivers.HasSignedAsync(gymId, gymUserId, cancellationToken) ? null : DenialReason.WaiverNotSigned;
     }
 
-    /// <summary>The service named by the scan if it's one of the gym's Access services, else the first Access service.</summary>
-    private async Task<Guid?> ServiceAsync(Guid? requested, CancellationToken cancellationToken)
+    /// <summary>
+    /// The service named by the scan if it's an active Access or Facility service of the gym, else (nothing named) the
+    /// first Access service.
+    /// </summary>
+    private async Task<ServiceInfo?> ServiceAsync(Guid? requested, CancellationToken cancellationToken)
     {
-        var services = await billing.GetAccessServicesAsync(cancellationToken);
-        return requested is { } id ? services.Any(s => s.Id == id) ? id : null : services.FirstOrDefault()?.Id;
+        if (requested is { } id)
+        {
+            return (await billing.GetServicesAsync(cancellationToken)).FirstOrDefault(s => s.Id == id && s.IsActive && s.Kind is "Access" or "Facility");
+        }
+
+        return (await billing.GetAccessServicesAsync(cancellationToken)).FirstOrDefault() is { } first
+            ? new ServiceInfo(first.Id, first.Name, "Access", RequiresBooking: false, IsActive: true)
+            : null;
     }
 
     private async Task<CheckInRecord?> EarlierTodayAsync(

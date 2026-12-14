@@ -22,6 +22,10 @@ internal sealed record ManualCheckInRequest(Guid GymUserId, Guid LocationId, Gui
 
 internal sealed record CheckInStatusResponse(bool CanEnter, DenialReason? DenialReason, bool InGracePeriod);
 
+/// <param name="Kind">"Access" or "Facility".</param>
+/// <param name="RequiresBooking">Facility booked in slots: the person's booking is the ticket at the door.</param>
+internal sealed record CheckInServiceResponse(Guid Id, string Name, string Kind, bool RequiresBooking);
+
 internal sealed record OccupancyResponse(Guid LocationId, int PeopleIn, int WindowMinutes);
 
 internal sealed record CheckInPage(IReadOnlyList<CheckInResponse> Items, Guid? NextCursor);
@@ -153,8 +157,12 @@ internal static class CheckInEndpoints
         return TypedResults.Ok(new OccupancyResponse(locationId, people, minutes));
     }
 
-    private static async Task<Ok<IReadOnlyList<ServiceSummary>>> ServicesAsync(IBillingApi billing, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await billing.GetAccessServicesAsync(cancellationToken));
+    /// <summary>What a scan can be for: Access services (the entrance, pool) and Facility services (sauna door, #127).</summary>
+    private static async Task<Ok<List<CheckInServiceResponse>>> ServicesAsync(IBillingApi billing, CancellationToken cancellationToken) =>
+        TypedResults.Ok((await billing.GetServicesAsync(cancellationToken))
+            .Where(s => s.IsActive && s.Kind is "Access" or "Facility")
+            .OrderBy(s => s.Kind == "Access" ? 0 : 1).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(s => new CheckInServiceResponse(s.Id, s.Name, s.Kind, s.RequiresBooking)).ToList());
 
     private static readonly Error MemberNotFound = Error.NotFound("tenancy.member_not_found", "No such member at this gym.");
 

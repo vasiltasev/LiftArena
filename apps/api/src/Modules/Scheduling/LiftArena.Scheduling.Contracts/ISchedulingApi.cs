@@ -32,4 +32,10 @@ public interface ISchedulingApi
     /// Safe to run repeatedly.
     /// </summary>
     Task ExpireAppointmentRequestsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The door of a facility booked in slots (#127): uses this person's booking of the service at the location that
+    /// starts within 15 minutes or is running now, marking it attended. False when there's none. Already paid at booking.
+    /// </summary>
+    Task<bool> UseFacilityBookingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken);
 }

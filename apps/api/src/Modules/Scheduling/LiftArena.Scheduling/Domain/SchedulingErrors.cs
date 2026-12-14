@@ -65,6 +65,14 @@ internal static class SchedulingErrors
 
     public const string SlotRangeInvalid = "scheduling.slot_range_invalid";
 
+    public static readonly Error FacilityNotFound = Error.NotFound("scheduling.facility_not_found", "No such bookable facility at this gym.");
+
+    public static readonly Error SlotFull = Error.Conflict("scheduling.slot_full", "This time is full. Pick another one.");
+
+    public static readonly Error AlreadyBookedSlot = Error.Conflict("scheduling.already_booked_slot", "You already have a place at this time.");
+
+    public static readonly Error FacilityBookingNotFound = Error.NotFound("scheduling.facility_booking_not_found", "No such facility booking.");
+
     public static readonly Error ImageInvalid = Error.Validation("scheduling.image_invalid", "Upload a PNG, JPEG or WebP image.");
 
     public static readonly Error ImageTooLarge = Error.Validation("scheduling.image_too_large", "The image is too large.");

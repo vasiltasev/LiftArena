@@ -30,6 +30,10 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
 
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
+    public DbSet<FacilitySlot> FacilitySlots => Set<FacilitySlot>();
+
+    public DbSet<FacilityBooking> FacilityBookings => Set<FacilityBooking>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -142,5 +146,26 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         builder.HasIndex(a => new { a.GymId, a.ProviderGymUserId, a.StartsAt });
         builder.HasIndex(a => new { a.GymId, a.MemberGymUserId, a.StartsAt });
         builder.HasIndex(a => a.RespondBy).HasFilter("status = 'Requested'"); // the expiry job
+    }
+}
+
+internal sealed class FacilitySlotConfiguration : IEntityTypeConfiguration<FacilitySlot>
+{
+    public void Configure(EntityTypeBuilder<FacilitySlot> builder)
+    {
+        builder.ToTable("facility_slots");
+        builder.HasIndex(s => new { s.SpaceId, s.StartsAt }).IsUnique(); // one counter per slot, created by whoever books first
+    }
+}
+
+internal sealed class FacilityBookingConfiguration : IEntityTypeConfiguration<FacilityBooking>
+{
+    public void Configure(EntityTypeBuilder<FacilityBooking> builder)
+    {
+        builder.ToTable("facility_bookings");
+        builder.HasOne<FacilitySlot>().WithMany().HasForeignKey(b => b.SlotId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(b => new { b.SlotId, b.GymUserId }).IsUnique().HasFilter("status = 'Booked'"); // one place per person per slot
+        builder.HasIndex(b => new { b.GymId, b.GymUserId, b.StartsAt });
+        builder.HasIndex(b => new { b.SpaceId, b.StartsAt });
     }
 }

@@ -19,6 +19,9 @@ public interface ITenancyApi
     /// <summary>A location's IANA time zone (allowance periods are calendar days / weeks / months there), or null if unknown.</summary>
     Task<string?> GetLocationTimeZoneAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken);
 
+    /// <summary>A location's weekly opening hours in local time (closing at or before opening = the next day).</summary>
+    Task<IReadOnlyList<OpeningHoursDto>> GetOpeningHoursAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken);
+
     /// <summary>Days a member with an overdue payment may still use the gym (GymSettings; defaults if never saved).</summary>
     Task<int> GetPaymentGracePeriodDaysAsync(Guid gymId, CancellationToken cancellationToken);
 
@@ -80,6 +83,8 @@ public enum PlatformStatus
     PastDue,
     Cancelled,
 }
+
+public sealed record OpeningHoursDto(DayOfWeek Day, TimeOnly Opens, TimeOnly Closes);
 
 public sealed record GymUsage(int ActiveLocations, int ActiveMembers);
 

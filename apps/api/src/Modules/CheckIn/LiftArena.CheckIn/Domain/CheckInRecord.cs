@@ -31,6 +31,9 @@ internal enum DenialReason
     MembershipFrozen,
     NotValidAtThisLocation,
     AllowanceUsedUp,
+
+    /// <summary>A facility booked in slots (#127): no booking of this person now or starting within 15 minutes.</summary>
+    NoFacilityBooking,
 }
 
 /// <summary>
@@ -93,13 +96,17 @@ internal sealed class CheckInRecord : Entity, ITenantScoped
         return this;
     }
 
-    public CheckInRecord Allow(Guid? memberPlanId, bool reentry, bool inGracePeriod)
+    /// <summary>What's left of a limited allowance after this use ("3 sauna visits left"); only for the answer, not stored.</summary>
+    public int? RemainingAfter { get; private set; }
+
+    public CheckInRecord Allow(Guid? memberPlanId, bool reentry, bool inGracePeriod, int? remaining = null, bool gymEntry = true)
     {
         Result = CheckInResult.Allowed;
         MemberPlanId = memberPlanId;
         IsReentry = reentry;
         InGracePeriod = inGracePeriod;
-        Raise(new CheckedIn(Id, GymId, LocationId, GymUserId!.Value, CheckedInAt));
+        RemainingAfter = remaining;
+        Raise(new CheckedIn(Id, GymId, LocationId, GymUserId!.Value, CheckedInAt, gymEntry));
         return this;
     }
 }

@@ -204,6 +204,17 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return await gymDb.Locations.Where(l => l.Id == locationId).Select(l => l.TimeZone).FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<OpeningHoursDto>> GetOpeningHoursAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var location = await gymDb.Locations.AsNoTracking().Include(l => l.Hours).FirstOrDefaultAsync(l => l.Id == locationId, cancellationToken);
+        return location is null
+            ? []
+            : [.. location.Hours.Select(h => new OpeningHoursDto(Enum.Parse<DayOfWeek>(h.DayOfWeek.ToString()), h.OpensTimeLocal, h.ClosesTimeLocal))];
+    }
+
     public async Task<int> GetAutoCheckoutMinutesAsync(Guid gymId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
