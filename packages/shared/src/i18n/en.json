@@ -790,7 +790,9 @@
       "schedule": "Schedule",
       "checkIn": "Check-in",
       "workouts": "Workouts",
-      "profile": "Profile"
+      "profile": "Profile",
+      "members": "My members",
+      "requests": "Requests"
     },
     "chooseGym": {
       "title": "Choose your gym",
@@ -917,7 +919,8 @@
       "cancelBody": "It stays active until {{date}} and then ends. You can change your mind until then.",
       "reason": "Why are you leaving? (optional)",
       "cancelConfirm": "Cancel on {{date}}",
-      "trainer": "Trainer: {{name}}"
+      "trainer": "Trainer: {{name}}",
+      "trainerHours": "Your trainer is in:"
     },
     "staff": {
       "title": "My staff profile",
@@ -1011,6 +1014,35 @@
       "book": "Book {{time}}",
       "bookShort": "Book",
       "cancelLate": "Cancelling now still uses the visit."
+    },
+    "today": {
+      "title": "Today",
+      "classes": "Your classes today",
+      "noClasses": "No classes of yours today.",
+      "appointments": "Your appointments today",
+      "noAppointments": "No appointments today."
+    },
+    "requests": {
+      "none": "No requests waiting for your answer."
+    },
+    "members": {
+      "none": "No members are assigned to you yet.",
+      "inGym_one": "In the gym now ({{count}})",
+      "inGym_other": "In the gym now ({{count}})",
+      "all": "All your members",
+      "since": "in since {{time}}",
+      "types": {
+        "SemiPersonal": "Semi-personal",
+        "Personal": "Personal training"
+      },
+      "noPlan": "No running membership.",
+      "until": "until {{date}}",
+      "left": "{{service}}: {{count}} left"
+    },
+    "view": {
+      "label": "View",
+      "staff": "Staff",
+      "member": "Member"
     }
   },
   "errors": {

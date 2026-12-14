@@ -22,6 +22,7 @@ import { DateField } from '@/components/DateField';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Notice, Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
+import { TrainerHours } from '@/staff/TrainerHours';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Panel = 'none' | 'cancel' | 'freeze';
@@ -130,6 +131,7 @@ export default function MyMembership() {
                 : t('desk.validUntil', { date: endDate })}
         </Text>
         {plan.trainerName && <Text className="font-inter text-sm text-foreground">{t('mobile.myPlan.trainer', { name: plan.trainerName })}</Text>}
+        {plan.trainerGymUserId && <TrainerHours trainerGymUserId={plan.trainerGymUserId} />}
         {committed && plan.commitmentEndsAt && (
           <Text className="font-inter text-sm text-muted-foreground">{t('mobile.myPlan.commitment', { date: formatDate(day(plan.commitmentEndsAt), language) })}</Text>
         )}

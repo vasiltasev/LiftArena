@@ -13,6 +13,7 @@ import { Segmented } from '@/components/Segmented';
 import { reachableStorageUrl } from '@/lib/env';
 import { setLanguage } from '@/lib/i18n';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
+import { useAppView, type AppView } from '@/staff/view';
 import { useTheme, type ThemePreference } from '@/theme/ThemeProvider';
 
 /**
@@ -31,6 +32,7 @@ export default function Profile() {
   const isStaff = (access.data?.roles ?? []).some((role) => role !== 'Member');
   const isTrainer = (access.data?.roles ?? []).includes('Trainer');
   const isProvider = (access.data?.roles ?? []).some((role) => role === 'Trainer' || role === 'Specialist');
+  const appView = useAppView();
 
   const photo = useMutation({
     mutationFn: pickAndUploadPhoto,
@@ -70,6 +72,17 @@ export default function Profile() {
       </View>
       {photo.isError && <ErrorMessage error={photo.error} />}
 
+      {appView.canSwitch && (
+        <Segmented<AppView>
+          label={t('mobile.view.label')}
+          options={[
+            { value: 'staff', label: t('mobile.view.staff') },
+            { value: 'member', label: t('mobile.view.member') },
+          ]}
+          value={appView.view}
+          onChange={appView.setView}
+        />
+      )}
       <Segmented<Language>
         label={t('language.label')}
         options={languageOptions}
