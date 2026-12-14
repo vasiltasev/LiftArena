@@ -262,7 +262,7 @@ internal static class ClassEndpoints
 
     private static async Task<Results<Ok<List<ClassSessionResponse>>, ProblemHttpResult>> ListSessionsAsync(
         DateTimeOffset from, DateTimeOffset to, SchedulingDbContext db, CancellationToken cancellationToken,
-        Guid? locationId = null, Guid? spaceId = null, Guid? classTypeId = null)
+        Guid? locationId = null, Guid? spaceId = null, Guid? classTypeId = null, Guid? trainerGymUserId = null)
     {
         if (to <= from || to - from > TimeSpan.FromDays(MaxRangeDays))
         {
@@ -273,7 +273,8 @@ internal static class ClassEndpoints
             .Where(x => x.StartsAt < to && x.EndsAt > from
                 && (locationId == null || x.LocationId == locationId)
                 && (spaceId == null || x.SpaceId == spaceId)
-                && (classTypeId == null || x.ClassTypeId == classTypeId))
+                && (classTypeId == null || x.ClassTypeId == classTypeId)
+                && (trainerGymUserId == null || x.TrainerGymUserId == trainerGymUserId))
             .OrderBy(x => x.StartsAt).ToListAsync(cancellationToken);
         return TypedResults.Ok(list.Select(ClassSessionResponse.From).ToList());
     }

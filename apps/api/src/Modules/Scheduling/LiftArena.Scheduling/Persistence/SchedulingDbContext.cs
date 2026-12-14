@@ -113,6 +113,7 @@ internal sealed class BookingRestrictionConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("booking_restrictions");
         builder.Property(r => r.Reason).HasMaxLength(200);
+        builder.Property(r => r.LiftReason).HasMaxLength(500);
         builder.HasIndex(r => new { r.GymId, r.GymUserId });
     }
 }

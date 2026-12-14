@@ -47,6 +47,10 @@ internal static class SchedulingErrors
 
     public static readonly Error WaitlistEntryNotFound = Error.NotFound("scheduling.waitlist_entry_not_found", "No such waitlist place.");
 
+    public static readonly Error AttendanceNotOpen = Error.Conflict("scheduling.attendance_not_open", "Attendance can be marked from 30 minutes before the class until a day after it.");
+
+    public static readonly Error RestrictionNotFound = Error.NotFound("scheduling.restriction_not_found", "No such booking block.");
+
     public static readonly Error ImageInvalid = Error.Validation("scheduling.image_invalid", "Upload a PNG, JPEG or WebP image.");
 
     public static readonly Error ImageTooLarge = Error.Validation("scheduling.image_too_large", "The image is too large.");
