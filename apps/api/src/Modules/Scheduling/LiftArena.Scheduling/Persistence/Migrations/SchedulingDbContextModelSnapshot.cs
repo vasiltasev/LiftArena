@@ -23,6 +23,103 @@ namespace LiftArena.Scheduling.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.Appointment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancellation_reason");
+
+                    b.Property<Guid?>("CancelledByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by_gym_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<Guid>("MemberGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_gym_user_id");
+
+                    b.Property<Guid?>("MemberPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_plan_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProviderGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_gym_user_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<DateTimeOffset?>("RespondBy")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("respond_by");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_appointments");
+
+                    b.HasIndex("RespondBy")
+                        .HasDatabaseName("ix_appointments_respond_by")
+                        .HasFilter("status = 'Requested'");
+
+                    b.HasIndex("GymId", "MemberGymUserId", "StartsAt")
+                        .HasDatabaseName("ix_appointments_gym_id_member_gym_user_id_starts_at");
+
+                    b.HasIndex("GymId", "ProviderGymUserId", "StartsAt")
+                        .HasDatabaseName("ix_appointments_gym_id_provider_gym_user_id_starts_at");
+
+                    b.ToTable("appointments", "scheduling");
+                });
+
             modelBuilder.Entity("LiftArena.Scheduling.Domain.BookingRestriction", b =>
                 {
                     b.Property<Guid>("Id")

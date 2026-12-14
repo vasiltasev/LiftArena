@@ -304,15 +304,14 @@ POST   /bookings/{id}/attendance             { attended } from 30 min before to 
 GET    /members/{id}/restrictions            booking blocks, newest first           🛎️🧑‍💼👑
 POST   /restrictions/{id}/lift               { reason } (kept)                      🛎️🧑‍💼👑
 GET    /services/{serviceId}/providers                                              all
-GET    /providers/{gymUserId}/slots?serviceId=&from=&to=                            all
-POST   /appointments                         request or book                        🙋 (idempotent)
+GET    /providers/{gymUserId}/slots?serviceId=&from=&to=   free slots, local dates, max 31 days (calculated)  all
+POST   /appointments                         { serviceId, providerGymUserId, startsAt, notes } request or book  🙋 (idempotent)
 GET    /me/appointments                      as member                              🙋
-GET    /staff/me/appointments                as provider                            🏋️💆
+GET    /appointments?providerGymUserId=&from=&to=   a provider's appointments       provider (own), 🛎️🧑‍💼👑
 POST   /appointments/{id}/approve                                                   provider
-POST   /appointments/{id}/decline                                                   provider
-POST   /appointments/{id}/cancel                                                    member, provider, 🧑‍💼👑
-POST   /appointments/{id}/complete                                                  provider
-POST   /appointments/{id}/no-show                                                   provider
+POST   /appointments/{id}/decline            { reason }                             provider
+POST   /appointments/{id}/cancel             { reason }                             member, provider, 🧑‍💼👑
+POST   /appointments/{id}/finish             { attended } held or missed, after the start  provider, 🧑‍💼👑
 POST   /appointment-series                   recurring request                      🙋
 POST   /appointment-series/{id}/approve                                             provider
 GET    /spaces/{id}/slots?date=              facility slots                         🙋 staff

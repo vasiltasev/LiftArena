@@ -26,4 +26,10 @@ public interface ISchedulingApi
     /// few booked and nobody chose "run anyway" → cancelled, everyone refunded, waitlist cleared. Safe to run repeatedly.
     /// </summary>
     Task CheckMinimumGroupSizesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Appointment requests nobody answered by their deadline (#126) expire and the use goes back to the member's plan.
+    /// Safe to run repeatedly.
+    /// </summary>
+    Task ExpireAppointmentRequestsAsync(CancellationToken cancellationToken);
 }

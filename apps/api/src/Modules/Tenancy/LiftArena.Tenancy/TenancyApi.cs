@@ -221,7 +221,7 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         var s = await gymDb.Settings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? GymSettings.Defaults(gymId);
         return new BookingRules(
             s.BookingOpensDaysBefore, s.BookingClosesMinutesBefore, s.CancellationCutoffHours, s.WaitlistPromotionCutoffHours,
-            s.MinGroupDecisionHours, s.NoShowLimit, s.NoShowWindowDays, s.NoShowBlockDays, s.LateCancelCountsAsNoShow);
+            s.MinGroupDecisionHours, s.NoShowLimit, s.NoShowWindowDays, s.NoShowBlockDays, s.LateCancelCountsAsNoShow, s.AppointmentApprovalTimeoutHours);
     }
 
     public async Task<int> GetPaymentGracePeriodDaysAsync(Guid gymId, CancellationToken cancellationToken)

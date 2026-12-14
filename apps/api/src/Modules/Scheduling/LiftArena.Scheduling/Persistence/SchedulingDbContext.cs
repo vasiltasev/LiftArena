@@ -28,6 +28,8 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
 
     public DbSet<WaitlistEntry> Waitlist => Set<WaitlistEntry>();
 
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -126,5 +128,19 @@ internal sealed class WaitlistEntryConfiguration : IEntityTypeConfiguration<Wait
         builder.HasOne<ClassSession>().WithMany().HasForeignKey(e => e.ClassSessionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(e => new { e.ClassSessionId, e.GymUserId }).IsUnique().HasFilter("status = 'Waiting'"); // one place per person
         builder.HasIndex(e => new { e.ClassSessionId, e.JoinedAt });
+    }
+}
+
+/// <summary>The provider exclusion constraint (btree_gist) is added in the migration's SQL, like the space one.</summary>
+internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointment>
+{
+    public void Configure(EntityTypeBuilder<Appointment> builder)
+    {
+        builder.ToTable("appointments");
+        builder.Property(a => a.Notes).HasMaxLength(500);
+        builder.Property(a => a.CancellationReason).HasMaxLength(500);
+        builder.HasIndex(a => new { a.GymId, a.ProviderGymUserId, a.StartsAt });
+        builder.HasIndex(a => new { a.GymId, a.MemberGymUserId, a.StartsAt });
+        builder.HasIndex(a => a.RespondBy).HasFilter("status = 'Requested'"); // the expiry job
     }
 }

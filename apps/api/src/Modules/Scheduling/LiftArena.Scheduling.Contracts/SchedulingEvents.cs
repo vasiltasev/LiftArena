@@ -29,3 +29,21 @@ public sealed record MemberBlockedFromBooking(Guid RestrictionId, Guid GymUserId
 /// <summary>The minimum group size check ran (#49); the trainer is told either way (Phase 3). Not running → also ClassCancelled.</summary>
 [EventName("scheduling.minimum_group_checked")]
 public sealed record MinimumGroupChecked(Guid ClassSessionId, Guid TrainerGymUserId, int Booked, int Minimum, bool Runs, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>A member asked a provider for an appointment that needs approval (#126); the provider is told (Phase 3).</summary>
+[EventName("scheduling.appointment_requested")]
+public sealed record AppointmentRequested(Guid AppointmentId, Guid ProviderGymUserId, Guid MemberGymUserId, Guid ServiceId, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>An appointment is confirmed: booked instantly, or approved by the provider.</summary>
+[EventName("scheduling.appointment_confirmed")]
+public sealed record AppointmentConfirmed(Guid AppointmentId, Guid ProviderGymUserId, Guid MemberGymUserId, Guid ServiceId, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+[EventName("scheduling.appointment_declined")]
+public sealed record AppointmentDeclined(Guid AppointmentId, Guid ProviderGymUserId, Guid MemberGymUserId, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>A request nobody answered in time; the use went back to the member's plan.</summary>
+[EventName("scheduling.appointment_expired")]
+public sealed record AppointmentExpired(Guid AppointmentId, Guid ProviderGymUserId, Guid MemberGymUserId, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+[EventName("scheduling.appointment_cancelled")]
+public sealed record AppointmentCancelled(Guid AppointmentId, Guid ProviderGymUserId, Guid MemberGymUserId, Guid CancelledByGymUserId, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;

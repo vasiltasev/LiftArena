@@ -229,12 +229,13 @@ public sealed class TrialChecksJob(ITenancyApi tenancy)
     public Task RunAsync(CancellationToken cancellationToken) => tenancy.RunDailyTrialChecksAsync(cancellationToken);
 }
 
-/// <summary>Every 15 minutes: the minimum group size check (#49), then closes finished classes: no-shows and booking blocks (#125).</summary>
+/// <summary>Every 15 minutes: the minimum group size check (#49), then closes finished classes: no-shows and booking blocks (#125); expires unanswered appointment requests (#126).</summary>
 public sealed class ClassAttendanceJob(ISchedulingApi scheduling)
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         await scheduling.CheckMinimumGroupSizesAsync(cancellationToken); // #49: decided a few hours before the start
+        await scheduling.ExpireAppointmentRequestsAsync(cancellationToken); // #126: unanswered requests
         await scheduling.CloseFinishedSessionsAsync(cancellationToken);
     }
 }

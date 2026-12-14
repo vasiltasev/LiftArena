@@ -89,7 +89,8 @@ public sealed record GymAdminSummary(Guid Id, string Slug, string Name, GymStatu
 /// <summary>GymSettings that decide bookings, waitlists and no-show blocks.</summary>
 public sealed record BookingRules(
     int BookingOpensDaysBefore, int BookingClosesMinutesBefore, int CancellationCutoffHours, int WaitlistPromotionCutoffHours,
-    int MinGroupDecisionHours, int NoShowLimit, int NoShowWindowDays, int NoShowBlockDays, bool LateCancelCountsAsNoShow);
+    int MinGroupDecisionHours, int NoShowLimit, int NoShowWindowDays, int NoShowBlockDays, bool LateCancelCountsAsNoShow,
+    int AppointmentApprovalTimeoutHours = 24);
 
 /// <param name="IsBookable">Members may see and book this person.</param>
 public sealed record StaffProfileSummary(Guid GymUserId, Guid UserId, string? Bio, IReadOnlyList<string> Specialties, bool IsBookable);
