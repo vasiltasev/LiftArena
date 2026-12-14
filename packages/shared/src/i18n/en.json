@@ -1131,7 +1131,10 @@
       "class_full": "This class is full.",
       "not_covered": "None of your plans covers this class.",
       "booking_not_found": "This booking doesn't exist (any more).",
-      "booking_not_active": "This booking is already cancelled or over."
+      "booking_not_active": "This booking is already cancelled or over.",
+      "spots_free": "This class has free spots: book it instead.",
+      "already_waiting": "You're already on the waitlist for this class.",
+      "waitlist_entry_not_found": "This waitlist place doesn't exist (any more)."
     }
   },
   "subscription": {

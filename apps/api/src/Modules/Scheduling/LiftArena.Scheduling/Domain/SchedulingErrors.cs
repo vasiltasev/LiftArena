@@ -41,6 +41,12 @@ internal static class SchedulingErrors
 
     public static readonly Error BookingNotActive = Error.Conflict("scheduling.booking_not_active", "This booking is already cancelled or over.");
 
+    public static readonly Error SpotsFree = Error.Conflict("scheduling.spots_free", "This class has free spots: book it instead.");
+
+    public static readonly Error AlreadyWaiting = Error.Conflict("scheduling.already_waiting", "You're already on the waitlist for this class.");
+
+    public static readonly Error WaitlistEntryNotFound = Error.NotFound("scheduling.waitlist_entry_not_found", "No such waitlist place.");
+
     public static readonly Error ImageInvalid = Error.Validation("scheduling.image_invalid", "Upload a PNG, JPEG or WebP image.");
 
     public static readonly Error ImageTooLarge = Error.Validation("scheduling.image_too_large", "The image is too large.");

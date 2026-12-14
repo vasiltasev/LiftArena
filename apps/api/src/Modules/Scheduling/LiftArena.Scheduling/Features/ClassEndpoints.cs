@@ -311,7 +311,8 @@ internal static class ClassEndpoints
     }
 
     private static async Task<Results<Ok<ClassSessionResponse>, ProblemHttpResult>> EditSessionAsync(
-        Guid id, EditSessionRequest request, ITenantContext tenant, SchedulingDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, EditSessionRequest request, ITenantContext tenant, SchedulingDbContext db, ITenancyApi tenancy, IBillingApi billing, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         if (await db.ClassSessions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) is not { } session)
         {
@@ -339,8 +340,15 @@ internal static class ClassEndpoints
             return ValidationProblems.Field("capacity", SchedulingErrors.CapacityBelowBooked);
         }
 
+        var more = request.Capacity > session.Capacity;
         session.Edit(request.TrainerGymUserId, request.Capacity);
         await db.SaveChangesAsync(cancellationToken);
+        if (more)
+        {
+            await Waitlist.FillFreedSpotsAsync(db, tenancy, billing, id, clock.GetUtcNow(), cancellationToken); // new spots go to the waitlist first
+            await db.Entry(session).ReloadAsync(cancellationToken);
+        }
+
         return TypedResults.Ok(ClassSessionResponse.From(session));
     }
 
@@ -368,6 +376,7 @@ internal static class ClassEndpoints
         var bookings = await db.ClassBookings.Where(b => b.ClassSessionId == id && b.Status == BookingStatus.Booked).ToListAsync(cancellationToken);
         bookings.ForEach(b => b.CancelByGym(now));
         session.Cancel(request.Reason, now, [.. bookings.Select(b => b.GymUserId)]);
+        await Waitlist.ExpireAsync(db, id, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await BookingEndpoints.RefundAsync(db, billing, session, bookings, now, cancellationToken);
         return TypedResults.Ok(ClassSessionResponse.From(session));

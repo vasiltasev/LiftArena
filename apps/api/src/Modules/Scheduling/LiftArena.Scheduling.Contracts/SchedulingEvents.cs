@@ -13,3 +13,11 @@ public sealed record BookingCancelled(Guid BookingId, Guid ClassSessionId, Guid 
 /// <summary>The gym cancelled a class (#122 / #123): everyone booked is told (urgent notification in Phase 3).</summary>
 [EventName("scheduling.class_cancelled")]
 public sealed record ClassCancelled(Guid ClassSessionId, IReadOnlyList<Guid> BookedGymUserIds, string? Reason, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <param name="Automatic">Booked by the waitlist itself (true) or claimed by the person ("first to claim").</param>
+[EventName("scheduling.waitlist_promoted")]
+public sealed record WaitlistPromoted(Guid EntryId, Guid ClassSessionId, Guid GymUserId, Guid BookingId, bool Automatic, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>A spot opened close to the class (#124): everyone waiting is told, the first to claim it gets it.</summary>
+[EventName("scheduling.spot_open_to_claim")]
+public sealed record SpotOpenToClaim(Guid ClassSessionId, IReadOnlyList<Guid> WaitingGymUserIds, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
