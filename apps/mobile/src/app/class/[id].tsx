@@ -86,7 +86,11 @@ export default function ClassDetail() {
           {s.status === 'Cancelled' && (
             <View className="rounded-lg bg-danger-subtle p-3">
               <Text className="font-inter-semibold text-base text-danger-text">{t('mobile.schedule.cancelledByGym')}</Text>
-              {s.cancellationReason && <Text className="font-inter text-sm text-danger-text">{s.cancellationReason}</Text>}
+              {s.cancellationReason && (
+                <Text className="font-inter text-sm text-danger-text">
+                  {s.cancellationReason === 'MinimumNotReached' ? t('schedule.minimumNotReached') : s.cancellationReason}
+                </Text>
+              )}
             </View>
           )}
           <View className="gap-2">

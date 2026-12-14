@@ -3,7 +3,17 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { getGetClassRosterQueryKey, markAttendance, useGetClassRoster, useGetClassSession, useGetClassTypes, type RosterEntry } from '@liftarena/shared/api';
+import {
+  getGetClassRosterQueryKey,
+  getGetClassSessionQueryKey,
+  markAttendance,
+  runClassAnyway,
+  useGetClassRoster,
+  useGetClassSession,
+  useGetClassTypes,
+  type ClassSessionResponse,
+  type RosterEntry,
+} from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
@@ -29,6 +39,7 @@ export default function Roster() {
   return (
     <Screen title={types.data?.find((c) => c.id === s?.classTypeId)?.name ?? ' '} subtitle={t('mobile.roster.count', { count: shown.length })} back>
       {(roster.isError || session.isError) && <ErrorMessage error={roster.error ?? session.error} onRetry={() => void roster.refetch()} />}
+      {s && s.status === 'Scheduled' && s.minParticipants != null && Date.parse(s.startsAt) > openedAt && <Minimum gymId={gymId} session={s} />}
       <Text className="font-inter text-sm text-muted-foreground">{t(canMark ? 'roster.hint' : 'roster.notYet')}</Text>
       {roster.isSuccess && shown.length === 0 && <Text className="font-inter text-base text-muted-foreground">{t('roster.empty')}</Text>}
       {shown.length > 0 && (
@@ -82,6 +93,35 @@ function Row({ gymId, sessionId, entry, canMark }: { gymId: string; sessionId: s
         )}
       </View>
       {mark.isError && <ErrorMessage error={mark.error} />}
+    </View>
+  );
+}
+
+/** Minimum group size (#49): how many are missing, and "Run anyway" for the class's trainer before the check runs. */
+function Minimum({ gymId, session }: { gymId: string; session: ClassSessionResponse }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const missing = Math.max(0, (session.minParticipants ?? 0) - session.bookedCount);
+  const run = useMutation({
+    mutationFn: () => runClassAnyway(gymId, session.id),
+    meta: { handlesErrors: true },
+    onSuccess: (updated) => queryClient.setQueryData(getGetClassSessionQueryKey(gymId, session.id), updated),
+  });
+  const text = session.runAnyway
+    ? t('schedule.runsAnyway')
+    : session.minCheckedAt || missing === 0
+      ? t('schedule.minimumReached')
+      : t('schedule.minimumMissing', { count: missing });
+
+  return (
+    <View className="gap-3 rounded-lg bg-info-subtle p-3">
+      <Text className="font-inter-medium text-sm text-info-text">{text}</Text>
+      {!session.runAnyway && !session.minCheckedAt && missing > 0 && (
+        <Pressable accessibilityRole="button" disabled={run.isPending} onPress={() => run.mutate()} className="self-start rounded-full border border-strong px-4 py-2">
+          <Text className="font-inter-medium text-sm text-foreground">{t('schedule.runAnyway')}</Text>
+        </Pressable>
+      )}
+      {run.isError && <ErrorMessage error={run.error} />}
     </View>
   );
 }
