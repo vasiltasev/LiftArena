@@ -264,6 +264,47 @@ public class BookingTests(DatabaseFixture fixture)
         (await member.Client.GetAsync(new Uri(w.Url($"members/{member.GymUserId}/restrictions"), UriKind.Relative), Ct)).ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden");
     }
 
+    [Fact]
+    public async Task Classes_below_their_minimum_are_cancelled_at_decision_time_unless_someone_runs_them_anyway()
+    {
+        var w = await WorldAsync(); // MinGroupDecisionHours: 3 (default)
+        var (ana, bojan, sara) = (await w.MemberAsync(), await w.MemberAsync(), await w.MemberAsync());
+        var tooFew = await w.SessionAsync(TimeSpan.FromHours(2), minParticipants: 2);
+        var enough = await w.SessionAsync(TimeSpan.FromHours(2), minParticipants: 2);
+        var keep = await w.SessionAsync(TimeSpan.FromHours(2), minParticipants: 3);
+        var later = await w.SessionAsync(TimeSpan.FromHours(5), minParticipants: 2);
+        (await w.BookAsync(ana, tooFew)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await w.BookAsync(ana, enough)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await w.BookAsync(bojan, enough)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await w.BookAsync(sara, keep)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        (await sara.Client.PostAsync(new Uri(w.Url($"class-sessions/{keep}/run-anyway"), UriKind.Relative), null, Ct))
+            .ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden"); // members can't decide
+        var kept = await w.Trainer.PostAsync(new Uri(w.Url($"class-sessions/{keep}/run-anyway"), UriKind.Relative), null, Ct);
+        (await kept.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("runAnyway").GetBoolean().ShouldBeTrue("the class's own trainer can keep it");
+
+        var scheduling = fixture.Api.Services.CreateScope().ServiceProvider.GetRequiredService<LiftArena.Scheduling.Contracts.ISchedulingApi>();
+        await scheduling.CheckMinimumGroupSizesAsync(Ct);
+        await scheduling.CheckMinimumGroupSizesAsync(Ct); // runs once per class
+
+        async Task<JsonElement> Get(Guid id) => await w.Owner.GetFromJsonAsync<JsonElement>(w.Url($"class-sessions/{id}"), Ct);
+        var cancelled = await Get(tooFew);
+        cancelled.GetProperty("status").GetString().ShouldBe("Cancelled");
+        cancelled.GetProperty("cancellationReason").GetString().ShouldBe("MinimumNotReached");
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.class_bookings WHERE class_session_id = $1 AND status = 'Cancelled'", tooFew)).ShouldBe(1);
+        (await TestData.ScalarAsync<long>(Admin,
+            "SELECT coalesce(sum(u.delta), 0) FROM billing.entitlement_usages u JOIN scheduling.class_bookings b ON b.id = u.reference_id WHERE b.class_session_id = $1", tooFew))
+            .ShouldBe(0, "the class is given back");
+        (await Get(enough)).GetProperty("status").GetString().ShouldBe("Scheduled", "at the minimum it runs");
+        (await Get(keep)).GetProperty("status").GetString().ShouldBe("Scheduled", "run anyway");
+        (await Get(keep)).GetProperty("minCheckedAt").ValueKind.ShouldBe(JsonValueKind.String);
+        (await Get(later)).GetProperty("minCheckedAt").ValueKind.ShouldBe(JsonValueKind.Null, "not decision time yet");
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.outbox_messages WHERE type = 'scheduling.minimum_group_checked' AND tenant_gym_id = $1", w.Gym))
+            .ShouldBe(3, "the trainer hears about every checked class, once");
+        (await w.Trainer.PostAsync(new Uri(w.Url($"class-sessions/{tooFew}/run-anyway"), UriKind.Relative), null, Ct))
+            .ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.session_closed");
+    }
+
     private Task MoveSessionAsync(Guid session, TimeSpan startFromNow) =>
         TestData.ExecuteAsync(Admin,
             "UPDATE scheduling.class_sessions SET starts_at = now() + $2, ends_at = now() + $2 + interval '45 minutes' WHERE id = $1", session, startFromNow);
@@ -310,11 +351,12 @@ public class BookingTests(DatabaseFixture fixture)
             return new Member(person.GymUserId, t.ClientFor(person.UserId));
         }
 
-        public async Task<Guid> SessionAsync(TimeSpan fromNow, int capacity = 12)
+        public async Task<Guid> SessionAsync(TimeSpan fromNow, int capacity = 12, int? minParticipants = null)
         {
             var response = await owner.PostAsJsonAsync(Url("class-sessions"), new
             {
                 classTypeId = classType, spaceId = space, trainerGymUserId = trainer, startsAt = DateTimeOffset.UtcNow.Add(fromNow), durationMinutes = 45, capacity,
+                minParticipants,
             }, t.Ct);
             response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(t.Ct));
             space = await NextSpaceAsync(); // one-offs at overlapping times need their own space

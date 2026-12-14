@@ -54,11 +54,12 @@ internal sealed class ClassScheduleRequestValidator : AbstractValidator<ClassSch
 
 internal sealed record ClassSessionResponse(
     Guid Id, Guid ClassTypeId, Guid LocationId, Guid SpaceId, Guid? ScheduleId, Guid TrainerGymUserId, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
-    int Capacity, int BookedCount, int? MinParticipants, SessionStatus Status, string? CancellationReason, bool IsEdited)
+    int Capacity, int BookedCount, int? MinParticipants, SessionStatus Status, string? CancellationReason, bool IsEdited, bool RunAnyway,
+    DateTimeOffset? MinCheckedAt)
 {
     public static ClassSessionResponse From(ClassSession s) => new(
         s.Id, s.ClassTypeId, s.LocationId, s.SpaceId, s.ScheduleId, s.TrainerGymUserId, s.StartsAt, s.EndsAt, s.Capacity, s.BookedCount,
-        s.MinParticipants, s.Status, s.CancellationReason, s.IsEdited);
+        s.MinParticipants, s.Status, s.CancellationReason, s.IsEdited, s.RunAnyway, s.MinCheckedAt);
 }
 
 internal sealed record OneOffSessionRequest(
@@ -75,11 +76,15 @@ internal sealed class OneOffSessionValidator : AbstractValidator<OneOffSessionRe
 }
 
 /// <summary>One session only: a substitute trainer or a different number of spots.</summary>
-internal sealed record EditSessionRequest(Guid TrainerGymUserId, int Capacity);
+internal sealed record EditSessionRequest(Guid TrainerGymUserId, int Capacity, int? MinParticipants = null);
 
 internal sealed class EditSessionValidator : AbstractValidator<EditSessionRequest>
 {
-    public EditSessionValidator() => RuleFor(r => r.Capacity).InclusiveBetween(1, 1000).WithErrorCode(SchedulingErrors.CapacityInvalid);
+    public EditSessionValidator()
+    {
+        RuleFor(r => r.Capacity).InclusiveBetween(1, 1000).WithErrorCode(SchedulingErrors.CapacityInvalid);
+        RuleFor(r => r.MinParticipants).Must((r, min) => min is null || (min >= 1 && min <= r.Capacity)).WithErrorCode(SchedulingErrors.MinParticipantsInvalid);
+    }
 }
 
 internal sealed record CancelSessionRequest(string? Reason);
@@ -124,6 +129,9 @@ internal static class ClassEndpoints
             .WithValidation<OneOffSessionRequest>().RequirePermission(Permissions.ScheduleManage).ProducesProblem(StatusCodes.Status409Conflict);
         sessions.MapPut("/{id:guid}", EditSessionAsync).WithName("EditClassSession").WithSummary("Change one session: trainer, spots")
             .WithValidation<EditSessionRequest>().RequirePermission(Permissions.ScheduleManage).ProducesProblem(StatusCodes.Status404NotFound);
+        sessions.MapPost("/{id:guid}/run-anyway", RunAnywayAsync).WithName("RunClassAnyway")
+            .WithSummary("Keep a class even if fewer than the minimum book it (its trainer, Manager, Owner)").RequirePermission(Permissions.GymRead)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         sessions.MapPost("/{id:guid}/cancel", CancelSessionAsync).WithName("CancelClassSession").WithSummary("Cancel one session")
             .WithValidation<CancelSessionRequest>().RequirePermission(Permissions.ScheduleManage)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
@@ -342,7 +350,7 @@ internal static class ClassEndpoints
         }
 
         var more = request.Capacity > session.Capacity;
-        session.Edit(request.TrainerGymUserId, request.Capacity);
+        session.Edit(request.TrainerGymUserId, request.Capacity, request.MinParticipants);
         await db.SaveChangesAsync(cancellationToken);
         if (more)
         {
@@ -373,13 +381,41 @@ internal static class ClassEndpoints
             return SchedulingErrors.SessionClosed.ToProblem();
         }
 
-        // Everyone booked is cancelled for free and gets the class back; the event tells them (urgent notice in Phase 3).
-        var bookings = await db.ClassBookings.Where(b => b.ClassSessionId == id && b.Status == BookingStatus.Booked).ToListAsync(cancellationToken);
+        await CancelWithBookingsAsync(db, billing, session, request.Reason, now, cancellationToken);
+        return TypedResults.Ok(ClassSessionResponse.From(session));
+    }
+
+    /// <summary>
+    /// The gym cancels a class (by hand, or the minimum group size check, #49): everyone booked is cancelled for free and
+    /// gets the class back, the waitlist is cleared, and the event tells them (urgent notice in Phase 3).
+    /// </summary>
+    public static async Task CancelWithBookingsAsync(
+        SchedulingDbContext db, IBillingApi billing, ClassSession session, string? reason, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var bookings = await db.ClassBookings.Where(b => b.ClassSessionId == session.Id && b.Status == BookingStatus.Booked).ToListAsync(cancellationToken);
         bookings.ForEach(b => b.CancelByGym(now));
-        session.Cancel(request.Reason, now, [.. bookings.Select(b => b.GymUserId)]);
-        await Waitlist.ExpireAsync(db, id, cancellationToken);
+        session.Cancel(reason, now, [.. bookings.Select(b => b.GymUserId)]);
+        await Waitlist.ExpireAsync(db, session.Id, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await BookingEndpoints.RefundAsync(db, billing, session, bookings, now, cancellationToken);
+    }
+
+    private static async Task<Results<Ok<ClassSessionResponse>, ProblemHttpResult>> RunAnywayAsync(
+        Guid id, ITenantContext tenant, SchedulingDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        if (await db.ClassSessions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) is not { } session
+            || !(session.TrainerGymUserId == tenant.GymUserId || (tenant.HasPermission(Permissions.ScheduleManage) && tenant.CanActAt(session.LocationId))))
+        {
+            return SchedulingErrors.SessionNotFound.ToProblem();
+        }
+
+        if (session.Status != SessionStatus.Scheduled || session.StartsAt <= clock.GetUtcNow())
+        {
+            return SchedulingErrors.SessionClosed.ToProblem();
+        }
+
+        session.KeepEvenBelowMinimum();
+        await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(ClassSessionResponse.From(session));
     }
 

@@ -1,3 +1,4 @@
+using LiftArena.Billing.Contracts;
 using LiftArena.Scheduling.Contracts;
 using LiftArena.Scheduling.Domain;
 using LiftArena.Scheduling.Features;
@@ -69,6 +70,38 @@ internal sealed partial class SchedulingApi(
             }
         }
     }
+
+    public async Task CheckMinimumGroupSizesAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var gym in await tenancy.GetAllGymsAsync(cancellationToken))
+        {
+            var rules = await tenancy.GetBookingRulesAsync(gym.Id, cancellationToken);
+            var decideBefore = now.AddHours(rules.MinGroupDecisionHours);
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gym.Id);
+            var gymDb = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+            var billing = scope.ServiceProvider.GetRequiredService<IBillingApi>();
+            var due = await gymDb.ClassSessions
+                .Where(s => s.Status == SessionStatus.Scheduled && s.MinCheckedAt == null && s.MinParticipants != null
+                    && s.StartsAt > now && s.StartsAt <= decideBefore)
+                .ToListAsync(cancellationToken);
+            foreach (var session in due)
+            {
+                if (session.CheckMinimum(now))
+                {
+                    await ClassEndpoints.CancelWithBookingsAsync(gymDb, billing, session, MinimumNotReached, now, cancellationToken);
+                }
+                else
+                {
+                    await gymDb.SaveChangesAsync(cancellationToken);
+                }
+            }
+        }
+    }
+
+    /// <summary>Cancellation reason stored on classes the minimum check cancelled; the apps translate it.</summary>
+    public const string MinimumNotReached = "MinimumNotReached";
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Class schedule {ScheduleId}: {Count} sessions skipped, their space is taken")]
     private static partial void LogClashes(ILogger logger, Guid scheduleId, int count);

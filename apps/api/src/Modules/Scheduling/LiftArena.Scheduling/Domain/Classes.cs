@@ -143,6 +143,12 @@ internal sealed class ClassSession : Entity, ITenantScoped
     /// <summary>Changed by hand: template changes no longer replace it.</summary>
     public bool IsEdited { get; private set; }
 
+    /// <summary>Keep the class even below its minimum (#49): its trainer or a manager decided.</summary>
+    public bool RunAnyway { get; private set; }
+
+    /// <summary>When the minimum group size check ran (once per class).</summary>
+    public DateTimeOffset? MinCheckedAt { get; private set; }
+
     public static ClassSession FromSchedule(ClassSchedule s, DateTimeOffset startsAt) => new(s.GymId, s.LocationId, s.ClassTypeId)
     {
         ScheduleId = s.Id,
@@ -166,15 +172,30 @@ internal sealed class ClassSession : Entity, ITenantScoped
             MinParticipants = minParticipants,
         };
 
-    public void Edit(Guid trainer, int capacity)
+    public void Edit(Guid trainer, int capacity, int? minParticipants)
     {
         TrainerGymUserId = trainer;
         Capacity = capacity;
+        MinParticipants = minParticipants;
         IsEdited = true;
     }
 
     /// <summary>A spot opened close to the class: tell everyone waiting that the first to claim it gets it (#124).</summary>
     public void OfferSpot(IReadOnlyList<Guid> waiting, DateTimeOffset now) => Raise(new Contracts.SpotOpenToClaim(Id, waiting, StartsAt, now));
+
+    public void KeepEvenBelowMinimum() => RunAnyway = true;
+
+    /// <summary>
+    /// The minimum group size check (#49) at <c>MinGroupDecisionHours</c> before the start; the trainer hears either way.
+    /// </summary>
+    /// <returns>True when the class must be cancelled (too few booked and nobody chose to run it anyway).</returns>
+    public bool CheckMinimum(DateTimeOffset now)
+    {
+        MinCheckedAt = now;
+        var runs = MinParticipants is not { } min || BookedCount >= min || RunAnyway;
+        Raise(new Contracts.MinimumGroupChecked(Id, TrainerGymUserId, BookedCount, MinParticipants ?? 0, runs, StartsAt, now));
+        return !runs;
+    }
 
     /// <summary>The class is over (#125): bookings still open become no-shows.</summary>
     public void Complete() => Status = SessionStatus.Completed;
