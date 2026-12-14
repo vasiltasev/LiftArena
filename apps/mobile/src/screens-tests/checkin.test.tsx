@@ -22,10 +22,14 @@ const me = on('GET', '/api/v1/me', { status: 200, body: { id: 'u-1', firstName: 
 
 const realNow = Date.now.bind(Date);
 
-/** Moves the phone's clock to `start`, still ticking (a frozen Date.now would also freeze Testing Library's waits). */
+/**
+ * Moves the phone's clock to `start`, still ticking (a frozen Date.now would also freeze Testing Library's waits), but
+ * 10× slower than real time: a busy machine can take over 20 s to run one test, which must not cross into the next
+ * 30-second code window.
+ */
 function setClock(start: number) {
   const began = realNow();
-  jest.spyOn(Date, 'now').mockImplementation(() => start + (realNow() - began));
+  jest.spyOn(Date, 'now').mockImplementation(() => start + Math.floor((realNow() - began) / 10));
 }
 
 beforeAll(setupApi);
@@ -45,7 +49,7 @@ describe('the check-in QR code', () => {
     await renderScreen(<CheckIn />);
 
     expect(await screen.findByText(expected)).toBeOnTheScreen();
-    expect(screen.getByText(/New code in 2[4-6] s/)).toBeOnTheScreen();
+    expect(screen.getByText(/New code in 2[4-6] s/)).toBeOnTheScreen(); // the test clock runs slow, so this stays true while the test runs
     expect(await screen.findByText('Ana Petrova')).toBeOnTheScreen();
     expect(JSON.parse((await SecureStore.getItemAsync('liftarena.checkin.g-1'))!)).toMatchObject({ secret: credential.secret, version: 1 });
   });
