@@ -66,6 +66,8 @@ export const routes: RouteObject[] = [
               { path: 'front-desk', lazy: page(() => import('@/pages/dashboard/front-desk/FrontDeskPage')) },
               { path: 'members', lazy: page(() => import('@/pages/dashboard/members/MembersPage')) },
               { path: 'members/:gymUserId', lazy: page(() => import('@/pages/dashboard/members/MemberDetailPage')) },
+              { path: 'schedule', lazy: page(() => import('@/pages/dashboard/schedule/SchedulePage')) },
+              { path: 'schedule/sessions/:sessionId', lazy: page(() => import('@/pages/dashboard/schedule/SessionPage')) },
               { path: 'catalog', lazy: page(() => import('@/pages/dashboard/catalog/CatalogPage')) },
               {
                 path: 'settings',

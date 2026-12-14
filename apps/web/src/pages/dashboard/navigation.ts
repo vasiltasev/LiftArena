@@ -1,8 +1,8 @@
-import { ConciergeBell, House, Package, Settings, UserCog, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ConciergeBell, House, Package, Settings, UserCog, UserRound, Users, type LucideIcon } from 'lucide-react';
 
 /**
  * Dashboard sidebar (design/screens.md), filtered by what the person may do here (permissions from GET /gyms/{id}/me,
- * #25), so a front desk member doesn't see Settings and a manager doesn't see billing. Items of later phases (Schedule,
+ * #25), so a front desk member doesn't see Settings and a manager doesn't see billing. Items of later phases (
  * Sales, Communication, Analytics, Audit log) join when they're built, instead of leading to empty pages.
  */
 export interface NavItem {
@@ -17,6 +17,7 @@ export const navItems: NavItem[] = [
   { section: null, labelKey: 'nav.home', Icon: House },
   { section: 'front-desk', labelKey: 'nav.frontDesk', Icon: ConciergeBell, permission: 'CheckIns.Scan' },
   { section: 'members', labelKey: 'nav.members', Icon: Users, permission: 'Members.Read' },
+  { section: 'schedule', labelKey: 'nav.schedule', Icon: CalendarDays, permission: 'Schedule.Read' },
   { section: 'catalog', labelKey: 'nav.catalog', Icon: Package, permission: 'Catalog.Read' },
   { section: 'staff', labelKey: 'nav.staff', Icon: UserCog, permission: 'Staff.Read' },
   { section: 'settings', labelKey: 'nav.settings', Icon: Settings, permission: 'Settings.Manage' },
@@ -25,7 +26,6 @@ export const navItems: NavItem[] = [
 
 /** Later sections: not in the menu yet, but a bookmarked link explains itself instead of a 404. Section → label key. */
 export const laterSections: Record<string, string> = {
-  schedule: 'nav.schedule',
   sales: 'nav.sales',
   communication: 'nav.communication',
   analytics: 'nav.analytics',
