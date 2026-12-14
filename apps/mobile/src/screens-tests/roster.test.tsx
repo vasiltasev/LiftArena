@@ -59,4 +59,24 @@ describe('trainer roster', () => {
     expect(await screen.findByRole('button', { name: 'No-show: Ana Petrovska', selected: true })).toBeOnTheScreen();
     expect(marked).toEqual({ attended: false });
   });
+
+  it('lets the trainer run a small class anyway', async () => {
+    let ran = false;
+    const later = { ...session, startsAt: new Date(Date.now() + 26 * 3_600_000).toISOString(), endsAt: new Date(Date.now() + 27 * 3_600_000).toISOString(), minParticipants: 4, bookedCount: 1 };
+    fakeApi(
+      on('GET', '/api/v1/gyms/g-1/class-types', { status: 200, body: [spin] }),
+      on('GET', '/api/v1/gyms/g-1/class-sessions/cs-1', { status: 200, body: later }),
+      on('GET', '/api/v1/gyms/g-1/class-sessions/cs-1/bookings', { status: 200, body: [] }),
+      on('POST', '/api/v1/gyms/g-1/class-sessions/cs-1/run-anyway', () => {
+        ran = true;
+        return { status: 200, body: { ...later, runAnyway: true } };
+      }),
+    );
+    await renderScreen(<Roster />);
+
+    expect(await screen.findByText(/Needs 3 more bookings to reach the minimum/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Run anyway' }));
+    expect(await screen.findByText('Runs even if fewer than the minimum book.')).toBeOnTheScreen();
+    expect(ran).toBe(true);
+  });
 });
