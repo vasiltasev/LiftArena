@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { FacilitiesPanel } from './FacilitiesPanel';
 import { Field, Select } from '@/components/form';
 import { Skeleton } from '@/components/Skeleton';
 import { cn } from 'cn';
@@ -11,12 +12,13 @@ import { WeekCalendar } from './WeekCalendar';
 
 /**
  * Schedule (#122, design/screens.md → Schedule): the week calendar of classes and the repeating class schedules, per
- * location. Appointments and facilities join as their issues are built (#126, #127). The tab is in the URL.
+ * location. Facilities (#127) show who booked each facility on a day. The tab is in the URL.
  */
 export default function SchedulePage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'schedules' ? 'schedules' : 'calendar';
+  const requested = params.get('tab');
+  const tab = requested === 'schedules' || requested === 'facilities' ? requested : 'calendar';
   const [locationId, setLocationId] = useState('');
   const data = useScheduleData(locationId);
   const location = data.location;
@@ -35,7 +37,7 @@ export default function SchedulePage() {
         <>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div role="tablist" aria-label={t('nav.schedule')} className="flex gap-1 border-b">
-              {(['calendar', 'schedules'] as const).map((key) => (
+              {(['calendar', 'schedules', ...(data.access.can('Bookings.Manage') ? (['facilities'] as const) : [])] as const).map((key) => (
                 <button
                   key={key}
                   role="tab"
@@ -64,7 +66,9 @@ export default function SchedulePage() {
             )}
           </div>
           <div role="tabpanel">
-            {tab === 'calendar' ? (
+            {tab === 'facilities' && data.access.can('Bookings.Manage') ? (
+              <FacilitiesPanel key={location.id} gymId={data.gymId} location={location} />
+            ) : tab === 'calendar' ? (
               <WeekCalendar key={location.id} gymId={data.gymId} location={location} spaces={data.spaces} classTypes={data.classTypes} trainerName={data.trainerName} />
             ) : (
               <SchedulesPanel

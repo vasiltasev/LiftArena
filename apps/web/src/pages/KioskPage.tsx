@@ -141,6 +141,7 @@ function Scanning({ stored, onRevoked }: { stored: StoredKiosk; onRevoked: () =>
           {allowed ? (result.person ? t('kiosk.welcomeName', { name: result.person.firstName }) : t('checkin.allowed')) : t('kiosk.notAllowed')}
         </h1>
         {result.denialReason && <p className="max-w-xl text-2xl">{t(`kiosk.reasons.${result.denialReason}`)}</p>}
+        {result.remainingAfter != null && <p className="text-2xl">{t('kiosk.visitsLeft', { count: result.remainingAfter })}</p>}
       </main>
     );
   }
