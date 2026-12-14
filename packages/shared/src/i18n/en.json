@@ -935,6 +935,13 @@
       "waitlistHint": "If a spot opens, the first in line is booked automatically and told. Close to the class, everyone waiting is told and the first to claim it gets it.",
       "waitlistBadge": "Waitlist · {{position}}",
       "waitingPosition": "Your place in line: {{position}}."
+    },
+    "roster": {
+      "myClasses": "My classes",
+      "noClasses": "No classes of yours in the coming days.",
+      "booked": "{{booked}} of {{capacity}} booked",
+      "count_one": "{{count}} booked",
+      "count_other": "{{count}} booked"
     }
   },
   "errors": {

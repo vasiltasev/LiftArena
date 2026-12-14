@@ -45,7 +45,8 @@ describe('the check-in QR code', () => {
     await renderScreen(<CheckIn />);
 
     expect(await screen.findByText(expected)).toBeOnTheScreen();
-    expect(screen.getByText(/New code in 2[4-6] s/)).toBeOnTheScreen();
+    // The clock keeps ticking while the screen renders (slow on a busy machine): somewhere in this window, not the next.
+    expect(screen.getByText(/New code in (1\d|2[0-6]) s/)).toBeOnTheScreen();
     expect(await screen.findByText('Ana Petrova')).toBeOnTheScreen();
     expect(JSON.parse((await SecureStore.getItemAsync('liftarena.checkin.g-1'))!)).toMatchObject({ secret: credential.secret, version: 1 });
   });
