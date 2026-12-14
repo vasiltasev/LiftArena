@@ -285,7 +285,8 @@
     "rulesSections": {
       "general": "Payments and check-in",
       "classes": "Class bookings",
-      "noShows": "No-shows"
+      "noShows": "No-shows",
+      "appointments": "Appointments"
     },
     "bookingOpens": "Booking opens (days before the class)",
     "bookingOpensHint": "How far ahead members can book.",
@@ -303,7 +304,9 @@
     "noShowWindowHint": "Only no-shows in this many past days count.",
     "noShowBlock": "Booking block (days)",
     "noShowBlockHint": "How long the member can't book classes. The front desk can lift a block early.",
-    "lateCancelCounts": "Late cancellations count as no-shows"
+    "lateCancelCounts": "Late cancellations count as no-shows",
+    "approvalTimeout": "Requests expire after (hours)",
+    "approvalTimeoutHint": "For services the provider approves first. Unanswered requests expire then, or at the start if that's sooner, and the member gets the session back."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1417,6 +1420,28 @@
       "NoShow": "No-show",
       "Cancelled": "Cancelled",
       "LateCancelled": "Cancelled late"
+    }
+  },
+  "appointments": {
+    "title": "Appointments",
+    "hint": "The next two weeks. Requests wait for the provider's answer and expire if nobody answers in time.",
+    "empty": "No appointments in the next two weeks.",
+    "approve": "Approve",
+    "decline": "Decline",
+    "cancel": "Cancel",
+    "done": {
+      "approve": "Appointment confirmed.",
+      "decline": "Request declined. The member got the session back.",
+      "cancel": "Appointment cancelled. The member got the session back."
+    },
+    "statuses": {
+      "Requested": "Waiting for an answer",
+      "Confirmed": "Confirmed",
+      "Declined": "Declined",
+      "Expired": "Expired",
+      "Cancelled": "Cancelled",
+      "Completed": "Held",
+      "NoShow": "Missed"
     }
   }
 }

@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useGymAccess } from '@/gym/useGymAccess';
+import { ProviderAppointments } from './ProviderAppointments';
 
 /** Monday first, like the gym's week. */
 const weekdays: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -62,6 +63,9 @@ export default function StaffDetailPage() {
             <ServicesCard gymId={gymId} gymUserId={gymUserId} canEdit={canEdit} />
           </div>
           <AvailabilityCard gymId={gymId} profile={profile.data} canEdit={canEdit} />
+          {(access.can('Bookings.Manage') || access.gymUserId === gymUserId) && (
+            <ProviderAppointments gymId={gymId} gymUserId={gymUserId} isSelf={access.gymUserId === gymUserId} canCancel={access.can('Schedule.Manage')} />
+          )}
         </>
       )}
     </div>

@@ -118,3 +118,40 @@ describe('staff detail', () => {
     });
   });
 });
+
+describe('provider appointments', () => {
+  it('the provider sees their next appointments and answers a request', async () => {
+    const user = userEvent.setup();
+    let approved = false;
+    const startsAt = new Date(Date.now() + 26 * 3_600_000).toISOString();
+    const endsAt = new Date(Date.now() + 27 * 3_600_000).toISOString();
+    const appointment = (status: string) => ({
+      id: 'ap-1', serviceId: 's-pt', serviceName: 'Personal training', locationId: 'loc-1', providerGymUserId: 'gu-marko', memberGymUserId: 'gu-ana',
+      otherFirstName: 'Ana', otherLastName: 'Petrovska', startsAt, endsAt, status, notes: 'Knee rehab', respondBy: startsAt, cancellationReason: null, cancelsFreeUntil: startsAt,
+    });
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+        HttpResponse.json({ gymId, gymUserId: 'gu-marko', roles: ['Trainer'], locationIds: ['loc-1'], permissions: ['Staff.Read', 'Schedule.Read', 'Catalog.Read', 'Gym.Read'], gymReadOnly: false }),
+      ),
+      http.get(api(`/api/v1/gyms/${gymId}/appointments`), ({ request }) => {
+        expect(new URL(request.url).searchParams.get('providerGymUserId')).toBe('gu-marko');
+        return HttpResponse.json([appointment(approved ? 'Confirmed' : 'Requested')]);
+      }),
+      http.post(api(`/api/v1/gyms/${gymId}/appointments/ap-1/approve`), () => {
+        approved = true;
+        return HttpResponse.json(appointment('Confirmed'));
+      }),
+      ...staffApi(),
+    );
+    await renderRoute('/dashboard/staff/gu-marko');
+
+    expect(await screen.findByText('Ana Petrovska')).toBeInTheDocument();
+    expect(screen.getByText('Knee rehab')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for an answer')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve: Ana Petrovska' }));
+    expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+    expect(approved).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Approve: Ana Petrovska' })).not.toBeInTheDocument();
+  });
+});
