@@ -958,7 +958,11 @@
       "claim": "Claim the spot",
       "waitlistHint": "If a spot opens, the first in line is booked automatically and told. Close to the class, everyone waiting is told and the first to claim it gets it.",
       "waitlistBadge": "Waitlist · {{position}}",
-      "waitingPosition": "Your place in line: {{position}}."
+      "waitingPosition": "Your place in line: {{position}}.",
+      "segments": {
+        "classes": "Classes",
+        "appointments": "Appointments"
+      }
     },
     "roster": {
       "myClasses": "My classes",
@@ -966,6 +970,27 @@
       "booked": "{{booked}} of {{capacity}} booked",
       "count_one": "{{count}} booked",
       "count_other": "{{count}} booked"
+    },
+    "appointments": {
+      "title": "Appointments",
+      "noServices": "This gym has no appointments to book yet.",
+      "needsApproval": "The provider confirms your request",
+      "with": "With",
+      "noSlots": "No free times this day. Try another day.",
+      "notes": "Note for the provider (optional)",
+      "book": "Book {{time}}",
+      "request": "Request {{time}}",
+      "confirmed": "Booked. See you then!",
+      "requested": "Request sent. You'll see here when it's confirmed.",
+      "mine": "My appointments",
+      "none": "No appointments yet.",
+      "cancel": "Cancel",
+      "cancelFree": "Free to cancel now.",
+      "cancelLate": "Cancelling now still uses the session.",
+      "providerTitle": "My appointments (provider)",
+      "requests_one": "{{count}} request to answer",
+      "requests_other": "{{count}} requests to answer",
+      "coming": "Coming up"
     }
   },
   "errors": {

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowLeftRight, BadgeCheck, CalendarCheck, Camera, KeyRound, LogOut, Receipt, Smartphone, Trash2, UserRound, UserRoundPen } from 'lucide-react-native';
+import { ArrowLeftRight, BadgeCheck, CalendarCheck, CalendarClock, Camera, KeyRound, LogOut, Receipt, Smartphone, Trash2, UserRound, UserRoundPen } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, Text, View } from 'react-native';
 import { getGetMeQueryKey, useGetMe, useGetMyGymAccess } from '@liftarena/shared/api';
@@ -30,6 +30,7 @@ export default function Profile() {
   const access = useGetMyGymAccess(gym?.id ?? '', { query: { enabled: Boolean(gym) } });
   const isStaff = (access.data?.roles ?? []).some((role) => role !== 'Member');
   const isTrainer = (access.data?.roles ?? []).includes('Trainer');
+  const isProvider = (access.data?.roles ?? []).some((role) => role === 'Trainer' || role === 'Specialist');
 
   const photo = useMutation({
     mutationFn: pickAndUploadPhoto,
@@ -80,6 +81,7 @@ export default function Profile() {
       <View className="overflow-hidden rounded-lg border border-border bg-surface">
         {isStaff && <ListRow icon={<BadgeCheck size={20} color={iconColor} />} label={t('mobile.staff.entry')} onPress={() => router.push('/staff/profile')} />}
         {isTrainer && <ListRow icon={<CalendarCheck size={20} color={iconColor} />} label={t('mobile.roster.myClasses')} onPress={() => router.push('/staff/classes')} />}
+        {isProvider && <ListRow icon={<CalendarClock size={20} color={iconColor} />} label={t('mobile.appointments.providerTitle')} onPress={() => router.push('/staff/appointments')} />}
         <ListRow icon={<UserRoundPen size={20} color={iconColor} />} label={t('account.details')} onPress={() => router.push('/account/details')} />
         <ListRow icon={<Receipt size={20} color={iconColor} />} label={t('mobile.payments.title')} onPress={() => router.push('/account/payments')} />
         <ListRow icon={<Smartphone size={20} color={iconColor} />} label={t('account.devices')} onPress={() => router.push('/account/devices')} />
