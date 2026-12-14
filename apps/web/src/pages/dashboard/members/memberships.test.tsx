@@ -344,3 +344,38 @@ describe('semi-personal at the desk', () => {
     await waitFor(() => expect(body).toEqual({ planId: 'p-3', method: 'Cash', startsOn: null, trainerGymUserId: 'gu-t2' }));
   });
 });
+
+describe('booking blocks', () => {
+  it('shows an active block and lifts it with a reason', async () => {
+    const user = userEvent.setup();
+    let lifted: unknown = null;
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+        HttpResponse.json({ gymId, gymUserId: 'gu-desk', roles: ['FrontDesk'], locationIds: [], permissions: ['Members.Read', 'Bookings.Manage', 'Catalog.Read'], gymReadOnly: false }),
+      ),
+      http.get(api(`/api/v1/gyms/${gymId}/members/gu-1/restrictions`), () =>
+        HttpResponse.json(
+          lifted
+            ? []
+            : [{ id: 'r-1', reason: 'NoShows', startsAt: '2026-12-10T10:00:00Z', endsAt: '2026-12-17T10:00:00Z', active: true, liftedAt: null, liftedByGymUserId: null, liftReason: null }],
+        ),
+      ),
+      http.post(api(`/api/v1/gyms/${gymId}/restrictions/r-1/lift`), async ({ request }) => {
+        lifted = await request.json();
+        return HttpResponse.json({ id: 'r-1', reason: 'NoShows', startsAt: '2026-12-10T10:00:00Z', endsAt: '2026-12-17T10:00:00Z', active: false, liftedAt: '2026-12-11T10:00:00Z', liftedByGymUserId: 'gu-desk', liftReason: 'Was ill' });
+      }),
+      ...base(),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/members/gu-1');
+
+    expect(await screen.findByText(/Can't book classes until .*too many no-shows/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lift block' }));
+    expect(screen.getByRole('button', { name: 'Lift block' })).toBeDisabled(); // a reason is required
+    await user.type(screen.getByLabelText('Reason (kept with the block)'), 'Was ill');
+    await user.click(screen.getByRole('button', { name: 'Lift block' }));
+    await waitFor(() => expect(lifted).toEqual({ reason: 'Was ill' }));
+    await waitFor(() => expect(screen.queryByText(/Can't book classes/)).not.toBeInTheDocument());
+  });
+});

@@ -31,7 +31,7 @@ function scheduleApi(extra: Parameters<typeof server.use> = [], sessions: ClassS
   return [
     ...extra,
     http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
-      HttpResponse.json({ gymId, gymUserId: 'gu-owner', roles: ['Owner'], locationIds: [], gymReadOnly: false, permissions: ['Schedule.Read', 'Schedule.Manage', 'Staff.Read', 'Catalog.Read'] }),
+      HttpResponse.json({ gymId, gymUserId: 'gu-owner', roles: ['Owner'], locationIds: [], gymReadOnly: false, permissions: ['Schedule.Read', 'Schedule.Manage', 'Staff.Read', 'Catalog.Read', 'Bookings.Manage'] }),
     ),
     http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([location])),
     http.get(api(`/api/v1/gyms/${gymId}/locations/loc-1/spaces`), () => HttpResponse.json([space('sp-a', 'Studio A'), space('sp-b', 'Studio B')])),
@@ -40,6 +40,7 @@ function scheduleApi(extra: Parameters<typeof server.use> = [], sessions: ClassS
     http.get(api(`/api/v1/gyms/${gymId}/class-sessions`), () => HttpResponse.json(sessions)),
     http.get(api(`/api/v1/gyms/${gymId}/class-sessions/cs-1`), () => HttpResponse.json(sessions[0])),
     http.get(api(`/api/v1/gyms/${gymId}/class-schedules`), () => HttpResponse.json([schedule])),
+    http.get(api(`/api/v1/gyms/${gymId}/class-sessions/cs-1/bookings`), () => HttpResponse.json([])),
     ...accountApi(),
   ];
 }
@@ -155,5 +156,40 @@ describe('schedule', () => {
     expect(await screen.findByText('Reason: Trainer ill')).toBeInTheDocument();
     expect(sent.cancel).toEqual({ reason: 'Trainer ill' });
     expect(screen.queryByRole('button', { name: 'Cancel this class' })).not.toBeInTheDocument(); // cancelled: nothing to change
+  });
+});
+
+describe('class roster', () => {
+  it('marks who came once the class is about to start', async () => {
+    const user = userEvent.setup();
+    let marked: unknown = null;
+    const started = new Date(Date.now() - 10 * 60_000).toISOString();
+    const ended = new Date(Date.now() + 35 * 60_000).toISOString();
+    signedIn();
+    server.use(
+      ...scheduleApi(
+        [
+          http.get(api(`/api/v1/gyms/${gymId}/class-sessions/cs-1/bookings`), () =>
+            HttpResponse.json([
+              { bookingId: 'b-1', gymUserId: 'gu-1', firstName: 'Ana', lastName: 'Petrovska', status: marked ? 'NoShow' : 'Booked', bookedAt: started },
+              { bookingId: 'b-2', gymUserId: 'gu-2', firstName: 'Bojan', lastName: 'Trajkovski', status: 'Attended', bookedAt: started },
+              { bookingId: 'b-3', gymUserId: 'gu-3', firstName: 'Sara', lastName: 'Nikolova', status: 'Cancelled', bookedAt: started },
+            ]),
+          ),
+          http.post(api(`/api/v1/gyms/${gymId}/bookings/b-1/attendance`), async ({ request }) => {
+            marked = await request.json();
+            return HttpResponse.json({ id: 'b-1', classSessionId: 'cs-1', status: 'NoShow', bookedAt: started, cancelledAt: null, memberPlanId: 'mp-1' });
+          }),
+        ],
+        [session({ startsAt: started, endsAt: ended })],
+      ),
+    );
+    await renderRoute('/dashboard/schedule/sessions/cs-1');
+
+    expect(await screen.findByRole('heading', { name: '2 booked' })).toBeInTheDocument(); // cancelled ones aren't counted
+    expect(screen.getByRole('button', { name: 'Came: Bojan Trajkovski' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'No-show: Ana Petrovska' }));
+    await waitFor(() => expect(marked).toEqual({ attended: false }));
+    expect(await screen.findAllByText('No-show')).not.toHaveLength(0);
   });
 });
