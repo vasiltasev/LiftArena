@@ -291,9 +291,10 @@ POST   /class-sessions                       one-off class                      
 PUT    /class-sessions/{id}                  substitute trainer, capacity (marks it edited) 👑🧑‍💼
 POST   /class-sessions/{id}/cancel                                                  👑🧑‍💼
 POST   /class-sessions/{id}/run-anyway       skip the minimum group size check      🏋️ (own class), 🧑‍💼👑
-POST   /class-sessions/{id}/bookings         book                                   🙋 (idempotent)
-POST   /bookings/{id}/cancel                                                        booker, 🛎️🧑‍💼👑
-GET    /me/bookings                                                                 🙋
+POST   /class-sessions/{id}/bookings         book (atomic spot; 409 class_full / not_covered+reason / booking_blocked+until) 🙋 (idempotent)
+GET    /class-sessions/{id}/bookings         who booked                             🛎️🧑‍💼👑
+POST   /bookings/{id}/cancel                 before cutoff free + refund, after = LateCancelled booker, 🛎️🧑‍💼👑
+GET    /me/bookings                          from a day ago on, with class + space   🙋
 POST   /class-sessions/{id}/waitlist         join                                   🙋
 DELETE /waitlist/{id}                        leave                                  🙋
 POST   /waitlist/{id}/claim                  "first to claim" spot                  🙋

@@ -37,6 +37,9 @@ public interface ITenancyApi
     /// <summary>The gym's look for emails: name, primary colour and public logo address. Null if the gym doesn't exist.</summary>
     Task<GymBrandingSummary?> GetBrandingAsync(Guid gymId, CancellationToken cancellationToken);
 
+    /// <summary>The gym's booking rules (settings or their defaults), for Scheduling (#123 onwards).</summary>
+    Task<BookingRules> GetBookingRulesAsync(Guid gymId, CancellationToken cancellationToken);
+
     /// <summary>The gym's active trainers and how many semi-personal members each takes on (#37).</summary>
     Task<IReadOnlyList<TrainerSummary>> GetTrainersAsync(Guid gymId, CancellationToken cancellationToken);
 
@@ -83,6 +86,11 @@ public sealed record GymUsage(int ActiveLocations, int ActiveMembers);
 public sealed record GymAdminSummary(Guid Id, string Slug, string Name, GymStatus Status, DateTimeOffset? TrialEndsAt, DateTimeOffset? PaidUntil, DateTimeOffset CreatedAt);
 
 /// <param name="MaxSemiPersonalClients">The trainer's limit of semi-personal members at a time (staff profile, default 15).</param>
+/// <summary>GymSettings that decide bookings, waitlists and no-show blocks.</summary>
+public sealed record BookingRules(
+    int BookingOpensDaysBefore, int BookingClosesMinutesBefore, int CancellationCutoffHours, int WaitlistPromotionCutoffHours,
+    int MinGroupDecisionHours, int NoShowLimit, int NoShowWindowDays, int NoShowBlockDays, bool LateCancelCountsAsNoShow);
+
 /// <param name="IsBookable">Members may see and book this person.</param>
 public sealed record StaffProfileSummary(Guid GymUserId, Guid UserId, string? Bio, IReadOnlyList<string> Specialties, bool IsBookable);
 

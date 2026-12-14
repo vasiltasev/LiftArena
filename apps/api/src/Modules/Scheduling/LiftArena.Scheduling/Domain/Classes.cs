@@ -173,11 +173,13 @@ internal sealed class ClassSession : Entity, ITenantScoped
         IsEdited = true;
     }
 
-    public void Cancel(string? reason, DateTimeOffset now)
+    /// <param name="booked">The people booked, told by the event.</param>
+    public void Cancel(string? reason, DateTimeOffset now, IReadOnlyList<Guid> booked)
     {
         Status = SessionStatus.Cancelled;
         CancellationReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         CancelledAt = now;
+        Raise(new Contracts.ClassCancelled(Id, booked, CancellationReason, StartsAt, now));
     }
 }
 

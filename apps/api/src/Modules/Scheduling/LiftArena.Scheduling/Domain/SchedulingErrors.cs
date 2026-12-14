@@ -24,6 +24,23 @@ internal static class SchedulingErrors
     /// <summary>Another class uses the space then (the extension "at" says when).</summary>
     public static readonly Error SpaceTaken = Error.Conflict("scheduling.space_taken", "Another class uses this space at that time.");
 
+    public static readonly Error BookingNotOpen = Error.Conflict("scheduling.booking_not_open", "Booking for this class isn't open yet.");
+
+    public static readonly Error BookingClosed = Error.Conflict("scheduling.booking_closed", "Booking for this class has closed.");
+
+    public static readonly Error BookingBlocked = Error.Conflict("scheduling.booking_blocked", "You can't book classes right now.");
+
+    public static readonly Error AlreadyBooked = Error.Conflict("scheduling.already_booked", "You're already booked for this class.");
+
+    public static readonly Error ClassFull = Error.Conflict("scheduling.class_full", "This class is full.");
+
+    /// <summary>No plan covers this class now (the extension "reason" says why, as in check-in).</summary>
+    public static readonly Error NotCovered = Error.Conflict("scheduling.not_covered", "None of your plans covers this class.");
+
+    public static readonly Error BookingNotFound = Error.NotFound("scheduling.booking_not_found", "No such booking.");
+
+    public static readonly Error BookingNotActive = Error.Conflict("scheduling.booking_not_active", "This booking is already cancelled or over.");
+
     public static readonly Error ImageInvalid = Error.Validation("scheduling.image_invalid", "Upload a PNG, JPEG or WebP image.");
 
     public static readonly Error ImageTooLarge = Error.Validation("scheduling.image_too_large", "The image is too large.");
