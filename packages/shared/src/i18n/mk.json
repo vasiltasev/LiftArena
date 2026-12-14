@@ -897,6 +897,38 @@
       "day": "Ден",
       "addToWeek": "Додај во мојата недела",
       "removeHours": "Отстрани {{day}} {{from}}–{{to}}"
+    },
+    "schedule": {
+      "myBookings": "Мои резервации",
+      "allClasses": "Сите часови",
+      "noClasses": "Нема часови овој ден.",
+      "cancelled": "Откажан",
+      "booked": "Резервирано",
+      "full": "Полно",
+      "needsMore_one": "Треба уште {{count}}",
+      "needsMore_other": "Требаат уште {{count}}",
+      "left_one": "уште {{count}}",
+      "left_other": "уште {{count}}",
+      "cancelledByGym": "Откажан од салата",
+      "spotsLeft_one": "Уште {{count}} место од {{capacity}}",
+      "spotsLeft_other": "Уште {{count}} места од {{capacity}}",
+      "uses": "Користи еден од вашите „{{service}}“",
+      "needsMoreLong_one": "Треба уште {{count}} човек за да се одржи. Ако се резервираат премалку, салата го откажува и часот ви се враќа.",
+      "needsMoreLong_other": "Требаат уште {{count}} луѓе за да се одржи. Ако се резервираат премалку, салата го откажува и часот ви се враќа.",
+      "youAreBooked": "Резервирани сте.",
+      "freeUntil": "Бесплатно откажување до {{time}}. Потоа часот останува искористен.",
+      "lateNow": "Откажувањето сега е доцно: часот останува искористен.",
+      "cancelBooking": "Откажи ја резервацијата",
+      "book": "Резервирај",
+      "noBookings": "Нема резервирани идни часови.",
+      "history": "Претходни и откажани",
+      "statuses": {
+        "Booked": "Резервирано",
+        "Cancelled": "Откажано",
+        "LateCancelled": "Доцно откажано",
+        "Attended": "Присутен",
+        "NoShow": "Не дојде"
+      }
     }
   },
   "errors": {

@@ -897,6 +897,38 @@
       "day": "Day",
       "addToWeek": "Add to my week",
       "removeHours": "Remove {{day}} {{from}}–{{to}}"
+    },
+    "schedule": {
+      "myBookings": "My bookings",
+      "allClasses": "All classes",
+      "noClasses": "No classes this day.",
+      "cancelled": "Cancelled",
+      "booked": "Booked",
+      "full": "Full",
+      "needsMore_one": "Needs {{count}} more",
+      "needsMore_other": "Needs {{count}} more",
+      "left_one": "{{count}} left",
+      "left_other": "{{count}} left",
+      "cancelledByGym": "Cancelled by the gym",
+      "spotsLeft_one": "{{count}} spot left of {{capacity}}",
+      "spotsLeft_other": "{{count}} spots left of {{capacity}}",
+      "uses": "Uses one of your “{{service}}”",
+      "needsMoreLong_one": "Needs {{count}} more person to run. If too few book, the gym cancels it and you get the class back.",
+      "needsMoreLong_other": "Needs {{count}} more people to run. If too few book, the gym cancels it and you get the class back.",
+      "youAreBooked": "You're booked.",
+      "freeUntil": "Free cancellation until {{time}}. After that the class stays used.",
+      "lateNow": "Cancelling now is late: the class stays used.",
+      "cancelBooking": "Cancel my booking",
+      "book": "Book this class",
+      "noBookings": "No coming classes booked.",
+      "history": "Earlier and cancelled",
+      "statuses": {
+        "Booked": "Booked",
+        "Cancelled": "Cancelled",
+        "LateCancelled": "Cancelled late",
+        "Attended": "Attended",
+        "NoShow": "Didn't come"
+      }
     }
   },
   "errors": {
