@@ -213,6 +213,17 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return saved ?? GymSettings.Defaults(gymId).AutoCheckoutMinutes;
     }
 
+    public async Task<BookingRules> GetBookingRulesAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var s = await gymDb.Settings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? GymSettings.Defaults(gymId);
+        return new BookingRules(
+            s.BookingOpensDaysBefore, s.BookingClosesMinutesBefore, s.CancellationCutoffHours, s.WaitlistPromotionCutoffHours,
+            s.MinGroupDecisionHours, s.NoShowLimit, s.NoShowWindowDays, s.NoShowBlockDays, s.LateCancelCountsAsNoShow);
+    }
+
     public async Task<int> GetPaymentGracePeriodDaysAsync(Guid gymId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();

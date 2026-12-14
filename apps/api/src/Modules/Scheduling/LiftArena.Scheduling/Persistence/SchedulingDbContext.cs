@@ -22,6 +22,10 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
 
     public DbSet<ClassSession> ClassSessions => Set<ClassSession>();
 
+    public DbSet<ClassBooking> ClassBookings => Set<ClassBooking>();
+
+    public DbSet<BookingRestriction> BookingRestrictions => Set<BookingRestriction>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -86,5 +90,27 @@ internal sealed class ClassSessionConfiguration : IEntityTypeConfiguration<Class
         builder.Property(s => s.CancellationReason).HasMaxLength(500);
         builder.HasIndex(s => new { s.ScheduleId, s.StartsAt }).IsUnique().HasFilter("schedule_id IS NOT NULL"); // the job may run twice
         builder.HasIndex(s => new { s.GymId, s.LocationId, s.StartsAt });
+    }
+}
+
+internal sealed class ClassBookingConfiguration : IEntityTypeConfiguration<ClassBooking>
+{
+    public void Configure(EntityTypeBuilder<ClassBooking> builder)
+    {
+        builder.ToTable("class_bookings");
+        builder.HasOne<ClassSession>().WithMany().HasForeignKey(b => b.ClassSessionId).OnDelete(DeleteBehavior.Restrict);
+        // One active booking per person per class; cancelled ones don't count, so booking again after cancelling works.
+        builder.HasIndex(b => new { b.ClassSessionId, b.GymUserId }).IsUnique().HasFilter("status = 'Booked'");
+        builder.HasIndex(b => new { b.GymId, b.GymUserId });
+    }
+}
+
+internal sealed class BookingRestrictionConfiguration : IEntityTypeConfiguration<BookingRestriction>
+{
+    public void Configure(EntityTypeBuilder<BookingRestriction> builder)
+    {
+        builder.ToTable("booking_restrictions");
+        builder.Property(r => r.Reason).HasMaxLength(200);
+        builder.HasIndex(r => new { r.GymId, r.GymUserId });
     }
 }

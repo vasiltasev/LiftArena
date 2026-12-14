@@ -1091,7 +1091,15 @@
       "space_invalid": "Choose an active space at an open location.",
       "capacity_over_space": "More spots than the space holds.",
       "capacity_below_booked": "Fewer spots than people already booked.",
-      "trainer_invalid": "Choose an active trainer."
+      "trainer_invalid": "Choose an active trainer.",
+      "booking_not_open": "Booking for this class isn't open yet.",
+      "booking_closed": "Booking for this class has closed.",
+      "booking_blocked": "You can't book classes right now.",
+      "already_booked": "You're already booked for this class.",
+      "class_full": "This class is full.",
+      "not_covered": "None of your plans covers this class.",
+      "booking_not_found": "This booking doesn't exist (any more).",
+      "booking_not_active": "This booking is already cancelled or over."
     }
   },
   "subscription": {

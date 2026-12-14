@@ -76,6 +76,12 @@ public static class Permissions
 
     /// <summary>Changing spaces and class types (#120): Owners and Managers (spaces only at a Manager's own locations).</summary>
     public const string ScheduleManage = "Schedule.Manage";
+
+    /// <summary>Booking and cancelling one's own classes, and seeing one's bookings (#123): everyone at the gym.</summary>
+    public const string BookingsOwn = "Bookings.Own";
+
+    /// <summary>Who booked a class, and cancelling someone's booking (#123): the desk, Managers, Owners.</summary>
+    public const string BookingsManage = "Bookings.Manage";
 }
 
 public static class RolePermissions
@@ -119,6 +125,8 @@ public static class RolePermissions
         [Permissions.BillingManage] = OwnerOnly,
         [Permissions.ScheduleRead] = Everyone,
         [Permissions.ScheduleManage] = Management,
+        [Permissions.BookingsOwn] = Everyone,
+        [Permissions.BookingsManage] = Desk,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every permission name (for tests and documentation).</summary>

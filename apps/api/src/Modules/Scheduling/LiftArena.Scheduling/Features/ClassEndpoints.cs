@@ -1,4 +1,5 @@
 using FluentValidation;
+using LiftArena.Billing.Contracts;
 using LiftArena.Scheduling.Domain;
 using LiftArena.Scheduling.Persistence;
 using LiftArena.SharedKernel.Authorization;
@@ -344,7 +345,8 @@ internal static class ClassEndpoints
     }
 
     private static async Task<Results<Ok<ClassSessionResponse>, ProblemHttpResult>> CancelSessionAsync(
-        Guid id, CancelSessionRequest request, ITenantContext tenant, SchedulingDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, CancelSessionRequest request, ITenantContext tenant, SchedulingDbContext db, IBillingApi billing, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         if (await db.ClassSessions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) is not { } session)
         {
@@ -362,9 +364,12 @@ internal static class ClassEndpoints
             return SchedulingErrors.SessionClosed.ToProblem();
         }
 
-        // Bookings, refunds of used classes and the "class cancelled" notice join with booking (#123) and Phase 3.
-        session.Cancel(request.Reason, now);
+        // Everyone booked is cancelled for free and gets the class back; the event tells them (urgent notice in Phase 3).
+        var bookings = await db.ClassBookings.Where(b => b.ClassSessionId == id && b.Status == BookingStatus.Booked).ToListAsync(cancellationToken);
+        bookings.ForEach(b => b.CancelByGym(now));
+        session.Cancel(request.Reason, now, [.. bookings.Select(b => b.GymUserId)]);
         await db.SaveChangesAsync(cancellationToken);
+        await BookingEndpoints.RefundAsync(db, billing, session, bookings, now, cancellationToken);
         return TypedResults.Ok(ClassSessionResponse.From(session));
     }
 
