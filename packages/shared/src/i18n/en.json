@@ -269,7 +269,6 @@
     "autoCheckout": "A check-in counts as \"in the gym\" for (minutes)",
     "autoCheckoutHint": "Members only scan when they arrive. This sets how long they count towards the live occupancy.",
     "showOccupancy": "Show members how many people are in the gym",
-    "rulesLater": "Booking, cancellation and no-show rules appear here once class scheduling is available.",
     "number": "Enter a whole number.",
     "images": "Logo and photo",
     "imagesHint": "Shown on your public page, in the app and in emails. PNG, JPEG or WebP.",
@@ -282,7 +281,29 @@
     "replaceImage": "Replace",
     "removeImage": "Remove",
     "viewPublicPage": "View public page",
-    "printPoster": "Print QR poster"
+    "printPoster": "Print QR poster",
+    "rulesSections": {
+      "general": "Payments and check-in",
+      "classes": "Class bookings",
+      "noShows": "No-shows"
+    },
+    "bookingOpens": "Booking opens (days before the class)",
+    "bookingOpensHint": "How far ahead members can book.",
+    "bookingCloses": "Booking closes (minutes before the class)",
+    "bookingClosesHint": "0 = until the class starts.",
+    "cancelCutoff": "Free cancellation until (hours before)",
+    "cancelCutoffHint": "Later cancellations keep the class used and can count as a no-show.",
+    "waitlistCutoff": "Automatic waitlist booking until (hours before)",
+    "waitlistCutoffHint": "After this, a freed spot goes to whoever on the waitlist claims it first.",
+    "minGroupDecision": "Minimum group size decided (hours before)",
+    "minGroupDecisionHint": "Classes with a minimum that too few people booked are cancelled automatically at this point, and everyone gets the class back.",
+    "noShowLimit": "No-shows before a booking block",
+    "noShowLimitHint": "Counted within the period below; earlier blocks wipe the slate.",
+    "noShowWindow": "Counted over (days)",
+    "noShowWindowHint": "Only no-shows in this many past days count.",
+    "noShowBlock": "Booking block (days)",
+    "noShowBlockHint": "How long the member can't book classes. The front desk can lift a block early.",
+    "lateCancelCounts": "Late cancellations count as no-shows"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1354,7 +1375,14 @@
     "cancelClass": "Cancel this class",
     "cancelReasonLabel": "Reason (members will see it)",
     "cancelWarning": "Once booking is built, everyone booked is told and gets their class back.",
-    "cancelConfirm": "Cancel the class"
+    "cancelConfirm": "Cancel the class",
+    "minimumNotReached": "Cancelled automatically: fewer people booked than the minimum. Everyone got the class back.",
+    "minimumMissing_one": "Needs {{count}} more booking to reach the minimum, or it's cancelled automatically before the start.",
+    "minimumMissing_other": "Needs {{count}} more bookings to reach the minimum, or it's cancelled automatically before the start.",
+    "minimumReached": "Enough people booked: the class runs.",
+    "runsAnyway": "Runs even if fewer than the minimum book.",
+    "runAnyway": "Run anyway",
+    "runsAnywayToast": "The class will run."
   },
   "restrictions": {
     "title": "Booking blocks",
