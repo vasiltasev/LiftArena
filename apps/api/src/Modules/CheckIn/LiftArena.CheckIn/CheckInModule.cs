@@ -22,6 +22,7 @@ public static class CheckInModule
 
         services.AddModuleDbContext<CheckInDbContext>(CheckInDbContext.SchemaName);
         services.AddScoped<CheckInGate>();
+        services.AddScoped<Contracts.ICheckInApi, CheckInApi>();
         services.AddValidatorsFromAssembly(typeof(CheckInModule).Assembly, includeInternalTypes: true);
         return services;
     }

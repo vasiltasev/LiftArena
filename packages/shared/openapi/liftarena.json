@@ -2644,6 +2644,115 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/trainers/me/members": {
+      "get": {
+        "tags": [
+          "Memberships"
+        ],
+        "summary": "Members assigned to me now, people in the gym first (trainers)",
+        "operationId": "GetMyMembers",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyMemberResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/trainers/me/members/{gymUserId}/plans": {
+      "get": {
+        "tags": [
+          "Memberships"
+        ],
+        "summary": "An assigned member's plans and what's left (their trainer)",
+        "operationId": "GetMyMemberPlans",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gymUserId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberPlanResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/subscription": {
       "get": {
         "tags": [
@@ -13863,6 +13972,53 @@
           }
         }
       },
+      "MyMemberResponse": {
+        "required": [
+          "gymUserId",
+          "firstName",
+          "lastName",
+          "photoUrl",
+          "type",
+          "planName",
+          "inGymSince"
+        ],
+        "type": "object",
+        "properties": {
+          "gymUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TrainerAssignmentType"
+          },
+          "planName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inGymSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "MyPaymentsResponse": {
         "required": [
           "items"
@@ -16034,6 +16190,12 @@
             "format": "date-time"
           }
         }
+      },
+      "TrainerAssignmentType": {
+        "enum": [
+          "SemiPersonal",
+          "Personal"
+        ]
       },
       "TrainerResponse": {
         "required": [
