@@ -303,6 +303,7 @@ GET    /class-sessions/{id}/roster           who's booked                       
 POST   /bookings/{id}/attendance             { attended } from 30 min before to a day after 🏋️ (own class), 🛎️🧑‍💼👑
 GET    /members/{id}/restrictions            booking blocks, newest first           🛎️🧑‍💼👑
 POST   /restrictions/{id}/lift               { reason } (kept)                      🛎️🧑‍💼👑
+GET    /appointment-services                 bookable appointment services (with a bookable provider)  all
 GET    /services/{serviceId}/providers                                              all
 GET    /providers/{gymUserId}/slots?serviceId=&from=&to=   free slots, local dates, max 31 days (calculated)  all
 POST   /appointments                         { serviceId, providerGymUserId, startsAt, notes } request or book  🙋 (idempotent)

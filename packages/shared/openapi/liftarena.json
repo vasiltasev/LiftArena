@@ -4088,6 +4088,51 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/appointment-services": {
+      "get": {
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Appointment services members can book: active, with at least one bookable provider",
+        "operationId": "GetAppointmentServices",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfferedServiceResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/services/{serviceId}/providers": {
       "get": {
         "tags": [

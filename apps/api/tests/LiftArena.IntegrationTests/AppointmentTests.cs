@@ -21,6 +21,8 @@ public class AppointmentTests(DatabaseFixture fixture)
     {
         var w = await WorldAsync();
         var (ana, bojan) = (await w.MemberAsync(), await w.MemberAsync());
+        (await ana.Client.GetFromJsonAsync<JsonElement>(w.Url("appointment-services"), Ct)).EnumerateArray().Select(x => x.GetProperty("name").GetString())
+            .ShouldBe(["Massage", "Personal training"], "what members can book");
         var slots = await w.SlotsAsync(ana, w.Massage);
         slots.Count.ShouldBe(12, "08:00–20:00 in 60-minute pieces");
         var first = slots[0];

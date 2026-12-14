@@ -88,6 +88,9 @@ internal static class StaffSchedulingEndpoints
             .WithValidation<SetAvailabilityRequest>().RequirePermission(Permissions.GymRead)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        gym.MapGet("/appointment-services", AppointmentServicesAsync).WithName("GetAppointmentServices").WithTags("Scheduling")
+            .WithSummary("Appointment services members can book: active, with at least one bookable provider").RequirePermission(Permissions.ScheduleRead);
+
         gym.MapGet("/services/{serviceId:guid}/providers", ProvidersAsync).WithName("GetServiceProviders").WithTags("Scheduling")
             .WithSummary("Who members can book for an appointment service").RequirePermission(Permissions.ScheduleRead)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -203,6 +206,18 @@ internal static class StaffSchedulingEndpoints
         }
 
         return TypedResults.Ok(providers.OrderBy(p => p.FirstName, StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.LastName, StringComparer.CurrentCultureIgnoreCase).ToList());
+    }
+
+    private static async Task<Ok<List<OfferedServiceResponse>>> AppointmentServicesAsync(
+        ITenantContext tenant, SchedulingDbContext db, ITenancyApi tenancy, IBillingApi billing, CancellationToken cancellationToken)
+    {
+        var offered = await db.ServiceProviders.AsNoTracking().Select(p => new { p.ServiceId, p.GymUserId }).ToListAsync(cancellationToken);
+        var bookable = (await tenancy.GetStaffProfilesAsync(tenant.GymId!.Value, [.. offered.Select(o => o.GymUserId).Distinct()], cancellationToken))
+            .Where(p => p.IsBookable).Select(p => p.GymUserId).ToHashSet();
+        var withProvider = offered.Where(o => bookable.Contains(o.GymUserId)).Select(o => o.ServiceId).ToHashSet();
+        var services = (await billing.GetServicesAsync(cancellationToken)).Where(s => s is { IsActive: true, Kind: "Appointment" } && withProvider.Contains(s.Id));
+        return TypedResults.Ok(services.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(s => new OfferedServiceResponse(s.Id, s.Name, s.DurationMinutes, s.RequiresApproval)).ToList());
     }
 
     private static async Task<List<OfferedServiceResponse>> OfferedAsync(SchedulingDbContext db, IBillingApi billing, Guid gymUserId, CancellationToken cancellationToken)
