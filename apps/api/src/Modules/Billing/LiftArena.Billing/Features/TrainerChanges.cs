@@ -2,6 +2,7 @@ using FluentValidation;
 using LiftArena.Billing.Domain;
 using LiftArena.Billing.Persistence;
 using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -119,7 +120,7 @@ internal static class TrainerChangeEndpoints
 
     private static async Task<Results<Ok<MemberPlanResponse>, ValidationProblem, ProblemHttpResult>> ReassignAsync(
         Guid id, ReassignTrainerRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock,
-        CancellationToken cancellationToken)
+        IAuditLog audit, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         if (await db.MemberPlans.FirstOrDefaultAsync(m => m.Id == id && m.Status != MemberPlanStatus.Incomplete, cancellationToken) is not { } memberPlan
@@ -156,9 +157,25 @@ internal static class TrainerChangeEndpoints
         current?.End(now);
         db.TrainerAssignments.Add(TrainerAssignment.Reassigned(memberPlan, current?.TrainerGymUserId, trainer.Value, tenant.GymUserId!.Value, request.Reason.Trim(), now));
         memberPlan.ChangeTrainer(trainer.Value);
+        var names = await NamesAsync(tenancy, identity, tenant.GymId!.Value, [.. new[] { current?.TrainerGymUserId, trainer }.OfType<Guid>()], cancellationToken);
+        audit.Record(db, new AuditRecord(
+            AuditActions.TrainerReassigned, nameof(MemberPlan), memberPlan.Id,
+            Before: new { trainer = current is null ? null : names.GetValueOrDefault(current.TrainerGymUserId) },
+            After: new { trainer = names.GetValueOrDefault(trainer.Value) },
+            Reason: request.Reason, SubjectGymUserId: memberPlan.GymUserId));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(await PlanLifecycleEndpoints.ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken));
+    }
+
+    /// <summary>Full names of people at the gym, for audit entries that must stay readable after staff leave.</summary>
+    private static async Task<Dictionary<Guid, string>> NamesAsync(
+        ITenancyApi tenancy, IIdentityApi identity, Guid gymId, List<Guid> gymUserIds, CancellationToken cancellationToken)
+    {
+        var people = await tenancy.GetGymUsersAsync(gymId, gymUserIds, cancellationToken);
+        var contacts = (await identity.GetContactsAsync([.. people.Select(p => p.UserId)], cancellationToken)).ToDictionary(c => c.UserId);
+        return people.Where(p => contacts.ContainsKey(p.UserId))
+            .ToDictionary(p => p.Id, p => $"{contacts[p.UserId].FirstName} {contacts[p.UserId].LastName}".Trim());
     }
 
     /// <summary>The plan's running semi-personal assignment and its planned successor (starting after now), if any.</summary>

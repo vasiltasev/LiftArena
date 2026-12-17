@@ -1,6 +1,7 @@
 using LiftArena.Billing.Contracts;
 using LiftArena.CheckIn.Persistence;
 using LiftArena.Scheduling.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
 using LiftArena.Waivers.Contracts;
@@ -34,6 +35,7 @@ internal sealed class CheckInGate(
     IWaiversApi waivers,
     ISchedulingApi scheduling,
     IOptions<CheckInOptions> options,
+    IAuditLog audit,
     TimeProvider clock)
 {
     public async Task<ScanResult> ScanAsync(string code, Attempt attempt, CancellationToken cancellationToken)
@@ -237,6 +239,15 @@ internal sealed class CheckInGate(
     private async Task<CheckInRecord> SaveAsync(CheckInRecord record, CancellationToken cancellationToken)
     {
         db.CheckIns.Add(record);
+        if (record.Method == CheckInMethod.Manual)
+        {
+            // Checked in by name, not by code (#182): who let whom in, allowed or not.
+            audit.Record(db, new AuditRecord(
+                AuditActions.ManualCheckIn, "CheckIn", record.Id,
+                After: new { result = record.Result, denialReason = record.DenialReason },
+                LocationId: record.LocationId, SubjectGymUserId: record.GymUserId));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return record;
     }

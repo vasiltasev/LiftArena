@@ -1,9 +1,9 @@
-import { CalendarDays, ConciergeBell, House, Package, Settings, UserCog, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ConciergeBell, House, Package, ScrollText, Settings, UserCog, UserRound, Users, type LucideIcon } from 'lucide-react';
 
 /**
  * Dashboard sidebar (design/screens.md), filtered by what the person may do here (permissions from GET /gyms/{id}/me,
  * #25), so a front desk member doesn't see Settings and a manager doesn't see billing. Items of later phases (
- * Sales, Communication, Analytics, Audit log) join when they're built, instead of leading to empty pages.
+ * Sales, Communication, Analytics) join when they're built, instead of leading to empty pages.
  */
 export interface NavItem {
   section: string | null; // null = dashboard home
@@ -20,6 +20,7 @@ export const navItems: NavItem[] = [
   { section: 'schedule', labelKey: 'nav.schedule', Icon: CalendarDays, permission: 'Schedule.Read' },
   { section: 'catalog', labelKey: 'nav.catalog', Icon: Package, permission: 'Catalog.Read' },
   { section: 'staff', labelKey: 'nav.staff', Icon: UserCog, permission: 'Staff.Read' },
+  { section: 'audit-log', labelKey: 'nav.auditLog', Icon: ScrollText, permission: 'Audit.Read' },
   { section: 'settings', labelKey: 'nav.settings', Icon: Settings, permission: 'Settings.Manage' },
   { section: 'account', labelKey: 'nav.account', Icon: UserRound },
 ];
@@ -29,5 +30,4 @@ export const laterSections: Record<string, string> = {
   sales: 'nav.sales',
   communication: 'nav.communication',
   analytics: 'nav.analytics',
-  'audit-log': 'nav.auditLog',
 };

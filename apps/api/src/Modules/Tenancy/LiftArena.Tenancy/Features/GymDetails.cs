@@ -1,4 +1,5 @@
 using FluentValidation;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -46,11 +47,16 @@ internal static class GymDetailsEndpoints
         return TypedResults.Ok(GymResponse.From(gym));
     }
 
+    private static object Snapshot(Gym gym) =>
+        new { name = gym.Name, tagline = gym.Tagline, timeZone = gym.DefaultTimeZone, language = gym.DefaultLanguage };
+
     private static async Task<Ok<GymResponse>> UpdateAsync(
-        UpdateGymRequest request, ITenantContext tenant, TenancyDbContext db, CancellationToken cancellationToken)
+        UpdateGymRequest request, ITenantContext tenant, TenancyDbContext db, IAuditLog audit, CancellationToken cancellationToken)
     {
         var gym = await db.Gyms.SingleAsync(g => g.Id == tenant.GymId, cancellationToken);
+        var before = Snapshot(gym);
         gym.ChangeDetails(request.Name, request.Tagline, request.DefaultTimeZone, request.DefaultLanguage);
+        audit.Record(db, new AuditRecord(AuditActions.GymDetailsChanged, nameof(Gym), gym.Id, Before: before, After: Snapshot(gym)));
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(GymResponse.From(gym));
     }

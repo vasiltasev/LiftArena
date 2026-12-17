@@ -3,6 +3,7 @@ using LiftArena.Billing.Domain;
 using LiftArena.Billing.Payments.Stripe;
 using LiftArena.Billing.Persistence;
 using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -150,7 +151,8 @@ internal static class PlanLifecycleEndpoints
     }
 
     private static async Task<Results<Ok<MemberPlanResponse>, ProblemHttpResult>> OverrideCommitmentAsync(
-        Guid id, OverrideCommitmentRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, OverrideCommitmentRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock,
+        IAuditLog audit, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         if (await db.MemberPlans.FirstOrDefaultAsync(m => m.Id == id && m.Status != MemberPlanStatus.Incomplete, cancellationToken) is not { } memberPlan)
@@ -163,8 +165,13 @@ internal static class PlanLifecycleEndpoints
             return BillingErrors.NoCommitment.ToProblem();
         }
 
-        // Recorded on the plan (who, when, why) until the audit log arrives in Phase 4.
+        // Kept on the plan (who, when, why) and in the audit log (#182).
         memberPlan.OverrideCommitment(tenant.GymUserId!.Value, request.Reason.Trim(), now);
+        var offer = await db.Plans.Where(p => p.Id == memberPlan.PlanId).Select(p => p.Name).SingleAsync(cancellationToken);
+        audit.Record(db, new AuditRecord(
+            AuditActions.CommitmentOverridden, nameof(MemberPlan), memberPlan.Id,
+            After: new { offer, commitmentEndsAt = memberPlan.CommitmentEndsAt },
+            Reason: request.Reason, SubjectGymUserId: memberPlan.GymUserId, OwnerOnly: true));
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(await ResponseAsync(db, tenancy, identity, tenant, memberPlan, now, cancellationToken));
     }

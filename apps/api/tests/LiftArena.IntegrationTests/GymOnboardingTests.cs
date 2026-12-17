@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using LiftArena.SharedKernel.Auditing;
 
 namespace LiftArena.IntegrationTests;
 
@@ -156,6 +157,9 @@ public class GymOnboardingTests(DatabaseFixture fixture)
         var cleared = await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}", Ct);
         cleared.GetProperty("tagline").ValueKind.ShouldBe(JsonValueKind.Null);
         cleared.GetProperty("name").GetString().ShouldBe("Renamed");
+        var detailEntries = await AuditTrail.OfAsync(Admin, gym, AuditActions.GymDetailsChanged);
+        detailEntries.Count.ShouldBe(2);
+        detailEntries[0].After!.Value.GetProperty("timeZone").GetString().ShouldBe("Europe/Belgrade");
     }
 
     [Theory]
@@ -192,6 +196,9 @@ public class GymOnboardingTests(DatabaseFixture fixture)
         var savedBody = await saved.Content.ReadFromJsonAsync<JsonElement>(Ct);
         savedBody.GetProperty("settings").GetProperty("paymentGracePeriodDays").GetInt32().ShouldBe(5);
         $"\"{savedBody.GetProperty("version").GetUInt32()}\"".ShouldBe(saved.Headers.ETag!.Tag);
+        var settingsEntry = await AuditTrail.SingleAsync(Admin, gym, AuditActions.GymSettingsChanged);
+        settingsEntry.Before!.Value.GetProperty("paymentGracePeriodDays").GetInt32().ShouldBe(3);
+        settingsEntry.After!.Value.GetProperty("paymentGracePeriodDays").GetInt32().ShouldBe(5);
 
         (await PutSettingsAsync(client, gym, values, "\"0\"")).ShouldBeProblem(HttpStatusCode.PreconditionFailed, "common.precondition_failed");
         (await PutSettingsAsync(client, gym, values, ifMatch: null)).ShouldBeProblem(HttpStatusCode.PreconditionRequired, "common.precondition_required");

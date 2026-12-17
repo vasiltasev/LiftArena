@@ -84,6 +84,11 @@ public static class Permissions
 
     /// <summary>Who booked a class, and cancelling someone's booking (#123): the desk, Managers, Owners.</summary>
     public const string BookingsManage = "Bookings.Manage";
+
+    /// <summary>
+    /// Reading the audit log (#182): Owners everything, Managers their locations' entries (filtered in the endpoint).
+    /// </summary>
+    public const string AuditRead = "Audit.Read";
 }
 
 public static class RolePermissions
@@ -131,6 +136,7 @@ public static class RolePermissions
         [Permissions.ScheduleManage] = Management,
         [Permissions.BookingsOwn] = Everyone,
         [Permissions.BookingsManage] = Desk,
+        [Permissions.AuditRead] = Management,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every permission name (for tests and documentation).</summary>

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using LiftArena.SharedKernel.Auditing;
 
 namespace LiftArena.IntegrationTests;
 
@@ -56,6 +57,12 @@ public class CatalogTests(DatabaseFixture fixture)
         (await saved.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("entitlements").GetArrayLength().ShouldBe(1);
         (await PutAsync(client, $"/api/v1/gyms/{gym}/plans/{id}", changed, etag)).ShouldBeProblem(HttpStatusCode.PreconditionFailed, "common.precondition_failed");
         (await PutAsync(client, $"/api/v1/gyms/{gym}/plans/{id}", changed, null)).ShouldBeProblem(HttpStatusCode.PreconditionRequired, "common.precondition_required");
+
+        // Audited (#182): created, then the price change with the old and new terms; the refused edits left no entry.
+        (await AuditTrail.SingleAsync(Admin, gym, AuditActions.OfferCreated)).After!.Value.GetProperty("name").GetString().ShouldBe("Premium");
+        var change = await AuditTrail.SingleAsync(Admin, gym, AuditActions.OfferChanged);
+        change.Before!.Value.GetProperty("price").GetProperty("amount").GetInt64().ShouldBe(250000);
+        change.After!.Value.GetProperty("price").GetProperty("amount").GetInt64().ShouldBe(280000);
     }
 
     [Theory]

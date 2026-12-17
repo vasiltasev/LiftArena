@@ -5,6 +5,7 @@ using LiftArena.Billing.Domain;
 using LiftArena.Billing.Persistence;
 using LiftArena.CheckIn.Domain;
 using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
@@ -160,6 +161,9 @@ public sealed class CheckInScanTests(DatabaseFixture fixture)
         scannedBy.ShouldBe(desk.DeskGymUserId);
 
         (await ManualAsync(desk)).GetProperty("isReentry").GetBoolean().ShouldBeTrue();
+        var manualEntries = await AuditTrail.OfAsync(Admin, desk.Gym, AuditActions.ManualCheckIn);
+        manualEntries.Count.ShouldBe(2, "both manual check-ins are audited");
+        manualEntries.ShouldAllBe(e => e.ActorGymUserId == desk.DeskGymUserId && e.SubjectGymUserId == desk.MemberGymUserId && e.LocationId == desk.Location);
 
         (await Client(desk.DeskUserId).PostAsJsonAsync($"/api/v1/gyms/{desk.Gym}/checkins/manual", new { gymUserId = Guid.CreateVersion7(), locationId = desk.Location }, Ct))
             .ShouldBeProblem(HttpStatusCode.NotFound, "tenancy.member_not_found");

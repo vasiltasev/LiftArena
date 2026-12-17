@@ -2,6 +2,7 @@ using FluentValidation;
 using LiftArena.CheckIn.Contracts;
 using LiftArena.Scheduling.Domain;
 using LiftArena.Scheduling.Persistence;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
@@ -101,7 +102,8 @@ internal static class Attendance
     }
 
     private static async Task<Results<Ok<RestrictionResponse>, ProblemHttpResult>> LiftAsync(
-        Guid id, LiftRestrictionRequest request, ITenantContext tenant, SchedulingDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, LiftRestrictionRequest request, ITenantContext tenant, SchedulingDbContext db, TimeProvider clock, IAuditLog audit,
+        CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         if (await db.BookingRestrictions.FirstOrDefaultAsync(r => r.Id == id, cancellationToken) is not { } restriction || !restriction.IsActiveAt(now))
@@ -109,7 +111,12 @@ internal static class Attendance
             return SchedulingErrors.RestrictionNotFound.ToProblem();
         }
 
+        var endsAt = restriction.EndsAt;
         restriction.Lift(tenant.GymUserId!.Value, request.Reason, now);
+        audit.Record(db, new AuditRecord(
+            AuditActions.BookingBlockLifted, nameof(BookingRestriction), restriction.Id,
+            Before: new { blockedUntil = endsAt }, After: new { blockedUntil = now },
+            Reason: request.Reason, SubjectGymUserId: restriction.GymUserId));
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(RestrictionResponse.From(restriction, now));
     }

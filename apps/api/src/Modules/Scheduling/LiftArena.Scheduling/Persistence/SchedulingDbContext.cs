@@ -35,6 +35,9 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
     public DbSet<FacilityBooking> FacilityBookings => Set<FacilityBooking>();
 
     protected override string Schema => SchemaName;
+
+    /// <summary>Audited actions (#182) are saved with the change they describe.</summary>
+    protected override bool WritesAuditLog => true;
 }
 
 internal sealed class SpaceConfiguration : IEntityTypeConfiguration<Space>

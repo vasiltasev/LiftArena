@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using LiftArena.Billing.Payments.Stripe;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Messaging;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -86,6 +87,9 @@ public sealed class PlanLifecycleTests(DatabaseFixture fixture) : IAsyncLifetime
         var overridden = await PlanAsync(await manager.PostAsJsonAsync(Url(gym, $"member-plans/{planId}/override-commitment"), new { reason = "Injury, doctor's note" }, Ct));
         overridden.GetProperty("commitmentOverridden").GetBoolean().ShouldBeTrue();
         (await TestData.ScalarAsync<string>(Admin, "SELECT commitment_override_reason FROM billing.member_plans WHERE id = $1", planId)).ShouldBe("Injury, doctor's note");
+        var overrideEntry = await AuditTrail.SingleAsync(Admin, gym.Gym, AuditActions.CommitmentOverridden);
+        overrideEntry.Reason.ShouldBe("Injury, doctor's note");
+        overrideEntry.OwnerOnly.ShouldBeTrue();
 
         (await PlanAsync(await member.PostAsJsonAsync(Url(gym, $"member-plans/{planId}/cancel"), new { }, Ct))).GetProperty("cancelAtPeriodEnd").GetBoolean().ShouldBeTrue();
         _stripe.CancelChanges.ShouldBeEmpty("a plan paid at the desk has no Stripe subscription");
@@ -210,6 +214,12 @@ public sealed class PlanLifecycleTests(DatabaseFixture fixture) : IAsyncLifetime
         (await RefundAsync(manager, gym, cash, new { amount = new { amount = 80_00, currency = "MKD" } })).ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
         (await PaymentAsync(await RefundAsync(manager, gym, cash, new { }))).GetProperty("status").GetString().ShouldBe("Refunded", "no amount = the rest");
         (await RefundAsync(manager, gym, cash, new { })).ShouldBeProblem(HttpStatusCode.Conflict, "billing.cant_refund");
+        var refunds = await AuditTrail.OfAsync(Admin, gym.Gym, AuditActions.PaymentRefunded);
+        refunds.Count.ShouldBe(2, "the refused refunds left no entry");
+        refunds[0].Reason.ShouldBe("Left early");
+        refunds[0].Before!.Value.GetProperty("refunded").GetProperty("amount").GetInt64().ShouldBe(0);
+        refunds[0].After!.Value.GetProperty("refunded").GetProperty("amount").GetInt64().ShouldBe(30_00);
+        refunds.ShouldAllBe(r => r.OwnerOnly && r.EntityId == cash);
         (await MyPlansAsync(Client(gym.MemberUserId), gym))[0].GetProperty("status").GetString().ShouldBe("Active", "a refund doesn't cancel the plan");
 
         // A card payment is refunded through Stripe, once per Idempotency-Key.

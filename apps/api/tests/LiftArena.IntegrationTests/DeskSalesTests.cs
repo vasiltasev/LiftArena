@@ -5,6 +5,7 @@ using LiftArena.Billing.Domain;
 using LiftArena.Billing.Persistence;
 using LiftArena.Identity.Contracts;
 using LiftArena.Notifications.Email.Sending;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
@@ -49,6 +50,10 @@ public sealed class DeskSalesTests(DatabaseFixture fixture) : IAsyncLifetime
         sale.GetProperty("total").GetProperty("amount").GetInt64().ShouldBe(230000, "1,800 + 500 joining fee");
         sale.GetProperty("payments").EnumerateArray().Select(p => p.GetProperty("kind").GetString()).ShouldBe(["Plan", "JoiningFee"]);
         sale.GetProperty("plan").GetProperty("status").GetString().ShouldBe("Active");
+        var recorded = await AuditTrail.OfAsync(Admin, shop.Gym, AuditActions.PaymentRecorded);
+        recorded.Select(r => r.After!.Value.GetProperty("kind").GetString()).ShouldBe(["Plan", "JoiningFee"], ignoreOrder: true); // same millisecond: ID order not fixed
+        recorded.ShouldAllBe(r => r.SubjectGymUserId == shop.MemberGymUserId && r.OwnerOnly);
+        recorded.ShouldAllBe(r => r.After!.Value.GetProperty("method").GetString() == "Cash");
 
         var mine = await Client(shop.MemberUserId).GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{shop.Gym}/me/plans", Ct);
         mine.GetArrayLength().ShouldBe(1);

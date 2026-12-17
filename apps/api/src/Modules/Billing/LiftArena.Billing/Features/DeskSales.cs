@@ -3,6 +3,7 @@ using LiftArena.Billing.Domain;
 using LiftArena.Billing.Payments;
 using LiftArena.Billing.Persistence;
 using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
@@ -83,7 +84,7 @@ internal static class DeskSalesEndpoints
 
     private static async Task<Results<Created<SaleResponse>, ValidationProblem, ProblemHttpResult>> SellAsync(
         Guid gymUserId, SellPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity,
-        IEnumerable<IPaymentProvider> providers, TimeProvider clock, CancellationToken cancellationToken)
+        IEnumerable<IPaymentProvider> providers, TimeProvider clock, IAuditLog audit, CancellationToken cancellationToken)
     {
         var gymId = tenant.GymId!.Value;
         var now = clock.GetUtcNow();
@@ -155,6 +156,11 @@ internal static class DeskSalesEndpoints
         memberPlan.Paid(receiptId, now);
         db.MemberPlans.Add(memberPlan);
         db.Payments.AddRange(payments);
+        foreach (var payment in payments)
+        {
+            RecordPayment(db, audit, payment, plan.Name);
+        }
+
         if (trainer is { } trainerId)
         {
             db.TrainerAssignments.Add(TrainerAssignment.SemiPersonal(memberPlan, trainerId)); // paid at the desk: the assignment starts with the plan
@@ -171,7 +177,8 @@ internal static class DeskSalesEndpoints
     }
 
     private static async Task<Results<Ok<SaleResponse>, ProblemHttpResult>> RenewAsync(
-        Guid id, RenewPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, RenewPlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock,
+        IAuditLog audit, CancellationToken cancellationToken)
     {
         var gymId = tenant.GymId!.Value;
         var now = clock.GetUtcNow();
@@ -192,6 +199,7 @@ internal static class DeskSalesEndpoints
         memberPlan.Renew(plan, now);
         memberPlan.Paid(receiptId, now);
         db.Payments.Add(payment);
+        RecordPayment(db, audit, payment, plan.Name);
         await db.SaveChangesAsync(cancellationToken);
 
         var plans = await MemberPlanEndpoints.ForMemberAsync(db, tenancy, identity, gymId, memberPlan.GymUserId, now, cancellationToken);
@@ -203,4 +211,11 @@ internal static class DeskSalesEndpoints
         var midnight = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
         return new DateTimeOffset(midnight, zone.GetUtcOffset(midnight)).ToUniversalTime(); // Postgres timestamptz takes UTC only
     }
+
+    /// <summary>Cash and bank transfers are audited (#182): card payments are recorded by Stripe, these only by a person.</summary>
+    private static void RecordPayment(BillingDbContext db, IAuditLog audit, Payment payment, string offer) =>
+        audit.Record(db, new AuditRecord(
+            AuditActions.PaymentRecorded, nameof(Payment), payment.Id,
+            After: new { offer, amount = payment.Amount, method = payment.Method, kind = payment.Kind },
+            SubjectGymUserId: payment.GymUserId, OwnerOnly: true));
 }
