@@ -940,6 +940,72 @@
         }
       }
     },
+    "/api/v1/me/notification-preferences": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "My notification settings: the categories I may turn off, per channel",
+        "operationId": "GetMyNotificationPreferences",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PreferenceResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Turn channels of categories on or off",
+        "operationId": "SetMyNotificationPreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PreferenceResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms": {
       "post": {
         "tags": [
@@ -12120,6 +12186,21 @@
           }
         }
       },
+      "ChannelPreference": {
+        "required": [
+          "channel",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/NotificationChannel"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "CheckInMethod": {
         "enum": [
           "QrFrontDesk",
@@ -14807,6 +14888,12 @@
           "GymAccount"
         ]
       },
+      "NotificationChannel": {
+        "enum": [
+          "Push",
+          "Email"
+        ]
+      },
       "NotificationPage": {
         "required": [
           "items",
@@ -15698,6 +15785,43 @@
           }
         }
       },
+      "PreferenceChange": {
+        "required": [
+          "category",
+          "channel",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/NotificationCategory"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/NotificationChannel"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PreferenceResponse": {
+        "required": [
+          "category",
+          "channels"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/NotificationCategory"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelPreference"
+            }
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -16548,6 +16672,20 @@
         "properties": {
           "fileName": {
             "type": "string"
+          }
+        }
+      },
+      "SetPreferencesRequest": {
+        "required": [
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreferenceChange"
+            }
           }
         }
       },

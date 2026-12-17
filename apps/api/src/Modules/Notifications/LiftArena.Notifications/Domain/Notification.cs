@@ -133,3 +133,26 @@ internal sealed class NotificationDelivery : Entity, INotTenantScoped
         NextAttemptAt = now.AddMinutes(Math.Min(60, Math.Pow(2, Attempts - 1)));
     }
 }
+
+/// <summary>A person turned a channel of a category off (or back on) (#165). No row = on (the default).</summary>
+internal sealed class NotificationPreference : Entity, INotTenantScoped
+{
+    private NotificationPreference(Guid userId, NotificationCategory category, NotificationChannel channel)
+    {
+        UserId = userId;
+        Category = category;
+        Channel = channel;
+    }
+
+    public Guid UserId { get; private set; }
+
+    public NotificationCategory Category { get; private set; }
+
+    public NotificationChannel Channel { get; private set; }
+
+    public bool Enabled { get; private set; } = true;
+
+    public static NotificationPreference For(Guid userId, NotificationCategory category, NotificationChannel channel) => new(userId, category, channel);
+
+    public void Set(bool enabled) => Enabled = enabled;
+}

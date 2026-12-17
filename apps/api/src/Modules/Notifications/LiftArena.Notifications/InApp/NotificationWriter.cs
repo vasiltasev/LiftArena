@@ -37,9 +37,22 @@ internal sealed class NotificationWriter(NotificationsDbContext db, ITenancyApi 
         var notification = Notification.Create(gymUser.UserId, gymId, type, category, title, body, link, dedupe);
         db.Notifications.Add(notification);
         var now = clock.GetUtcNow();
+        var rule = NotificationRules.Categories[category];
+        var turnedOff = rule.CanTurnOff
+            ? await db.Preferences.Where(p => p.UserId == gymUser.UserId && p.Category == category && !p.Enabled).Select(p => p.Channel).ToListAsync(cancellationToken)
+            : [];
+        var zone = TimeZoneInfo.FindSystemTimeZoneById((await tenancy.GetGymByIdAsync(gymId, cancellationToken))?.DefaultTimeZone ?? "Europe/Skopje");
         foreach (var channel in NotificationRules.Channels(category))
         {
-            db.Deliveries.Add(NotificationDelivery.For(notification, channel, now));
+            // Quiet hours hold push messages until 08:00 local, unless urgent (#165); email can wait in the inbox anyway.
+            var notBefore = channel == NotificationChannel.Push && !rule.Urgent ? QuietHours.NotBefore(now, zone) : now;
+            var delivery = NotificationDelivery.For(notification, channel, notBefore);
+            if (turnedOff.Contains(channel))
+            {
+                delivery.Skip("TurnedOff"); // still in the inbox, never pushed / emailed
+            }
+
+            db.Deliveries.Add(delivery);
         }
 
         try

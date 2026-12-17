@@ -1305,7 +1305,8 @@
       "facility_booking_not_found": "This facility booking doesn't exist."
     },
     "notifications": {
-      "not_found": "This notification doesn't exist."
+      "not_found": "This notification doesn't exist.",
+      "preference_not_changeable": "This notice can't be turned off."
     }
   },
   "subscription": {
