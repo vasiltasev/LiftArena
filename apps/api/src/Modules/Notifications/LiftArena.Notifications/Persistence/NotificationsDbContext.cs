@@ -1,4 +1,5 @@
 using LiftArena.Notifications.Domain;
+using LiftArena.Notifications.Push;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,10 @@ internal sealed class NotificationsDbContext(DbContextOptions<NotificationsDbCon
     public DbSet<NotificationDelivery> Deliveries => Set<NotificationDelivery>();
 
     public DbSet<NotificationPreference> Preferences => Set<NotificationPreference>();
+
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+
+    public DbSet<PushTicket> PushTickets => Set<PushTicket>();
 
     protected override string Schema => SchemaName;
 }
@@ -84,5 +89,28 @@ internal sealed class NotificationPreferenceConfiguration : IEntityTypeConfigura
         builder.HasIndex(p => new { p.UserId, p.Category, p.Channel }).IsUnique();
         builder.Property(p => p.Category).HasMaxLength(30);
         builder.Property(p => p.Channel).HasMaxLength(10);
+    }
+}
+
+internal sealed class PushDeviceConfiguration : IEntityTypeConfiguration<PushDevice>
+{
+    public void Configure(EntityTypeBuilder<PushDevice> builder)
+    {
+        builder.ToTable("push_devices");
+        builder.HasIndex(d => d.Token).IsUnique();
+        builder.HasIndex(d => d.UserId);
+        builder.Property(d => d.Token).HasMaxLength(200);
+        builder.Property(d => d.Platform).HasMaxLength(10);
+    }
+}
+
+internal sealed class PushTicketConfiguration : IEntityTypeConfiguration<PushTicket>
+{
+    public void Configure(EntityTypeBuilder<PushTicket> builder)
+    {
+        builder.ToTable("push_tickets");
+        builder.HasOne<PushDevice>().WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(t => t.CreatedAt).HasFilter("checked_at IS NULL"); // receipts still to check
+        builder.Property(t => t.TicketRef).HasMaxLength(100);
     }
 }

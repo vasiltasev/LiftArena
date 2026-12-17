@@ -21,6 +21,13 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+// Push (#168): no native module in Jest; tests decide what permission and token look like.
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn(() => Promise.resolve({ granted: false })),
+  requestPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true })),
+  getExpoPushTokenAsync: jest.fn(() => Promise.resolve({ data: 'ExponentPushToken[test]' })),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
 // Stripe's native SDK (Payment Sheet): tests decide what the sheet answers.
 jest.mock('@stripe/stripe-react-native', () => ({
   initStripe: jest.fn(() => Promise.resolve()),
