@@ -1166,6 +1166,29 @@
       "reportReason": "What happened?",
       "sendReport": "Send report",
       "reported": "Reported to the managers."
+    },
+    "series": {
+      "title": "Repeat every week",
+      "weeks_one": "{{count}} week",
+      "weeks_other": "{{count}} weeks",
+      "fewer": "One week less",
+      "more": "One week more",
+      "taken": "taken, skipped",
+      "notCovered": "Your plan has {{left}} left for {{count}} dates: the last ones won't be booked.",
+      "request_one": "Request {{count}} appointment",
+      "request_other": "Request {{count}} appointments",
+      "book_one": "Book {{count}} appointment",
+      "book_other": "Book {{count}} appointments",
+      "requested_one": "Requested {{count}} appointment. You'll hear back once.",
+      "requested_other": "Requested {{count}} appointments. You'll hear back once.",
+      "booked_one": "Booked {{count}} appointment.",
+      "booked_other": "Booked {{count}} appointments.",
+      "skipped_one": "{{count}} date couldn't be booked.",
+      "skipped_other": "{{count}} dates couldn't be booked.",
+      "repeat": "Repeat weekly",
+      "approveAll": "Approve the series",
+      "declineAll": "Decline the series",
+      "cancelRest": "Cancel the rest of the series"
     }
   },
   "errors": {
@@ -1392,7 +1415,10 @@
       "facility_not_found": "No such bookable facility at this gym.",
       "slot_full": "This time is full. Pick another one.",
       "already_booked_slot": "You already have a place at this time.",
-      "facility_booking_not_found": "This facility booking doesn't exist."
+      "facility_booking_not_found": "This facility booking doesn't exist.",
+      "series_not_found": "This series doesn't exist (any more).",
+      "series_nothing_booked": "None of these dates could be booked.",
+      "series_invalid": "Choose 2 to 12 weeks."
     },
     "notifications": {
       "not_found": "This notification doesn't exist.",

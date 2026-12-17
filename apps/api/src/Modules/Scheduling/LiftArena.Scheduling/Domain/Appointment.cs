@@ -44,6 +44,9 @@ internal sealed class Appointment : Entity, ITenantScoped
 
     public Guid MemberGymUserId { get; private set; }
 
+    /// <summary>The recurring series it belongs to (#188), if any. Each appointment can still be cancelled on its own.</summary>
+    public Guid? SeriesId { get; private set; }
+
     /// <summary>The plan the use was counted on (null until Billing has recorded it).</summary>
     public Guid? MemberPlanId { get; private set; }
 
@@ -93,6 +96,8 @@ internal sealed class Appointment : Entity, ITenantScoped
             DecidedAt = needsApproval ? null : now,
         };
     }
+
+    public void InSeries(Guid seriesId) => SeriesId = seriesId;
 
     /// <summary>Billing counted the use on this plan; the provider (or member) hears about it from the event.</summary>
     public void PaidBy(Guid memberPlanId)

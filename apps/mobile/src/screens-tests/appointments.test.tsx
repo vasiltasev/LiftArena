@@ -50,6 +50,39 @@ describe('appointments', () => {
     expect(posts[0]).toEqual({ serviceId: 's-pt', providerGymUserId: 'gu-marko', startsAt: slotA.startsAt, notes: 'Knee rehab' });
   });
 
+  it('a member repeats a time weekly: taken weeks are skipped and a plan that runs short is flagged', async () => {
+    let requested: unknown = null;
+    const week = (n: number) => new Date(Date.parse(slotA.startsAt) + n * 7 * 86_400_000).toISOString();
+    fakeApi(
+      on('GET', '/api/v1/gyms/g-1/appointment-services', { status: 200, body: [{ serviceId: 's-pt', name: 'Personal training', durationMinutes: 60, requiresApproval: true }] }),
+      on('GET', '/api/v1/gyms/g-1/services/s-pt/providers', { status: 200, body: [{ gymUserId: 'gu-marko', firstName: 'Marko', lastName: 'Ilievski', photoUrl: null, bio: null, specialties: [] }] }),
+      on('GET', '/api/v1/gyms/g-1/locations', { status: 200, body: [location] }),
+      on('GET', '/api/v1/gyms/g-1/providers/gu-marko/slots', { status: 200, body: [slotA] }),
+      on('POST', '/api/v1/gyms/g-1/appointment-series/preview', {
+        status: 200,
+        body: { dates: [{ startsAt: week(0), free: true }, { startsAt: week(1), free: false }, { startsAt: week(2), free: true }, { startsAt: week(3), free: true }], remaining: 2 },
+      }),
+      on('POST', '/api/v1/gyms/g-1/appointment-series', (r) => {
+        requested = r.body;
+        return { status: 201, body: { id: 'ser-1', appointments: [appointment('Requested'), appointment('Requested')], skipped: [{ startsAt: week(3), code: 'scheduling.not_covered' }] } };
+      }),
+    );
+    await renderScreen(<BookAppointment />);
+
+    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Skopje' }).format(new Date(slotA.startsAt));
+    const day = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${new Date(slotA.startsAt).toISOString().slice(0, 10)}T00:00:00Z`));
+    await fireEvent.press(await screen.findByRole('tab', { name: new RegExp(`^${day} `) }));
+    await fireEvent.press(await screen.findByRole('button', { name: time }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Repeat weekly' }));
+
+    expect(await screen.findByText(/taken, skipped/)).toBeOnTheScreen();
+    expect(screen.getByText("Your plan has 2 left for 3 dates: the last ones won't be booked.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Request 3 appointments' }));
+    expect(await screen.findByText("Requested 2 appointments. You'll hear back once.")).toBeOnTheScreen();
+    expect(screen.getByText("1 date couldn't be booked.")).toBeOnTheScreen();
+    expect(requested).toEqual({ serviceId: 's-pt', providerGymUserId: 'gu-marko', dates: [week(0), week(2), week(3)], notes: null });
+  });
+
   it('a provider answers a request and marks a past one as held', async () => {
     let approved = false;
     let finished: unknown = null;

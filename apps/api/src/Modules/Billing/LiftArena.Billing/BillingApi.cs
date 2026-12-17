@@ -38,6 +38,21 @@ internal sealed class BillingApi(
         return UsageRules.Decide(plans, serviceId, locationId, at, zone, graceDays);
     }
 
+    public async Task<int?> RemainingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var (zone, graceDays) = await ContextAsync(locationId, cancellationToken);
+        var plans = await PlansForUsageAsync(db, gymUserId, serviceId, cancellationToken);
+        var decision = UsageRules.Decide(plans, serviceId, locationId, at, zone, graceDays);
+        if (!decision.Allowed)
+        {
+            return 0;
+        }
+
+        var chosen = plans.Single(p => p.MemberPlan.Id == decision.MemberPlanId);
+        var entitlement = chosen.Plan.Entitlements.Single(e => e.ServiceId == serviceId);
+        return UsageRules.AllowanceOf(entitlement, chosen.Usages, at, zone).Remaining;
+    }
+
     public async Task<UsageDecision> RecordUsageAsync(
         Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, string referenceType, Guid referenceId, CancellationToken cancellationToken)
     {

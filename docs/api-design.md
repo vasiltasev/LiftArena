@@ -315,8 +315,12 @@ POST   /appointments/{id}/approve                                               
 POST   /appointments/{id}/decline            { reason }                             provider
 POST   /appointments/{id}/cancel             { reason }                             member, provider, 🧑‍💼👑
 POST   /appointments/{id}/finish             { attended } held or missed, after the start  provider, 🧑‍💼👑
-POST   /appointment-series                   recurring request                      🙋
+POST   /appointment-series/preview           free dates + uses left                 🙋
+POST   /appointment-series                   dates[] (Idempotency-Key), skipped listed 🙋
 POST   /appointment-series/{id}/approve                                             provider
+POST   /appointment-series/{id}/decline                                             provider
+POST   /appointment-series/{id}/cancel       the rest, normal refund rules          member, provider
+GET    /appointment-series/{id}                                                     member, provider
 GET    /facilities                           spaces with a Facility service, booked or walk-in  all
 GET    /spaces/{id}/slots?date=              opening hours cut by the slot length, places left  all
 POST   /spaces/{id}/bookings                 { startsAt } a place in a slot (atomic)   🙋 (idempotent)

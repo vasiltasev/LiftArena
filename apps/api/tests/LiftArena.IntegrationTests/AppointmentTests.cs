@@ -156,6 +156,88 @@ public class AppointmentTests(DatabaseFixture fixture)
         mine.EnumerateArray().ShouldAllBe(m => m.GetProperty("type").GetString() == "Personal");
     }
 
+    [Fact]
+    public async Task A_weekly_series_shows_conflicts_books_the_free_dates_and_is_approved_and_cancelled_in_one_go()
+    {
+        var w = await WorldAsync();
+        var (ana, bojan) = (await w.MemberAsync(), await w.MemberAsync());
+        var first = (await w.SlotsAsync(ana, w.Pt))[^1]; // tomorrow 19:00, far from the cancel limit
+        (await w.BookAsync(bojan, w.Massage, first)).StatusCode.ShouldBe(HttpStatusCode.Created); // week 1 is taken
+
+        var preview = await PostJsonAsync(ana.Client, w.Url("appointment-series/preview"), new { serviceId = w.Pt, providerGymUserId = w.ProviderId, startsAt = first, weeks = 4 });
+        preview.GetProperty("dates").EnumerateArray().Select(d => d.GetProperty("free").GetBoolean()).ShouldBe([false, true, true, true]);
+        preview.GetProperty("remaining").GetInt32().ShouldBe(10);
+        var free = preview.GetProperty("dates").EnumerateArray().Where(d => d.GetProperty("free").GetBoolean()).Select(d => d.GetProperty("startsAt").GetDateTimeOffset()).ToList();
+        free.Select(d => TimeZoneInfo.ConvertTime(d, TimeZoneInfo.FindSystemTimeZoneById("Europe/Skopje")).TimeOfDay).Distinct().Count().ShouldBe(1, "same local time every week");
+
+        var series = await SeriesAsync(ana, w, free);
+        series.GetProperty("appointments").EnumerateArray().Select(a => a.GetProperty("status").GetString()).ShouldBe(["Requested", "Requested", "Requested"]);
+        series.GetProperty("skipped").GetArrayLength().ShouldBe(0);
+        var seriesId = series.GetProperty("id").GetGuid();
+        (await TestData.ScalarAsync<long>(Admin, "SELECT coalesce(sum(-u.delta), 0) FROM billing.entitlement_usages u JOIN scheduling.appointments a ON a.id = u.reference_id WHERE a.series_id = $1", seriesId))
+            .ShouldBe(3, "one use per appointment");
+
+        // Each date is an ordinary appointment: the database still refuses an overlapping copy for the provider.
+        var overlap = await Should.ThrowAsync<Npgsql.PostgresException>(() => TestData.ExecuteAsync(Admin,
+            """
+            INSERT INTO scheduling.appointments
+            SELECT (jsonb_populate_record(NULL::scheduling.appointments, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid()))).*
+            FROM scheduling.appointments a WHERE a.series_id = $1 LIMIT 1
+            """, seriesId));
+        overlap.SqlState.ShouldBe(Npgsql.PostgresErrorCodes.ExclusionViolation);
+
+        (await ana.Client.PostAsync(new Uri(w.Url($"appointment-series/{seriesId}/approve"), UriKind.Relative), null, Ct)).ShouldBeProblem(HttpStatusCode.NotFound, "scheduling.series_not_found");
+        var approved = await PostJsonAsync(w.Provider, w.Url($"appointment-series/{seriesId}/approve"), new { });
+        approved.GetProperty("appointments").EnumerateArray().Select(a => a.GetProperty("status").GetString()).ShouldAllBe(s => s == "Confirmed");
+
+        var cancelled = await PostJsonAsync(ana.Client, w.Url($"appointment-series/{seriesId}/cancel"), new { });
+        cancelled.GetProperty("appointments").EnumerateArray().Select(a => a.GetProperty("status").GetString()).ShouldAllBe(s => s == "Cancelled");
+        (await TestData.ScalarAsync<long>(Admin, "SELECT coalesce(sum(-u.delta), 0) FROM billing.entitlement_usages u JOIN scheduling.appointments a ON a.id = u.reference_id WHERE a.series_id = $1", seriesId))
+            .ShouldBe(0, "cancelled in time: every use back");
+    }
+
+    [Fact]
+    public async Task A_series_the_plan_only_partly_covers_books_what_it_covers_and_lists_the_rest()
+    {
+        var w = await WorldAsync();
+        var ana = await w.MemberAsync();
+        await TestData.ExecuteAsync(Admin, "UPDATE billing.plan_entitlements SET quantity = 2 WHERE service_id = $1", w.Massage);
+        var first = (await w.SlotsAsync(ana, w.Massage))[^1];
+        var preview = await PostJsonAsync(ana.Client, w.Url("appointment-series/preview"), new { serviceId = w.Massage, providerGymUserId = w.ProviderId, startsAt = first, weeks = 3 });
+        preview.GetProperty("remaining").GetInt32().ShouldBe(2, "the app warns: 3 dates, 2 left");
+        var dates = preview.GetProperty("dates").EnumerateArray().Select(d => d.GetProperty("startsAt").GetDateTimeOffset()).ToList();
+
+        var series = await SeriesAsync(ana, w, dates, w.Massage);
+        series.GetProperty("appointments").EnumerateArray().Select(a => a.GetProperty("status").GetString()).ShouldBe(["Confirmed", "Confirmed"], "no approval needed");
+        series.GetProperty("skipped").EnumerateArray().Select(s => s.GetProperty("code").GetString()).ShouldBe(["scheduling.not_covered"]);
+
+        (await PostAsync(ana, w, dates, w.Massage)).ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.series_nothing_booked");
+    }
+
+    private async Task<JsonElement> PostJsonAsync(HttpClient client, string url, object body)
+    {
+        var response = await client.PostAsJsonAsync(url, body, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+    }
+
+    private Task<HttpResponseMessage> PostAsync(Person member, World w, IReadOnlyList<DateTimeOffset> dates, Guid? service = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, w.Url("appointment-series"))
+        {
+            Content = JsonContent.Create(new { serviceId = service ?? w.Pt, providerGymUserId = w.ProviderId, dates }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return member.Client.SendAsync(request, Ct);
+    }
+
+    private async Task<JsonElement> SeriesAsync(Person member, World w, IReadOnlyList<DateTimeOffset> dates, Guid? service = null)
+    {
+        var response = await PostAsync(member, w, dates, service);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+    }
+
     private sealed record Person(Guid UserId, Guid GymUserId, HttpClient Client);
 
     private Task<long> UsesAsync(JsonElement appointment) =>

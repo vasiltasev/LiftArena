@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import {
   bookAppointment,
+  type SeriesResponse,
   getGetMyAppointmentsQueryKey,
   useGetAppointmentServices,
   useGetLocations,
@@ -12,6 +13,7 @@ import {
   useGetServiceProviders,
 } from '@liftarena/shared/api';
 import { formatDateTime, formatTime, type Language } from '@liftarena/shared/format';
+import { SeriesPicker } from '@/appointments/SeriesPicker';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
@@ -44,6 +46,8 @@ export default function BookAppointment() {
   const [slot, setSlot] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [key] = useState(() => `${serviceId}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const [series, setSeries] = useState<SeriesResponse | null>(null);
+  const [weekly, setWeekly] = useState(false);
   const book = useMutation({
     mutationFn: () => bookAppointment(gymId, { serviceId, providerGymUserId: provider, startsAt: slot!, notes: notes.trim() || null }, { headers: { 'Idempotency-Key': key } }),
     meta: { handlesErrors: true },
@@ -51,6 +55,21 @@ export default function BookAppointment() {
   });
   const picked = slots.data?.find((s) => s.startsAt === slot);
   const weekday = (date: string) => new Intl.DateTimeFormat(language === 'mk' ? 'mk-MK' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+
+  if (series) {
+    return (
+      <Screen title={service?.name ?? t('mobile.appointments.title')} back>
+        <View className="gap-2 rounded-lg bg-success-subtle p-4">
+          <Text className="font-inter-semibold text-base text-success-text">
+            {t(service?.requiresApproval ? 'mobile.series.requested' : 'mobile.series.booked', { count: series.appointments.length })}
+          </Text>
+          {series.skipped.length > 0 && (
+            <Text className="font-inter text-sm text-success-text">{t('mobile.series.skipped', { count: series.skipped.length })}</Text>
+          )}
+        </View>
+      </Screen>
+    );
+  }
 
   if (book.data) {
     return (
@@ -140,9 +159,27 @@ export default function BookAppointment() {
               className="min-h-12 rounded-md border border-strong bg-surface px-3 py-2 font-inter text-base text-foreground"
             />
           </View>
+          {weekly ? (
+            <SeriesPicker
+              gymId={gymId}
+              serviceId={serviceId}
+              provider={provider}
+              startsAt={picked.startsAt}
+              zone={zoneOf(picked.locationId)}
+              needsApproval={Boolean(service?.requiresApproval)}
+              notes={notes}
+              onDone={setSeries}
+            />
+          ) : (
+            <>
           <Button loading={book.isPending} onPress={() => book.mutate()}>
             {t(service?.requiresApproval ? 'mobile.appointments.request' : 'mobile.appointments.book', { time: formatTime(picked.startsAt, language, zoneOf(picked.locationId)) })}
           </Button>
+              <Button variant="outline" onPress={() => setWeekly(true)}>
+                {t('mobile.series.repeat')}
+              </Button>
+            </>
+          )}
         </View>
       )}
       {book.isError && <ErrorMessage error={book.error} />}

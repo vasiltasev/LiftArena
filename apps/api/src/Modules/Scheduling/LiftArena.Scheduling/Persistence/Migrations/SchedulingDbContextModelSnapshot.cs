@@ -91,6 +91,10 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("respond_by");
 
+                    b.Property<Guid?>("SeriesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("series_id");
+
                     b.Property<Guid>("ServiceId")
                         .HasColumnType("uuid")
                         .HasColumnName("service_id");
@@ -115,6 +119,9 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .HasDatabaseName("ix_appointments_respond_by")
                         .HasFilter("status = 'Requested'");
 
+                    b.HasIndex("SeriesId")
+                        .HasDatabaseName("ix_appointments_series_id");
+
                     b.HasIndex("GymId", "MemberGymUserId", "StartsAt")
                         .HasDatabaseName("ix_appointments_gym_id_member_gym_user_id_starts_at");
 
@@ -122,6 +129,53 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .HasDatabaseName("ix_appointments_gym_id_provider_gym_user_id_starts_at");
 
                     b.ToTable("appointments", "scheduling");
+                });
+
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.AppointmentSeries", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_id");
+
+                    b.Property<Guid>("MemberGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_gym_user_id");
+
+                    b.Property<Guid>("ProviderGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_gym_user_id");
+
+                    b.Property<int>("Requested")
+                        .HasColumnType("integer")
+                        .HasColumnName("requested");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_appointment_series");
+
+                    b.HasIndex("MemberGymUserId")
+                        .HasDatabaseName("ix_appointment_series_member_gym_user_id");
+
+                    b.ToTable("appointment_series", "scheduling");
                 });
 
             modelBuilder.Entity("LiftArena.Scheduling.Domain.BookingRestriction", b =>
@@ -1140,6 +1194,15 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .HasDatabaseName("ix_idempotency_keys_started_at");
 
                     b.ToTable("idempotency_keys", "scheduling");
+                });
+
+            modelBuilder.Entity("LiftArena.Scheduling.Domain.Appointment", b =>
+                {
+                    b.HasOne("LiftArena.Scheduling.Domain.AppointmentSeries", null)
+                        .WithMany()
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_appointments_appointment_series_series_id");
                 });
 
             modelBuilder.Entity("LiftArena.Scheduling.Domain.ClassBooking", b =>

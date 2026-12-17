@@ -34,6 +34,8 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
 
     public DbSet<FacilityBooking> FacilityBookings => Set<FacilityBooking>();
 
+    public DbSet<AppointmentSeries> AppointmentSeries => Set<AppointmentSeries>();
+
     protected override string Schema => SchemaName;
 
     /// <summary>Audited actions (#182) are saved with the change they describe.</summary>
@@ -149,6 +151,7 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         builder.HasIndex(a => new { a.GymId, a.ProviderGymUserId, a.StartsAt });
         builder.HasIndex(a => new { a.GymId, a.MemberGymUserId, a.StartsAt });
         builder.HasIndex(a => a.RespondBy).HasFilter("status = 'Requested'"); // the expiry job
+        builder.HasOne<AppointmentSeries>().WithMany().HasForeignKey(a => a.SeriesId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -170,5 +173,14 @@ internal sealed class FacilityBookingConfiguration : IEntityTypeConfiguration<Fa
         builder.HasIndex(b => new { b.SlotId, b.GymUserId }).IsUnique().HasFilter("status = 'Booked'"); // one place per person per slot
         builder.HasIndex(b => new { b.GymId, b.GymUserId, b.StartsAt });
         builder.HasIndex(b => new { b.SpaceId, b.StartsAt });
+    }
+}
+
+internal sealed class AppointmentSeriesConfiguration : IEntityTypeConfiguration<AppointmentSeries>
+{
+    public void Configure(EntityTypeBuilder<AppointmentSeries> builder)
+    {
+        builder.ToTable("appointment_series");
+        builder.HasIndex(s => s.MemberGymUserId);
     }
 }

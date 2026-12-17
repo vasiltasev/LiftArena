@@ -28,6 +28,12 @@ public interface IBillingApi
     Task<UsageDecision> CanUseAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken);
 
     /// <summary>
+    /// How many uses of a service the plan CanUse would pick has left at that moment (#188, the series warning): null =
+    /// unlimited, 0 = not covered. For per-period allowances, what's left in that period.
+    /// </summary>
+    Task<int?> RemainingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Decides and records a use in one transaction, with the person's plans locked, so two scans at the same moment
     /// can't both spend the last visit. Limited allowances get a −1 in the ledger; unlimited ones nothing. Recording the
     /// same reference twice records it once.
