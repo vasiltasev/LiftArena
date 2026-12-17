@@ -370,6 +370,37 @@ Decisions made in the mockups (easy to change):
   bookings" instead of a toggle that can't be used.
 - The red count badge on the bell is the one place a fixed status red is used for a count (not the brand colour).
 
+### Phase 4: extras (#181)
+
+`design/mockups/p4.mjs` → `mockups-p4.html` (`node design/mockups/p4.mjs design/mockups/mockups-p4.html`): 42 screens
+on 4 boards, each in both brands, light / dark, en / mk. Not captured into Figma yet.
+
+- **Mobile:** Workout in progress (shared with the trainer, "last time" per exercise, set rows with who logged them) ·
+  Exercise picker (own list, create on the spot) · History calendar · Exercise progress + personal records · Body
+  weight · No workouts yet · Trainer logging for a member (own sets editable only) · Conversations · Chat with the gym ·
+  Blocked conversation · Weekly series request (conflicting date, allowance warning) · Provider approves a series.
+- **Web:** Audit log (filters, before → after with the reason, "can't be changed") · Gym inbox (list + conversation,
+  reply as the gym, block) · Announcement composer with filters as chips, mk / en, email toggle, live recipient count ·
+  An announcement reaching nobody · Products + stock (low stock badge) · Till (product tiles, sale, cash / terminal /
+  card on file, "Not a fiscal receipt") · Closing the cash drawer (expected vs counted, shortfall) · Analytics full tier
+  (KPI cards, MRR line, weekday × hour heatmap, revenue by training mode, trainer utilization) · Analytics on Starter
+  (KPI cards + an upgrade note, numbers kept).
+
+Decisions made in the mockups (easy to change):
+- **Charts use a fixed data colour (info blue), never the gym's brand colour.** Iron Peak's red made every chart and
+  the heatmap look like a warning (same rule as Destructive buttons: the brand never carries meaning). Heatmap cells
+  vary by opacity and show the number on hover, so it isn't read by colour alone.
+- **Workout set rows** say who logged a set (the member or the trainer); a trainer sees a lock note that only their own
+  sets can be changed.
+- **Exercises are created from the search box** ("Create “dips”"), saved to the person's own list; no preset library.
+- **Announcement filters are chips** that all must match; the count updates live and the button says the number
+  ("Send to 143 people"); 0 matches disables it with a hint to remove a filter.
+- **Series conflicts are shown per date** before sending, with a suggested time, and a warning when the allowance
+  doesn't cover every session.
+- **Mobile buttons never sit on top of the tab bar**: screens with tabs keep their actions in the content.
+- Cyrillic: "Машина за дипс (трицепс)", "Пополнетост на часови", "Дневник на промени" fit; the drawer dialog and
+  announcement chips wrap without overflow.
+
 ## Decisions
 
 | Decision | Why |
