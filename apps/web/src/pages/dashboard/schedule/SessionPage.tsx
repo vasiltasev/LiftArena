@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { RosterCard } from './RosterCard';
+import { useWatch } from '@/live/live';
 import { useScheduleData } from './useScheduleData';
 
 /**
@@ -39,6 +40,7 @@ export default function SessionPage() {
   const session = useGetClassSession(gymId, sessionId, { query: { enabled: Boolean(gymId && sessionId) } });
   const data = useScheduleData(session.data?.locationId ?? '');
   const s = session.data;
+  useWatch('Session', gymId, sessionId); // spots and the roster refresh live (#170)
   const zone = data.location?.timeZone ?? 'Europe/Skopje';
   const kind = s ? data.classTypes.find((c) => c.id === s.classTypeId) : undefined;
   const [openedAt] = useState(() => Date.now()); // read once: a class that ends while the page is open needs a reload

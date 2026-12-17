@@ -49,3 +49,24 @@ export async function startLive(connection: HubConnection, signal: AbortSignal):
 }
 
 export { HubConnectionState, type HubConnection };
+
+/**
+ * Which cached API data a hint makes stale (#170): personal hints refresh the matching lists wherever they're shown,
+ * group hints the screen watching them. Query keys are the generated client's URLs (`/api/v1/...`).
+ */
+export function staleAfter(event: LiveEvent, queryKey: readonly unknown[]): boolean {
+  const url = typeof queryKey[0] === 'string' ? queryKey[0] : '';
+  switch (event) {
+    case 'BookingUpdated':
+    case 'SpotsChanged':
+      return /\/(class-sessions|me\/bookings|me\/waitlist)/.test(url);
+    case 'AppointmentUpdated':
+      return /\/(appointments|me\/appointments|providers\/[^/]+\/slots)/.test(url);
+    case 'NotificationCreated':
+      return /\/me\/notifications/.test(url);
+    case 'CheckInRecorded':
+      return /\/checkins(\?|$)|\/occupancy/.test(url);
+    case 'OccupancyChanged':
+      return /\/occupancy/.test(url);
+  }
+}

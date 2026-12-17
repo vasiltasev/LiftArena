@@ -56,6 +56,11 @@ public sealed class CheckInScanTests(DatabaseFixture fixture)
         occupancy.GetProperty("peopleIn").GetInt32().ShouldBe(1, "one person, two entries");
         occupancy.GetProperty("windowMinutes").GetInt32().ShouldBe(120);
 
+        // #170: members read the gym-wide occupancy (shown by default), per open location.
+        var forMembers = await Client(desk.MemberUserId).GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{desk.Gym}/occupancy", Ct);
+        forMembers.GetProperty("shown").GetBoolean().ShouldBeTrue();
+        forMembers.GetProperty("locations")[0].GetProperty("peopleIn").GetInt32().ShouldBe(1);
+
         var feed = await Client(desk.DeskUserId).GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{desk.Gym}/checkins?locationId={desk.Location}&limit=2", Ct);
         feed.GetProperty("items").GetArrayLength().ShouldBe(2);
         feed.GetProperty("items")[0].GetProperty("isReentry").GetBoolean().ShouldBeTrue("newest first");
