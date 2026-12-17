@@ -47,3 +47,11 @@ public sealed record AppointmentExpired(Guid AppointmentId, Guid ProviderGymUser
 
 [EventName("scheduling.appointment_cancelled")]
 public sealed record AppointmentCancelled(Guid AppointmentId, Guid ProviderGymUserId, Guid MemberGymUserId, Guid CancelledByGymUserId, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>A booked class starts in about 2 hours (#167): the member is reminded once.</summary>
+[EventName("scheduling.class_starting_soon")]
+public sealed record ClassStartingSoon(Guid BookingId, Guid ClassSessionId, Guid GymUserId, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>A confirmed appointment starts in about 2 hours (#167): the member is reminded once.</summary>
+[EventName("scheduling.appointment_starting_soon")]
+public sealed record AppointmentStartingSoon(Guid AppointmentId, Guid ProviderGymUserId, Guid MemberGymUserId, DateTimeOffset StartsAt, DateTimeOffset OccurredAt) : IDomainEvent;

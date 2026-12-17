@@ -41,6 +41,15 @@ internal sealed class ClassBooking : Entity, ITenantScoped
 
     public DateTimeOffset BookedAt { get; private set; }
 
+    /// <summary>When the 2-hour reminder went out (#167), so it goes once.</summary>
+    public DateTimeOffset? RemindedAt { get; private set; }
+
+    public void Remind(DateTimeOffset startsAt, DateTimeOffset now)
+    {
+        RemindedAt = now;
+        Raise(new ClassStartingSoon(Id, ClassSessionId, GymUserId, startsAt, now));
+    }
+
     public DateTimeOffset? CancelledAt { get; private set; }
 
     public DateTimeOffset? AttendedAt { get; private set; }

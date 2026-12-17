@@ -67,7 +67,7 @@ public class UsageRulesTests
     public void An_overdue_payment_is_tolerated_for_the_grace_period_only()
     {
         var plan = Bought(Offer((Access, AllowanceType.Unlimited, null, null)));
-        plan.MemberPlan.MarkPastDue(Now.AddDays(-2));
+        plan.MemberPlan.MarkPastDue(Now.AddDays(-2), "Monthly");
 
         var during = Decide(Access, Centar, Now, graceDays: 3, plan);
         during.Allowed.ShouldBeTrue();
@@ -175,7 +175,7 @@ public class UsageRulesTests
         var usedUp = Bought(Offer((Access, AllowanceType.Total, 1, null)));
         usedUp = usedUp with { Usages = [Used(usedUp, Access, Now.AddDays(-1))] };
         var overdue = Bought(Offer((Access, AllowanceType.Unlimited, null, null)));
-        overdue.MemberPlan.MarkPastDue(Now.AddDays(-10));
+        overdue.MemberPlan.MarkPastDue(Now.AddDays(-10), "Monthly");
 
         Decide(Access, usedUp, overdue).Denial.ShouldBe(UsageDenial.PaymentOverdue, "paying fixes it today; the desk can take the payment");
     }

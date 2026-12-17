@@ -27,6 +27,12 @@ internal static class NotificationText
         ["trainer_change_cancelled"] = ("Trainer change cancelled", "{person} stays with their trainer.", "Промената на тренер е откажана", "{person} останува кај својот тренер."),
         ["trainer_reassigned_member"] = ("Your trainer changed", "{person} is your trainer from today.", "Тренерот ви е сменет", "{person} ви е тренер од денес."),
         ["trainer_reassigned_trainer"] = ("New member: {person}", "{person} is assigned to you from today.", "Нов член: {person}", "{person} ви е доделен од денес."),
+        ["class_starting_soon"] = ("Starts soon: {name}", "{when}. See you there!", "Наскоро почнува: {name}", "{when}. Се гледаме!"),
+        ["appointment_starting_soon"] = ("Starts soon: {name}", "{when} with {person}.", "Наскоро почнува: {name}", "{when} со {person}."),
+        ["payment_failed"] = ("Payment failed: {plan}", "We couldn't charge your card. Update it in the app; you can still train until the grace period ends.", "Плаќањето не успеа: {plan}", "Не успеавме да ја наплатиме картичката. Ажурирајте ја во апликацијата; може да тренирате до крајот на грејс периодот."),
+        ["membership_expiring"] = ("{plan} ends on {until}", "Renew at the front desk to keep training without a break.", "{plan} истекува на {until}", "Обновете на рецепција за да тренирате без прекин."),
+        ["grace_period_ending"] = ("Last day to pay: {plan}", "From {until} you can't check in until the payment goes through.", "Последен ден за плаќање: {plan}", "Од {until} не може да се пријавите додека плаќањето не помине."),
+        ["platform_payment_failed"] = ("LiftArena payment failed", "We couldn't charge the card for {gym}'s subscription. Update it under Settings → Subscription to keep everything running.", "Плаќањето за LiftArena не успеа", "Не успеавме да ја наплатиме картичката за претплатата на {gym}. Ажурирајте ја во Поставки → Претплата."),
     };
 
     public static (string Title, string Body) Render(string type, string language, IReadOnlyDictionary<string, string> values)

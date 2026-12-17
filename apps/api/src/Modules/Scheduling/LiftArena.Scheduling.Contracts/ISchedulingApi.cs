@@ -49,6 +49,12 @@ public interface ISchedulingApi
     /// </summary>
     Task<ActivitySummary?> GetActivityAsync(Guid classSessionOrAppointmentId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Reminders (#167): booked classes and confirmed appointments starting within the next 2 hours get one reminder
+    /// each. Runs every few minutes; safe to run repeatedly.
+    /// </summary>
+    Task SendRemindersAsync(CancellationToken cancellationToken);
+
     Task<bool> UseFacilityBookingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken);
 }
 

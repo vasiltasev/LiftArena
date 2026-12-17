@@ -11,6 +11,9 @@ public interface ITenancyApi
     /// Gyms where this user is the only active Owner (deleting the account would leave them without one). Called in the
     /// user's own request: their gyms are read through the "own rows" policy, each gym's owners with that gym selected.
     /// </summary>
+    /// <summary>The gym's active Owners (#167: platform billing notices).</summary>
+    Task<IReadOnlyList<Guid>> GetOwnerGymUserIdsAsync(Guid gymId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<GymSummary>> GetGymsWhereSoleOwnerAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>The gym's ID if its public page is visible (operating), else null, e.g. for its public offers.</summary>

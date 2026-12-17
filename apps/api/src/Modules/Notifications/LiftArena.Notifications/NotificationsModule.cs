@@ -51,6 +51,12 @@ public static class NotificationsModule
         services.AddDomainEventHandler<Billing.Contracts.TrainerChangeScheduled, InApp.NotifyAboutEvents>();
         services.AddDomainEventHandler<Billing.Contracts.TrainerChangeCancelled, InApp.NotifyAboutEvents>();
         services.AddDomainEventHandler<Billing.Contracts.TrainerReassigned, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.ClassStartingSoon, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentStartingSoon, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Billing.Contracts.MemberPaymentFailed, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Billing.Contracts.MembershipExpiringSoon, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Billing.Contracts.GracePeriodEnding, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Tenancy.Contracts.PlatformPaymentFailed, InApp.NotifyAboutEvents>();
 
         // Options pattern with validation at startup: [Required] / [EmailAddress] plus EmailOptions.Validate.
         var email = services.AddOptions<EmailOptions>()

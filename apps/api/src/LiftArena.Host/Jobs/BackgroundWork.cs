@@ -230,9 +230,13 @@ public sealed partial class UploadsCleanupJob(IFileStorage files, TimeProvider c
 }
 
 /// <summary>Daily (#38): trial reminders on days 10 and 13, and trials that ran out marked Suspended (Tenancy does the work).</summary>
-public sealed class TrialChecksJob(ITenancyApi tenancy)
+public sealed class TrialChecksJob(ITenancyApi tenancy, LiftArena.Billing.Contracts.IBillingApi billing)
 {
-    public Task RunAsync(CancellationToken cancellationToken) => tenancy.RunDailyTrialChecksAsync(cancellationToken);
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        await tenancy.RunDailyTrialChecksAsync(cancellationToken);
+        await billing.RunDailyNoticesAsync(cancellationToken); // #167: desk plans ending, grace periods ending
+    }
 }
 
 /// <summary>Every 15 minutes: the minimum group size check (#49), then closes finished classes: no-shows and booking blocks (#125); expires unanswered appointment requests (#126).</summary>
@@ -242,6 +246,7 @@ public sealed class ClassAttendanceJob(ISchedulingApi scheduling)
     {
         await scheduling.CheckMinimumGroupSizesAsync(cancellationToken); // #49: decided a few hours before the start
         await scheduling.ExpireAppointmentRequestsAsync(cancellationToken); // #126: unanswered requests
+        await scheduling.SendRemindersAsync(cancellationToken); // #167: 2 hours before
         await scheduling.CloseFinishedSessionsAsync(cancellationToken);
     }
 }

@@ -16,6 +16,12 @@ public interface IBillingApi
     Task<IReadOnlyList<ServiceSummary>> GetAccessServicesAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// Daily notices (#167) at every gym: plans renewed by hand that end within 3 days, overdue plans whose grace period
+    /// ends within a day. Each once per period; safe to run repeatedly.
+    /// </summary>
+    Task RunDailyNoticesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// The one question every module asks (ADR 0003): may this person use this service at this location now, and which of
     /// their plans covers it? Read-only. Call it inside the gym's request (the gym is selected).
     /// </summary>

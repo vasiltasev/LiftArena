@@ -3,6 +3,7 @@ using LiftArena.Notifications.Domain;
 using LiftArena.Scheduling.Contracts;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
+using LiftArena.Tenancy.Contracts;
 
 namespace LiftArena.Notifications.InApp;
 
@@ -10,12 +11,14 @@ namespace LiftArena.Notifications.InApp;
 /// Outbox handlers turning Scheduling and Billing events into notifications (#164): who hears what, and where tapping
 /// it leads. Each recipient gets the text in their own language. Runs with the event's gym selected.
 /// </summary>
-internal sealed class NotifyAboutEvents(NotificationWriter writer, ISchedulingApi scheduling, ITenantContext tenant)
+internal sealed class NotifyAboutEvents(NotificationWriter writer, ISchedulingApi scheduling, ITenancyApi tenancy, ITenantContext tenant)
     : IDomainEventHandler<ClassBooked>, IDomainEventHandler<BookingCancelled>, IDomainEventHandler<WaitlistPromoted>,
       IDomainEventHandler<SpotOpenToClaim>, IDomainEventHandler<ClassCancelled>, IDomainEventHandler<MinimumGroupChecked>,
       IDomainEventHandler<AppointmentRequested>, IDomainEventHandler<AppointmentConfirmed>, IDomainEventHandler<AppointmentDeclined>,
       IDomainEventHandler<AppointmentExpired>, IDomainEventHandler<AppointmentCancelled>, IDomainEventHandler<MemberBlockedFromBooking>,
-      IDomainEventHandler<TrainerChangeScheduled>, IDomainEventHandler<TrainerChangeCancelled>, IDomainEventHandler<TrainerReassigned>
+      IDomainEventHandler<TrainerChangeScheduled>, IDomainEventHandler<TrainerChangeCancelled>, IDomainEventHandler<TrainerReassigned>,
+      IDomainEventHandler<ClassStartingSoon>, IDomainEventHandler<AppointmentStartingSoon>, IDomainEventHandler<MemberPaymentFailed>,
+      IDomainEventHandler<MembershipExpiringSoon>, IDomainEventHandler<GracePeriodEnding>, IDomainEventHandler<PlatformPaymentFailed>
 {
     private Guid Gym => tenant.GymId!.Value;
 
@@ -96,6 +99,40 @@ internal sealed class NotifyAboutEvents(NotificationWriter writer, ISchedulingAp
         if (e.FromTrainerGymUserId is { } from)
         {
             await PersonAsync(from, "trainer_change_leaving", e.MemberGymUserId, e.OccurredAt, $"reassigned:{e.MemberPlanId}:{e.OccurredAt.UtcTicks}", "members", ct);
+        }
+    }
+
+    public Task HandleAsync(ClassStartingSoon e, CancellationToken ct) =>
+        ActivityAsync(e.GymUserId, "class_starting_soon", NotificationCategory.Reminders, $"reminder:{e.BookingId}", e.ClassSessionId, $"class/{e.ClassSessionId}", ct);
+
+    public Task HandleAsync(AppointmentStartingSoon e, CancellationToken ct) =>
+        AppointmentAsync(e.MemberGymUserId, e.ProviderGymUserId, "appointment_starting_soon", NotificationCategory.Reminders, $"reminder:{e.AppointmentId}", e.AppointmentId, "appointments", ct);
+
+    public Task HandleAsync(MemberPaymentFailed e, CancellationToken ct) =>
+        writer.NotifyAsync(Gym, e.GymUserId, "payment_failed", NotificationCategory.PaymentFailed, $"payment_failed:{e.MemberPlanId}:{e.OccurredAt.UtcTicks}",
+            new Dictionary<string, string> { ["plan"] = e.PlanName }, $"membership/{e.MemberPlanId}", ct);
+
+    public async Task HandleAsync(MembershipExpiringSoon e, CancellationToken ct)
+    {
+        var lang = await writer.LanguageOfAsync(Gym, e.GymUserId, ct);
+        await writer.NotifyAsync(Gym, e.GymUserId, "membership_expiring", NotificationCategory.MembershipExpiring, $"expiring:{e.MemberPlanId}:{e.EndsAt.UtcTicks}",
+            new Dictionary<string, string> { ["plan"] = e.PlanName, ["until"] = await writer.DateAsync(Gym, e.EndsAt, lang, ct) }, $"membership/{e.MemberPlanId}", ct);
+    }
+
+    public async Task HandleAsync(GracePeriodEnding e, CancellationToken ct)
+    {
+        var lang = await writer.LanguageOfAsync(Gym, e.GymUserId, ct);
+        await writer.NotifyAsync(Gym, e.GymUserId, "grace_period_ending", NotificationCategory.PaymentFailed, $"grace:{e.MemberPlanId}:{e.EndsAt.UtcTicks}",
+            new Dictionary<string, string> { ["plan"] = e.PlanName, ["until"] = await writer.DateAsync(Gym, e.EndsAt, lang, ct) }, $"membership/{e.MemberPlanId}", ct);
+    }
+
+    public async Task HandleAsync(PlatformPaymentFailed e, CancellationToken ct)
+    {
+        var gym = await tenancy.GetGymByIdAsync(e.GymId, ct);
+        foreach (var owner in await tenancy.GetOwnerGymUserIdsAsync(e.GymId, ct))
+        {
+            await writer.NotifyAsync(e.GymId, owner, "platform_payment_failed", NotificationCategory.GymAccount, $"platform_failed:{e.GymId}:{e.OccurredAt.UtcTicks}",
+                new Dictionary<string, string> { ["gym"] = gym?.Name ?? "" }, "settings/subscription", ct);
         }
     }
 
