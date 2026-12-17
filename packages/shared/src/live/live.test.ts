@@ -9,3 +9,18 @@ describe('live connection', () => {
     expect((kiosk as unknown as { baseUrl: string }).baseUrl).toBe('https://api.test/hubs/live?kiosk_token=g.d.secret');
   });
 });
+
+describe('what a hint makes stale', () => {
+  it('refreshes only the matching data', async () => {
+    const { staleAfter } = await import('./index');
+    expect(staleAfter('BookingUpdated', ['/api/v1/gyms/g/me/bookings'])).toBe(true);
+    expect(staleAfter('SpotsChanged', ['/api/v1/gyms/g/class-sessions/cs-1'])).toBe(true);
+    expect(staleAfter('AppointmentUpdated', ['/api/v1/gyms/g/appointments', { providerGymUserId: 'p' }])).toBe(true);
+    expect(staleAfter('NotificationCreated', ['/api/v1/me/notifications/unread-count'])).toBe(true);
+    expect(staleAfter('CheckInRecorded', ['/api/v1/gyms/g/checkins', { locationId: 'l' }])).toBe(true);
+    expect(staleAfter('OccupancyChanged', ['/api/v1/gyms/g/locations/l/occupancy'])).toBe(true);
+    expect(staleAfter('BookingUpdated', ['/api/v1/gyms/g/me/plans'])).toBe(false);
+    expect(staleAfter('NotificationCreated', ['/api/v1/gyms/g/me/bookings'])).toBe(false);
+    expect(staleAfter('CheckInRecorded', ['/api/v1/gyms/g/checkins/services'])).toBe(false);
+  });
+});

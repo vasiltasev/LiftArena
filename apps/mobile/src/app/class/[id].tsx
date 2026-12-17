@@ -26,6 +26,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { Notice, Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { reachableStorageUrl } from '@/lib/env';
+import { useWatch } from '@/live/live';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
@@ -42,6 +43,7 @@ export default function ClassDetail() {
   const { gym } = useSelectedGym();
   const gymId = gym?.id ?? '';
   const session = useGetClassSession(gymId, id, { query: { enabled: Boolean(gym) } });
+  useWatch('Session', gymId, id); // free spots refresh live (#170)
   const types = useGetClassTypes(gymId, { includeArchived: true }, { query: { enabled: Boolean(gym) } });
   const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
   const mine = useGetMyBookings(gymId, { query: { enabled: Boolean(gym) } });

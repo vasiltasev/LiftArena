@@ -3,22 +3,29 @@ import { useTranslation } from 'react-i18next';
 import { useGetOccupancy, useListCheckIns } from '@liftarena/shared/api';
 import { formatTime, type Language } from '@liftarena/shared/format';
 import { Skeleton } from '@/components/Skeleton';
+import { useLiveState, useWatch } from '@/live/live';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 /**
- * Who came in at this location, newest first, and how many are in now (#41). Refreshed every 15 s until the real-time
- * hub arrives (Phase 3); each check-in from this desk refreshes it at once.
+ * Who came in at this location, newest first, and how many are in now (#41). Live (#170): a check-in anywhere at this
+ * location (another desk, a kiosk) refreshes it at once; a slow poll stays as a fallback while the hub reconnects.
  */
 export function CheckInFeed({ gymId, locationId, timeZone }: { gymId: string; locationId: string; timeZone: string }) {
   const { t, i18n } = useTranslation();
-  const feed = useListCheckIns(gymId, { locationId, limit: 15 }, { query: { refetchInterval: 15_000 } });
-  const occupancy = useGetOccupancy(gymId, locationId, { query: { refetchInterval: 30_000 } });
+  const live = useLiveState() === 'connected';
+  useWatch('FrontDesk', gymId, locationId);
+  const feed = useListCheckIns(gymId, { locationId, limit: 15 }, { query: { refetchInterval: live ? 120_000 : 15_000 } });
+  const occupancy = useGetOccupancy(gymId, locationId, { query: { refetchInterval: live ? 120_000 : 30_000 } });
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-3">
         <CardTitle>
           <h2 className="text-lg font-semibold">{t('checkin.feed')}</h2>
         </CardTitle>
+        <span className={`flex items-center gap-1.5 text-xs font-semibold ${live ? 'text-success-text' : 'text-muted-foreground'}`}>
+          <span aria-hidden className={`size-2 rounded-full ${live ? 'bg-success-text' : 'bg-muted-foreground'}`} />
+          {live ? t('live.on') : t('live.reconnecting')}
+        </span>
         {occupancy.data && (
           <p className="flex items-center gap-2 text-sm font-medium">
             <Users aria-hidden className="size-4" />

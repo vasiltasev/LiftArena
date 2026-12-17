@@ -1076,6 +1076,10 @@
       "clockOut": "Clock out",
       "needsReview_one": "{{count}} earlier day was left open: your manager will correct it.",
       "needsReview_other": "{{count}} earlier days were left open: your manager will correct them."
+    },
+    "occupancy": {
+      "peopleIn_one": "~{{count}} person in now",
+      "peopleIn_other": "~{{count}} people in now"
     }
   },
   "errors": {
@@ -1611,5 +1615,9 @@
     "correct": "Correct",
     "clockIn": "Clock in",
     "clockOut": "Clock out"
+  },
+  "live": {
+    "on": "Live",
+    "reconnecting": "Reconnecting…"
   }
 }

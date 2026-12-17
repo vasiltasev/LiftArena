@@ -28,6 +28,8 @@ internal sealed record CheckInServiceResponse(Guid Id, string Name, string Kind,
 
 internal sealed record OccupancyResponse(Guid LocationId, int PeopleIn, int WindowMinutes);
 
+internal sealed record GymOccupancyResponse(bool Shown, IReadOnlyList<OccupancyResponse> Locations);
+
 internal sealed record CheckInPage(IReadOnlyList<CheckInResponse> Items, Guid? NextCursor);
 
 /// <summary>
@@ -60,6 +62,10 @@ internal static class CheckInEndpoints
         gym.MapGet("/locations/{locationId:guid}/occupancy", OccupancyAsync).WithName("GetOccupancy").WithTags("Check-in")
             .WithSummary("People in now: check-ins within the gym's auto check-out time").RequirePermission(Permissions.CheckInsScan)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        gym.MapGet("/occupancy", GymOccupancyAsync).WithName("GetGymOccupancy").WithTags("Check-in")
+            .WithSummary("People in now at each open location, for the member app (#170); empty when the gym hides it from members")
+            .RequirePermission(Permissions.OwnPlansRead);
 
         gym.MapGet("/checkins/services", ServicesAsync).WithName("GetCheckInServices").WithTags("Check-in")
             .WithSummary("Access services a scan can check (the first one is the default)").RequirePermission(Permissions.CheckInsScan);
@@ -138,6 +144,27 @@ internal static class CheckInEndpoints
         var page = rows.Take(take).ToList();
         var items = await CheckInViews.ManyAsync(tenant.GymId!.Value, page, tenancy, identity, cancellationToken);
         return TypedResults.Ok(new CheckInPage(items, rows.Count > take ? page[^1].Id : null));
+    }
+
+    private static async Task<Ok<GymOccupancyResponse>> GymOccupancyAsync(
+        ITenantContext tenant, ITenancyApi tenancy, CheckInDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var gymId = tenant.GymId!.Value;
+        if (!tenant.HasPermission(Permissions.CheckInsScan) && !await tenancy.ShowsOccupancyToMembersAsync(gymId, cancellationToken))
+        {
+            return TypedResults.Ok(new GymOccupancyResponse(false, []));
+        }
+
+        var locations = await tenancy.GetActiveLocationIdsAsync(gymId, cancellationToken);
+        var minutes = await tenancy.GetAutoCheckoutMinutesAsync(gymId, cancellationToken);
+        var since = clock.GetUtcNow().AddMinutes(-minutes);
+        var counts = await db.CheckIns
+            .Where(c => locations.Contains(c.LocationId) && c.Result == CheckInResult.Allowed && c.CheckedInAt >= since)
+            .GroupBy(c => c.LocationId)
+            .Select(g => new { LocationId = g.Key, People = g.Select(c => c.GymUserId).Distinct().Count() })
+            .ToDictionaryAsync(x => x.LocationId, x => x.People, cancellationToken);
+        return TypedResults.Ok(new GymOccupancyResponse(
+            true, [.. locations.Select(id => new OccupancyResponse(id, counts.GetValueOrDefault(id), minutes))]));
     }
 
     private static async Task<Results<Ok<OccupancyResponse>, ProblemHttpResult>> OccupancyAsync(

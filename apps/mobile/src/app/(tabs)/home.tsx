@@ -5,13 +5,14 @@ import { Pressable, Text, View } from 'react-native';
 import { useGetMyGyms, useGetMyWaiver, useGetPublicGym } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { MembershipCard } from '@/components/MembershipCard';
+import { OccupancyCard } from '@/components/OccupancyCard';
 import { Placeholder, Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Home: the selected gym, the gym switcher for people in several gyms (design/screens.md) and the member's membership
- * (#32). Occupancy and the next booking come later.
+ * (#32), and how many people are in now, live (#170). The next booking comes later.
  */
 export default function Home() {
   const { t } = useTranslation();
@@ -49,6 +50,7 @@ export default function Home() {
           </View>
         </Pressable>
       )}
+      {selected && <OccupancyCard gymId={selected.id} locations={gym.data?.locations ?? []} />}
       {selected && <MembershipCard gymId={selected.id} />}
       <Placeholder text={t('mobile.placeholder')} />
     </Screen>

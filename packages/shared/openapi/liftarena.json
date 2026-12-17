@@ -7060,6 +7060,48 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/occupancy": {
+      "get": {
+        "tags": [
+          "Check-in"
+        ],
+        "summary": "People in now at each open location, for the member app (#170); empty when the gym hides it from members",
+        "operationId": "GetGymOccupancy",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymOccupancyResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/checkins/services": {
       "get": {
         "tags": [
@@ -13549,6 +13591,24 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "GymOccupancyResponse": {
+        "required": [
+          "shown",
+          "locations"
+        ],
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean"
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OccupancyResponse"
             }
           }
         }
