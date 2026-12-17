@@ -68,7 +68,8 @@ public sealed class TimeClockTests(DatabaseFixture fixture)
             .ShouldBe(0, "clocking in isn't entering the gym (occupancy)");
 
         // The manager sees the forgotten entry and closes it with a reason; the scanned times are kept.
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // The gym's date, not UTC's: just after midnight in Skopje they differ, and the API filters by local dates.
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Skopje")).DateTime);
         var entries = await owner.GetFromJsonAsync<JsonElement>(url($"time-clock/entries?from={today.AddDays(-3):yyyy-MM-dd}&to={today:yyyy-MM-dd}&gymUserId={trainer}"), Ct);
         entries.GetArrayLength().ShouldBe(2);
         var forgotten = entries.EnumerateArray().Single(e => e.GetProperty("needsReview").GetBoolean());

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { approveAppointment, declineAppointment, finishAppointment, type AppointmentResponse } from '@liftarena/shared/api';
+import { approveAppointment, approveAppointmentSeries, declineAppointment, declineAppointmentSeries, finishAppointment, type AppointmentResponse } from '@liftarena/shared/api';
 import { formatDateTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 
@@ -14,11 +14,15 @@ export function ProviderAppointmentRow({ gymId, appointment: a, zone, queryKey }
   const [openedAt] = useState(() => Date.now());
   const name = `${a.otherFirstName} ${a.otherLastName}`.trim() || t('roster.unknown');
   const act = useMutation({
-    mutationFn: (action: 'approve' | 'decline' | 'held' | 'missed') =>
+    mutationFn: (action: 'approve' | 'decline' | 'held' | 'missed'): Promise<unknown> =>
       action === 'approve'
-        ? approveAppointment(gymId, a.id)
+        ? a.seriesId
+          ? approveAppointmentSeries(gymId, a.seriesId) // a weekly series is answered once (#188)
+          : approveAppointment(gymId, a.id)
         : action === 'decline'
-          ? declineAppointment(gymId, a.id, {})
+          ? a.seriesId
+            ? declineAppointmentSeries(gymId, a.seriesId)
+            : declineAppointment(gymId, a.id, {})
           : finishAppointment(gymId, a.id, { attended: action === 'held' }),
     meta: { handlesErrors: true },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey }),
@@ -46,7 +50,10 @@ export function ProviderAppointmentRow({ gymId, appointment: a, zone, queryKey }
       </Text>
       {a.notes && <Text className="font-inter text-sm text-foreground">{a.notes}</Text>}
       <View className="flex-row flex-wrap gap-2">
-        {a.status === 'Requested' && [button('approve', t('appointments.approve')), button('decline', t('appointments.decline'))]}
+        {a.status === 'Requested' &&
+          (a.seriesId
+            ? [button('approve', t('mobile.series.approveAll')), button('decline', t('mobile.series.declineAll'))]
+            : [button('approve', t('appointments.approve')), button('decline', t('appointments.decline'))])}
         {a.status !== 'Requested' && started && [
           button('held', t('appointments.statuses.Completed'), a.status === 'Completed'),
           button('missed', t('appointments.statuses.NoShow'), a.status === 'NoShow'),

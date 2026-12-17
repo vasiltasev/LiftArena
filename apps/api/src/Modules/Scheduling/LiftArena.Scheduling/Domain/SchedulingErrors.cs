@@ -57,6 +57,11 @@ internal static class SchedulingErrors
 
     public static readonly Error AppointmentNotFound = Error.NotFound("scheduling.appointment_not_found", "No such appointment.");
 
+    public static readonly Error SeriesNotFound = Error.NotFound("scheduling.series_not_found", "No such appointment series.");
+
+    /// <summary>None of the dates of a series could be booked (the extension "skipped" says why).</summary>
+    public static readonly Error SeriesNothingBooked = Error.Conflict("scheduling.series_nothing_booked", "None of these dates could be booked.");
+
     public static readonly Error AppointmentNotActive = Error.Conflict("scheduling.appointment_not_active", "This appointment is already answered, cancelled or over.");
 
     public static readonly Error AppointmentNotStarted = Error.Conflict("scheduling.appointment_not_started", "An appointment can be marked as held or missed only after it starts.");

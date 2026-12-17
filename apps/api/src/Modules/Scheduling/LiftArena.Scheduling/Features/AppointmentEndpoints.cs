@@ -41,7 +41,7 @@ internal sealed record FinishAppointmentRequest(bool Attended);
 internal sealed record AppointmentResponse(
     Guid Id, Guid ServiceId, string ServiceName, Guid LocationId, Guid ProviderGymUserId, Guid MemberGymUserId, string OtherFirstName,
     string OtherLastName, DateTimeOffset StartsAt, DateTimeOffset EndsAt, AppointmentStatus Status, string? Notes, DateTimeOffset? RespondBy,
-    string? CancellationReason, DateTimeOffset CancelsFreeUntil);
+    string? CancellationReason, DateTimeOffset CancelsFreeUntil, Guid? SeriesId = null);
 
 /// <summary>
 /// Appointments (#126, flow 6). Members see free slots of a provider (calculated, never stored), book one (instant or
@@ -115,7 +115,6 @@ internal static class AppointmentEndpoints
     {
         var gymId = tenant.GymId!.Value;
         var me = tenant.GymUserId!.Value;
-        var now = clock.GetUtcNow();
         if (await ProviderAsync(db, tenancy, billing, gymId, request.ProviderGymUserId, request.ServiceId, cancellationToken) is not { } service)
         {
             return SchedulingErrors.ProviderNotFound.ToProblem();
@@ -126,71 +125,95 @@ internal static class AppointmentEndpoints
             return SchedulingErrors.OwnAppointment.ToProblem();
         }
 
-        // The requested time must be one of the slots offered: the same rules as the list the member chose from. The
-        // window is a day either side, so a slot that's a different local date than in UTC is still found.
-        var minutes = service.DurationMinutes ?? 60;
-        var day = DateOnly.FromDateTime(request.StartsAt.UtcDateTime);
-        var slot = (await FreeSlotsAsync(db, tenancy, gymId, request.ProviderGymUserId, minutes, day.AddDays(-1), day.AddDays(1), now, cancellationToken))
-            .FirstOrDefault(s => s.StartsAt == request.StartsAt.ToUniversalTime());
-        if (slot is null)
-        {
-            return SchedulingErrors.SlotUnavailable.ToProblem();
-        }
-
-        var check = await billing.CanUseAsync(me, service.Id, slot.LocationId, slot.StartsAt, cancellationToken);
-        if (!check.Allowed)
-        {
-            return BookingEndpoints.Problem(SchedulingErrors.NotCovered, ("reason", check.Denial?.ToString()));
-        }
-
         var rules = await tenancy.GetBookingRulesAsync(gymId, cancellationToken);
-        var appointment = Appointment.Create(
-            gymId, slot.LocationId, service.Id, request.ProviderGymUserId, me, slot.StartsAt, minutes, service.RequiresApproval, request.Notes, now,
-            rules.AppointmentApprovalTimeoutHours);
-
-        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        var (appointment, problem) = await TryBookAsync(
+            db, tenancy, billing, gymId, me, request.ProviderGymUserId, service, request.StartsAt, request.Notes, null, rules, clock.GetUtcNow(), cancellationToken);
+        if (appointment is null)
         {
-            // One booking per provider at a time from here to the commit: classes they teach are checked in code, and
-            // without the lock a class and an appointment saved at the same moment could both pass that check.
-            await LockProviderAsync(db, request.ProviderGymUserId, cancellationToken);
-            if (await TeachesAsync(db, request.ProviderGymUserId, slot.StartsAt, slot.EndsAt, cancellationToken))
-            {
-                return SchedulingErrors.SlotUnavailable.ToProblem();
-            }
-
-            db.Appointments.Add(appointment);
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
-            {
-                db.Entry(appointment).State = EntityState.Detached;
-                return SchedulingErrors.SlotUnavailable.ToProblem(); // someone else took it a moment ago
-            }
-
-            var decision = await billing.RecordUsageAsync(me, service.Id, slot.LocationId, slot.StartsAt, UsageReference, appointment.Id, cancellationToken);
-            if (!decision.Allowed)
-            {
-                db.Entry(appointment).State = EntityState.Detached;
-                return BookingEndpoints.Problem(SchedulingErrors.NotCovered, ("reason", decision.Denial?.ToString()));
-            }
-
-            appointment.PaidBy(decision.MemberPlanId!.Value);
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
-            catch
-            {
-                await billing.RefundUsageAsync(decision.MemberPlanId!.Value, service.Id, UsageReference, appointment.Id, now, CancellationToken.None);
-                throw;
-            }
+            return problem!;
         }
 
         var response = (await ToResponsesAsync([appointment], forMember: true, tenant, tenancy, billing, identity, rules, cancellationToken))[0];
         return TypedResults.Created($"/api/v1/gyms/{gymId}/appointments/{appointment.Id}", response);
+    }
+
+    /// <summary>
+    /// Books one appointment (#126), also used for every date of a series (#188): the time must be one of the provider's
+    /// free slots, the member's plan must cover it, and the insert + the counted use commit together under a per-provider
+    /// lock (the database's exclusion constraint refuses overlaps). Returns the appointment, or the problem to answer.
+    /// </summary>
+    public static async Task<(Appointment? Appointment, ProblemHttpResult? Problem)> TryBookAsync(
+        SchedulingDbContext db, ITenancyApi tenancy, IBillingApi billing, Guid gymId, Guid member, Guid provider, ServiceInfo service, DateTimeOffset startsAt,
+        string? notes, Guid? seriesId, BookingRules rules, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // The requested time must be one of the slots offered: the same rules as the list the member chose from. The
+        // window is a day either side, so a slot that's a different local date than in UTC is still found.
+        var minutes = service.DurationMinutes ?? 60;
+        var day = DateOnly.FromDateTime(startsAt.UtcDateTime);
+        var slot = (await FreeSlotsAsync(
+                db, tenancy, gymId, provider, minutes, day.AddDays(-1), day.AddDays(1), now, cancellationToken,
+                seriesId is null ? null : AppointmentSeriesEndpoints.SeriesDaysAhead))
+            .FirstOrDefault(s => s.StartsAt == startsAt.ToUniversalTime());
+        if (slot is null)
+        {
+            return (null, SchedulingErrors.SlotUnavailable.ToProblem());
+        }
+
+        var check = await billing.CanUseAsync(member, service.Id, slot.LocationId, slot.StartsAt, cancellationToken);
+        if (!check.Allowed)
+        {
+            return (null, BookingEndpoints.Problem(SchedulingErrors.NotCovered, ("reason", check.Denial?.ToString())));
+        }
+
+        var appointment = Appointment.Create(
+            gymId, slot.LocationId, service.Id, provider, member, slot.StartsAt, minutes, service.RequiresApproval, notes, now,
+            rules.AppointmentApprovalTimeoutHours);
+        if (seriesId is { } series)
+        {
+            appointment.InSeries(series);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // One booking per provider at a time from here to the commit: classes they teach are checked in code, and
+        // without the lock a class and an appointment saved at the same moment could both pass that check.
+        await LockProviderAsync(db, provider, cancellationToken);
+        if (await TeachesAsync(db, provider, slot.StartsAt, slot.EndsAt, cancellationToken))
+        {
+            return (null, SchedulingErrors.SlotUnavailable.ToProblem());
+        }
+
+        db.Appointments.Add(appointment);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
+        {
+            db.Entry(appointment).State = EntityState.Detached;
+            return (null, SchedulingErrors.SlotUnavailable.ToProblem()); // someone else took it a moment ago
+        }
+
+        var decision = await billing.RecordUsageAsync(member, service.Id, slot.LocationId, slot.StartsAt, UsageReference, appointment.Id, cancellationToken);
+        if (!decision.Allowed)
+        {
+            db.Entry(appointment).State = EntityState.Detached;
+            return (null, BookingEndpoints.Problem(SchedulingErrors.NotCovered, ("reason", decision.Denial?.ToString())));
+        }
+
+        appointment.PaidBy(decision.MemberPlanId!.Value);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await billing.RefundUsageAsync(decision.MemberPlanId!.Value, service.Id, UsageReference, appointment.Id, now, CancellationToken.None);
+            throw;
+        }
+
+        return (appointment, null);
     }
 
     private static async Task<Ok<List<AppointmentResponse>>> MineAsync(
@@ -323,7 +346,7 @@ internal static class AppointmentEndpoints
         tenant.HasPermission(Permissions.ScheduleManage) && tenant.CanActAt(appointment.LocationId);
 
     /// <summary>The service, when the person offers it and members may book them; else null.</summary>
-    private static async Task<ServiceInfo?> ProviderAsync(
+    public static async Task<ServiceInfo?> ProviderAsync(
         SchedulingDbContext db, ITenancyApi tenancy, IBillingApi billing, Guid gymId, Guid provider, Guid serviceId, CancellationToken cancellationToken)
     {
         var service = (await billing.GetServicesAsync(cancellationToken)).FirstOrDefault(s => s.Id == serviceId);
@@ -340,7 +363,7 @@ internal static class AppointmentEndpoints
     /// <summary>Free slots between two local dates: weekly hours minus active appointments and classes the person teaches.</summary>
     public static async Task<List<Slot>> FreeSlotsAsync(
         SchedulingDbContext db, ITenancyApi tenancy, Guid gymId, Guid provider, int minutes, DateOnly from, DateOnly to, DateTimeOffset now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int? opensDaysBefore = null)
     {
         var hours = await db.Availability.AsNoTracking().Where(a => a.GymUserId == provider)
             .Select(a => new AvailableHours(a.LocationId, a.DayOfWeek, a.StartTimeLocal, a.EndTimeLocal, a.ValidFrom, a.ValidUntil))
@@ -361,6 +384,11 @@ internal static class AppointmentEndpoints
             .Where(s => s.TrainerGymUserId == provider && s.Status == SessionStatus.Scheduled && s.EndsAt > rangeStart && s.StartsAt < rangeEnd)
             .Select(s => new { s.StartsAt, s.EndsAt }).ToListAsync(cancellationToken);
         var rules = await tenancy.GetBookingRulesAsync(gymId, cancellationToken);
+        if (opensDaysBefore is { } days && days > rules.BookingOpensDaysBefore)
+        {
+            rules = rules with { BookingOpensDaysBefore = days }; // a weekly series (#188) books further ahead than single appointments
+        }
+
         return AppointmentSlots.Compute(
             hours, [.. busy.Select(b => (b.StartsAt, b.EndsAt)), .. classes.Select(c => (c.StartsAt, c.EndsAt))], minutes, from, to,
             id => zones[id], now, rules);
@@ -389,7 +417,7 @@ internal static class AppointmentEndpoints
         return (await ToResponsesAsync([appointment], forMember, tenant, tenancy, billing, identity, rules, cancellationToken))[0];
     }
 
-    private static async Task<List<AppointmentResponse>> ToResponsesAsync(
+    public static async Task<List<AppointmentResponse>> ToResponsesAsync(
         IReadOnlyList<Appointment> rows, bool forMember, ITenantContext tenant, ITenancyApi tenancy, IBillingApi billing, IIdentityApi identity,
         BookingRules rules, CancellationToken cancellationToken)
     {
@@ -404,7 +432,7 @@ internal static class AppointmentEndpoints
             return new AppointmentResponse(
                 a.Id, a.ServiceId, services.GetValueOrDefault(a.ServiceId, ""), a.LocationId, a.ProviderGymUserId, a.MemberGymUserId,
                 contact?.FirstName ?? "", contact?.LastName ?? "", a.StartsAt, a.EndsAt, a.Status, a.Notes, a.RespondBy, a.CancellationReason,
-                a.StartsAt.AddHours(-rules.CancellationCutoffHours));
+                a.StartsAt.AddHours(-rules.CancellationCutoffHours), a.SeriesId);
         })];
     }
 }

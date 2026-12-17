@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { cancelAppointment, getGetMyAppointmentsQueryKey, useGetLocations, useGetMyAppointments, type AppointmentResponse } from '@liftarena/shared/api';
+import { cancelAppointment, cancelAppointmentSeries, getGetMyAppointmentsQueryKey, useGetLocations, useGetMyAppointments, type AppointmentResponse } from '@liftarena/shared/api';
 import { formatDateTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
@@ -36,6 +36,11 @@ function Row({ gymId, appointment: a, zone }: { gymId: string; appointment: Appo
     meta: { handlesErrors: true },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: getGetMyAppointmentsQueryKey(gymId) }),
   });
+  const cancelRest = useMutation({
+    mutationFn: () => cancelAppointmentSeries(gymId, a.seriesId!),
+    meta: { handlesErrors: true },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: getGetMyAppointmentsQueryKey(gymId) }),
+  });
   const active = (a.status === 'Requested' || a.status === 'Confirmed') && Date.parse(a.startsAt) > openedAt;
   const free = a.status === 'Requested' || Date.parse(a.cancelsFreeUntil) > openedAt;
 
@@ -58,6 +63,11 @@ function Row({ gymId, appointment: a, zone }: { gymId: string; appointment: Appo
           <Pressable accessibilityRole="button" disabled={cancel.isPending} onPress={() => cancel.mutate()} className="self-start rounded-full border border-danger-text px-4 py-2">
             <Text className="font-inter-medium text-sm text-danger-text">{t('mobile.appointments.cancel')}</Text>
           </Pressable>
+          {a.seriesId && (
+            <Pressable accessibilityRole="button" disabled={cancelRest.isPending} onPress={() => cancelRest.mutate()} className="self-start rounded-full border border-danger-text px-4 py-2">
+              <Text className="font-inter-medium text-sm text-danger-text">{t('mobile.series.cancelRest')}</Text>
+            </Pressable>
+          )}
         </>
       )}
       {cancel.isError && <ErrorMessage error={cancel.error} />}
