@@ -127,18 +127,23 @@ describe('schedule', () => {
   it('changes one class only: a substitute trainer, then cancels it with a reason', async () => {
     const user = userEvent.setup();
     const sent: Record<string, unknown> = {};
+    // Tomorrow, whatever day the test runs: a class that's over can't be changed (the page hides the form).
+    const when = { startsAt: new Date(Date.now() + 26 * 3_600_000).toISOString(), endsAt: new Date(Date.now() + 27 * 3_600_000).toISOString() };
     signedIn();
     server.use(
-      ...scheduleApi([
-        http.put(api(`/api/v1/gyms/${gymId}/class-sessions/cs-1`), async ({ request }) => {
-          sent.edit = await request.json();
-          return HttpResponse.json(session({ trainerGymUserId: 'gu-elena', capacity: 10, isEdited: true }));
-        }),
-        http.post(api(`/api/v1/gyms/${gymId}/class-sessions/cs-1/cancel`), async ({ request }) => {
-          sent.cancel = await request.json();
-          return HttpResponse.json(session({ status: 'Cancelled', cancellationReason: 'Trainer ill' }));
-        }),
-      ]),
+      ...scheduleApi(
+        [
+          http.put(api(`/api/v1/gyms/${gymId}/class-sessions/cs-1`), async ({ request }) => {
+            sent.edit = await request.json();
+            return HttpResponse.json(session({ ...when, trainerGymUserId: 'gu-elena', capacity: 10, isEdited: true }));
+          }),
+          http.post(api(`/api/v1/gyms/${gymId}/class-sessions/cs-1/cancel`), async ({ request }) => {
+            sent.cancel = await request.json();
+            return HttpResponse.json(session({ ...when, status: 'Cancelled', cancellationReason: 'Trainer ill' }));
+          }),
+        ],
+        [session(when)],
+      ),
     );
     await renderRoute('/dashboard/schedule/sessions/cs-1');
 

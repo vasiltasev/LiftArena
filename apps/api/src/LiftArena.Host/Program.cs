@@ -66,6 +66,7 @@ try
         .MapCheckInEndpoints()
         .MapNotificationsEndpoints();
 
+    app.MapLiveHub();
     app.MapJobsDashboard();
 
     if (app.Environment.IsDevelopment())

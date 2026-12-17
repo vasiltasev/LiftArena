@@ -9,6 +9,7 @@ using LiftArena.SharedKernel.Hosting;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Web;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -69,6 +70,20 @@ public static class NotificationsModule
         services.AddDomainEventHandler<Billing.Contracts.GracePeriodEnding, InApp.NotifyAboutEvents>();
         services.AddDomainEventHandler<Tenancy.Contracts.PlatformPaymentFailed, InApp.NotifyAboutEvents>();
 
+        // Real-time (#169): one hub, hints published by outbox handlers.
+        services.AddSignalR();
+        services.AddDomainEventHandler<CheckIn.Contracts.CheckedIn, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.ClassBooked, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.BookingCancelled, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.WaitlistPromoted, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.ClassCancelled, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.SpotOpenToClaim, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentRequested, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentConfirmed, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentDeclined, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentExpired, Live.LiveHints>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentCancelled, Live.LiveHints>();
+
         // Options pattern with validation at startup: [Required] / [EmailAddress] plus EmailOptions.Validate.
         var email = services.AddOptions<EmailOptions>()
             .BindConfiguration(EmailOptions.Section)
@@ -105,6 +120,13 @@ public static class NotificationsModule
         InApp.PreferenceEndpoints.Map(groups.Me);
         Push.PushDeviceEndpoints.Map(groups.Me);
         return groups;
+    }
+
+    /// <summary>The live hub (#169): <c>/hubs/live</c>. Sign-in by JWT (query string for WebSockets) or a kiosk token.</summary>
+    public static IEndpointRouteBuilder MapLiveHub(this IEndpointRouteBuilder app)
+    {
+        app.MapHub<Live.LiveHub>("/hubs/live");
+        return app;
     }
 
     /// <summary>Development-only pages (email previews). The host calls this only in Development.</summary>

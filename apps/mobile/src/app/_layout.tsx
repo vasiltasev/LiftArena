@@ -18,6 +18,7 @@ import { i18n, restoreLanguage } from '@/lib/i18n';
 import { connectAppStateToQueries, createQueryClient } from '@/lib/queryClient';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { usePushTaps } from '@/notifications/push';
+import { LiveProvider } from '@/live/live';
 import '../global.css';
 
 /**
@@ -38,7 +39,9 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <SelectedGymProvider>
             <ThemeProvider>
-              <Navigation />
+              <LiveProvider>
+                <Navigation />
+              </LiveProvider>
             </ThemeProvider>
           </SelectedGymProvider>
         </QueryClientProvider>

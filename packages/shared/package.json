@@ -9,7 +9,8 @@
     "./validation": "./src/validation/index.ts",
     "./i18n": "./src/i18n/index.ts",
     "./format": "./src/format/index.ts",
-    "./theme": "./src/theme/index.ts"
+    "./theme": "./src/theme/index.ts",
+    "./live": "./src/live/index.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",
@@ -19,6 +20,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@microsoft/signalr": "10.0.11",
     "culori": "4.0.2",
     "zod": "4.6.7"
   },
