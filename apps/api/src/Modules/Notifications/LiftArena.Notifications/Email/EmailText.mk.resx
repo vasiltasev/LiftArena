@@ -56,4 +56,5 @@
   <data name="TrialEnding_IntroOne" xml:space="preserve"><value>Пробниот период на LiftArena за {0} завршува утре, на {1}.</value></data>
   <data name="TrialEnding_After" xml:space="preserve"><value>Изберете план за сè да продолжи да работи. Без план салата станува само за читање: податоците се чуваат, но ништо не може да се менува и нови членови не можат да се приклучат.</value></data>
   <data name="TrialEnding_Button" xml:space="preserve"><value>Изберете план</value></data>
+  <data name="Notification_Manage" xml:space="preserve"><value>Поставки за известувања</value></data>
 </root>

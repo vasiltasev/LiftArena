@@ -62,6 +62,12 @@ public sealed record ResetPasswordContent(Uri ResetUrl, TimeSpan ValidFor) : Ema
 /// <summary>Invitation to join a gym's staff (#26).</summary>
 public sealed record StaffInvitationContent(string InvitedByName, GymRole Role, Uri AcceptUrl, DateTimeOffset ExpiresAt) : EmailContent;
 
+/// <summary>
+/// A notification sent by email too (#166): its title and text, already in the person's language; a "Manage
+/// notifications" link when the person may turn this kind off.
+/// </summary>
+public sealed record NotificationContent(string Title, string Body, Uri? ManageUrl) : EmailContent;
+
 /// <summary>The gym's LiftArena trial ends soon (#38): sent to its owners 4 days and 1 day before.</summary>
 public sealed record TrialEndingContent(int DaysLeft, DateTimeOffset TrialEndsAt, Uri ChoosePlanUrl) : EmailContent;
 
