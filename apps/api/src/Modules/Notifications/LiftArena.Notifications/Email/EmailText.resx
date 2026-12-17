@@ -56,4 +56,5 @@
   <data name="TrialEnding_IntroOne" xml:space="preserve"><value>The LiftArena trial for {0} ends tomorrow, on {1}.</value></data>
   <data name="TrialEnding_After" xml:space="preserve"><value>Choose a plan to keep everything running. Without one the gym becomes read-only: your data is kept, but nothing can be changed and new members can’t join.</value></data>
   <data name="TrialEnding_Button" xml:space="preserve"><value>Choose a plan</value></data>
+  <data name="Notification_Manage" xml:space="preserve"><value>Manage notifications</value></data>
 </root>

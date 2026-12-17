@@ -32,6 +32,8 @@ public static class NotificationsModule
 
         // In-app notifications (#164): one handler class for every event that tells someone something.
         services.AddScoped<InApp.NotificationWriter>();
+        services.AddScoped<InApp.EmailDeliveries>();
+        services.AddOptions<InApp.NotificationLinkOptions>().BindConfiguration("Auth");
         services.AddValidatorsFromAssembly(typeof(NotificationsModule).Assembly, includeInternalTypes: true);
         services.AddScoped<INotificationsApi, NotificationsApi>();
         services.AddDomainEventHandler<Scheduling.Contracts.ClassBooked, InApp.NotifyAboutEvents>();

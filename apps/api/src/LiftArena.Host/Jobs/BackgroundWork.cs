@@ -139,6 +139,8 @@ public static class RecurringJobs
 
     public const string NotificationsCleanup = "notifications-cleanup";
 
+    public const string NotificationDeliveries = "notification-deliveries";
+
     public const string TrialChecks = "trial-checks";
     public const string ClassSessions = "class-sessions";
     public const string ClassAttendance = "class-attendance";
@@ -151,6 +153,7 @@ public static class RecurringJobs
         // token that fires when the server shuts down.
         jobs.AddOrUpdate<MessagingCleanupJob>(MessagingCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3));
         jobs.AddOrUpdate<UploadsCleanupJob>(UploadsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Hourly());
+        jobs.AddOrUpdate<NotificationDeliveriesJob>(NotificationDeliveries, job => job.RunAsync(CancellationToken.None), Cron.Minutely());
         jobs.AddOrUpdate<NotificationsCleanupJob>(NotificationsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3, 30));
 
         // 08:00 UTC = 09:00 / 10:00 in Skopje: reminders arrive in the morning.
@@ -277,4 +280,10 @@ internal static class HangfireInstaller
 public sealed class NotificationsCleanupJob(LiftArena.Notifications.Contracts.INotificationsApi notifications)
 {
     public Task RunAsync(CancellationToken cancellationToken) => notifications.CleanupAsync(TimeSpan.FromDays(90), cancellationToken);
+}
+
+/// <summary>Every minute: email (and, with #168, push) deliveries that are due.</summary>
+public sealed class NotificationDeliveriesJob(LiftArena.Notifications.Contracts.INotificationsApi notifications)
+{
+    public Task RunAsync(CancellationToken cancellationToken) => notifications.SendDueAsync(cancellationToken);
 }

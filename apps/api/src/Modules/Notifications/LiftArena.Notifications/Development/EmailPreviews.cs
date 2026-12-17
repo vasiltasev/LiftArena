@@ -61,6 +61,7 @@ internal static class EmailPreviews
             new Money(323_000, "MKD"),
             ReceiptPaymentMethod.Cash),
         "signed-waiver" => new SignedWaiverContent("Изјава за одговорност", 2, Sample),
+        "notification" => new NotificationContent("Class cancelled: Spin", "Thu 18 Dec 18:00. Too few people booked. Your class was given back.", new Uri("https://liftarena.app/account#notifications")),
         "trial-ending" => new TrialEndingContent(4, Sample.AddDays(4), new Uri("https://liftarena.app/dashboard/settings/subscription")),
         _ => null,
     };
@@ -78,6 +79,7 @@ internal static class EmailPreviews
         <li><a href="/dev/emails/receipt?brand=%230F766E">receipt</a></li>
         <li><a href="/dev/emails/signed-waiver">signed-waiver</a></li>
         <li><a href="/dev/emails/trial-ending">trial-ending</a></li>
+        <li><a href="/dev/emails/notification">notification</a></li>
         </ul>
         """;
 }

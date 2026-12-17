@@ -1,0 +1,14 @@
+<EmailLayout Frame="Frame">
+    <p style="margin:0 0 8px;font-size:18px;font-weight:700;">@Model.Title</p>
+    <p style="margin:0 0 16px;">@Model.Body</p>
+    @if (Model.ManageUrl is not null)
+    {
+        <p style="margin:24px 0 0;font-size:13px;color:#64748B;"><a href="@Model.ManageUrl" style="color:#64748B;">@L["Notification_Manage"]</a></p>
+    }
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public EmailFrame Frame { get; set; } = null!;
+
+    [Parameter, EditorRequired] public NotificationContent Model { get; set; } = null!;
+}

@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LiftArena.Notifications;
 
-internal sealed class NotificationsApi(NotificationsDbContext db, TimeProvider clock) : INotificationsApi
+internal sealed class NotificationsApi(NotificationsDbContext db, InApp.EmailDeliveries emails, TimeProvider clock) : INotificationsApi
 {
+    public Task<int> SendDueAsync(CancellationToken cancellationToken) => emails.SendDueAsync(cancellationToken);
+
     public async Task<int> CleanupAsync(TimeSpan olderThan, CancellationToken cancellationToken)
     {
         var before = clock.GetUtcNow() - olderThan;
