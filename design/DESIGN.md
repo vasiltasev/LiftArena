@@ -349,6 +349,27 @@ Decisions made in the Phase 2 mockups (easy to change in the issues that build t
 under the title; "Тениски терен" wraps in the facility picker (allowed: cards grow); 45-minute calendar blocks show one
 line ("Spin Марко · 5/12") and end in "…" when a tag is added.
 
+### Phase 3: notifications and live updates (#163)
+
+`design/mockups/p3.mjs` → `mockups-p3.html` (`node design/mockups/p3.mjs design/mockups/mockups-p3.html`): 20 screens
+on 4 boards, each in both brands, light / dark, en / mk. Not captured into Figma yet (left for a session the owner
+watches; `generate_figma_design` from a local server, as for p1 / p2).
+
+- **Mobile:** Home with the 🔔 unread count and live occupancy · Inbox (Today / Earlier, unread rows bold with a dot) ·
+  Inbox empty · Notification settings (push / email toggles; categories that are always sent show a lock, not a
+  disabled toggle; quiet hours explained) · Push permission prompt (asked at a sensible moment, says what it's for,
+  "never ads") · Class detail with live spots and a "reconnecting" banner.
+- **Web:** Bell dropdown in the top bar · Inbox page (All / Unread) · Notification settings on the account page ·
+  Front desk feed with a live marker and a "live updates paused, reconnecting" banner.
+
+Decisions made in the mockups (easy to change):
+- **"Live" marker** (green dot + word) on anything that updates by itself; when the connection drops a neutral banner
+  says so and the screen refetches when it's back (hints, never the source of truth).
+- **Unread = bold + dot + tinted row**, never colour alone; "Mark all read" in the header.
+- **Always-sent notices** (class cancelled, payment failed) show a lock with "Always sent: important for your
+  bookings" instead of a toggle that can't be used.
+- The red count badge on the bell is the one place a fixed status red is used for a count (not the brand colour).
+
 ## Decisions
 
 | Decision | Why |
