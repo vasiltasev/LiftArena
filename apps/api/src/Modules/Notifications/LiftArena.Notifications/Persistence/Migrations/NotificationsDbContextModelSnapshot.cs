@@ -23,6 +23,119 @@ namespace LiftArena.Notifications.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LiftArena.Notifications.Announcements.Announcement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AudienceFilter")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("audience_filter");
+
+                    b.Property<string>("BodyEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("body_en");
+
+                    b.Property<string>("BodyMk")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("body_mk");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CreatedByGymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_gym_user_id");
+
+                    b.Property<int?>("RecipientCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("recipient_count");
+
+                    b.Property<DateTimeOffset>("ScheduledFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_for");
+
+                    b.Property<bool>("SendEmail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("send_email");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<Guid>("TenantGymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_gym_id");
+
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("title_en");
+
+                    b.Property<string>("TitleMk")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("title_mk");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_announcements");
+
+                    b.HasIndex("ScheduledFor")
+                        .HasDatabaseName("ix_announcements_scheduled_for")
+                        .HasFilter("sent_at IS NULL AND cancelled_at IS NULL");
+
+                    b.ToTable("announcements", "notifications");
+                });
+
+            modelBuilder.Entity("LiftArena.Notifications.Announcements.AnnouncementRecipient", b =>
+                {
+                    b.Property<Guid>("AnnouncementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("announcement_id");
+
+                    b.Property<Guid>("GymUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gym_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("TenantGymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_gym_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("AnnouncementId", "GymUserId")
+                        .HasName("pk_announcement_recipients");
+
+                    b.ToTable("announcement_recipients", "notifications");
+                });
+
             modelBuilder.Entity("LiftArena.Notifications.Domain.EmailMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -628,6 +741,16 @@ namespace LiftArena.Notifications.Persistence.Migrations
                         .HasDatabaseName("ix_idempotency_keys_started_at");
 
                     b.ToTable("idempotency_keys", "notifications");
+                });
+
+            modelBuilder.Entity("LiftArena.Notifications.Announcements.AnnouncementRecipient", b =>
+                {
+                    b.HasOne("LiftArena.Notifications.Announcements.Announcement", null)
+                        .WithMany()
+                        .HasForeignKey("AnnouncementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_announcement_recipients_announcements_announcement_id");
                 });
 
             modelBuilder.Entity("LiftArena.Notifications.Domain.NotificationDelivery", b =>

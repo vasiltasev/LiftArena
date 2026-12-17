@@ -10,6 +10,26 @@ namespace LiftArena.CheckIn;
 
 internal sealed class CheckInApi(CheckInDbContext db, ITenantContext tenant, ITenancyApi tenancy, IServiceScopeFactory scopes, TimeProvider clock) : ICheckInApi
 {
+    public async Task<IReadOnlyList<Guid>> CheckedInForSinceAsync(
+        IReadOnlyCollection<Guid> gymUserIds, IReadOnlyCollection<Guid> serviceIds, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var ids = gymUserIds.ToList();
+        var services = serviceIds.ToList();
+        return await db.CheckIns.AsNoTracking()
+            .Where(c => c.GymUserId != null && ids.Contains(c.GymUserId.Value) && c.ServiceId != null && services.Contains(c.ServiceId.Value)
+                && c.Result == CheckInResult.Allowed && c.CheckedInAt >= since)
+            .Select(c => c.GymUserId!.Value).Distinct().ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> NotCheckedInSinceAsync(IReadOnlyCollection<Guid> gymUserIds, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var ids = gymUserIds.ToList();
+        var active = await db.CheckIns.AsNoTracking()
+            .Where(c => c.GymUserId != null && ids.Contains(c.GymUserId.Value) && c.Result == CheckInResult.Allowed && c.CheckedInAt >= since)
+            .Select(c => c.GymUserId!.Value).Distinct().ToListAsync(cancellationToken);
+        return [.. ids.Except(active)];
+    }
+
     public async Task<IReadOnlyDictionary<Guid, DateTimeOffset>> GetPeopleInAsync(IReadOnlyCollection<Guid> gymUserIds, CancellationToken cancellationToken)
     {
         if (gymUserIds.Count == 0)

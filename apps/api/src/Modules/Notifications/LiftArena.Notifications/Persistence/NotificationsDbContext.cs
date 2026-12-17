@@ -25,6 +25,10 @@ internal sealed class NotificationsDbContext(DbContextOptions<NotificationsDbCon
 
     public DbSet<PushTicket> PushTickets => Set<PushTicket>();
 
+    public DbSet<Announcements.Announcement> Announcements => Set<Announcements.Announcement>();
+
+    public DbSet<Announcements.AnnouncementRecipient> AnnouncementRecipients => Set<Announcements.AnnouncementRecipient>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -112,5 +116,29 @@ internal sealed class PushTicketConfiguration : IEntityTypeConfiguration<PushTic
         builder.HasOne<PushDevice>().WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(t => t.CreatedAt).HasFilter("checked_at IS NULL"); // receipts still to check
         builder.Property(t => t.TicketRef).HasMaxLength(100);
+    }
+}
+
+internal sealed class AnnouncementConfiguration : IEntityTypeConfiguration<Announcements.Announcement>
+{
+    public void Configure(EntityTypeBuilder<Announcements.Announcement> builder)
+    {
+        builder.ToTable("announcements");
+        builder.Property(a => a.TitleMk).HasMaxLength(Announcements.Announcement.MaxTitle);
+        builder.Property(a => a.TitleEn).HasMaxLength(Announcements.Announcement.MaxTitle);
+        builder.Property(a => a.BodyMk).HasMaxLength(Announcements.Announcement.MaxBody);
+        builder.Property(a => a.BodyEn).HasMaxLength(Announcements.Announcement.MaxBody);
+        builder.Property(a => a.AudienceFilter).HasColumnType("jsonb");
+        builder.HasIndex(a => a.ScheduledFor).HasFilter("sent_at IS NULL AND cancelled_at IS NULL"); // the minute job
+    }
+}
+
+internal sealed class AnnouncementRecipientConfiguration : IEntityTypeConfiguration<Announcements.AnnouncementRecipient>
+{
+    public void Configure(EntityTypeBuilder<Announcements.AnnouncementRecipient> builder)
+    {
+        builder.ToTable("announcement_recipients");
+        builder.HasKey(r => new { r.AnnouncementId, r.GymUserId });
+        builder.HasOne<Announcements.Announcement>().WithMany().HasForeignKey(r => r.AnnouncementId).OnDelete(DeleteBehavior.Cascade);
     }
 }

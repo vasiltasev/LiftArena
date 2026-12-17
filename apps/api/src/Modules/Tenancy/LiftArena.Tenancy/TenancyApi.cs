@@ -88,6 +88,36 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return [.. trainers.Select(t => new TrainerSummary(t.Id, t.UserId, limits.GetValueOrDefault(t.Id, StaffProfile.DefaultMaxSemiPersonalClients)))];
     }
 
+    public async Task<IReadOnlyList<Guid>> GetAudienceAsync(TenancyAudience filter, CancellationToken cancellationToken)
+    {
+        // Parameterized LINQ only: every part of the filter is a WHERE with bound values, never concatenated SQL.
+        var query = db.GymUsers.AsNoTracking().Where(g => g.Status == GymUserStatus.Active);
+        if (filter.Roles is { Count: > 0 } roleNames)
+        {
+            var roles = roleNames.Select(r => Enum.Parse<GymRole>(r)).ToList();
+            query = query.Where(g => g.Roles.Any(r => roles.Contains(r.Role)));
+        }
+
+        if (filter.LocationIds is { Count: > 0 } locations)
+        {
+            var ids = locations.ToList();
+            query = query.Where(g => (g.HomeLocationId != null && ids.Contains(g.HomeLocationId.Value)) || g.Locations.Any(l => ids.Contains(l.LocationId)));
+        }
+
+        if (filter.JoinedSince is { } since)
+        {
+            query = query.Where(g => g.JoinedAt >= since);
+        }
+
+        if (filter.People is { Count: > 0 } people)
+        {
+            var ids = people.ToList();
+            query = query.Where(g => ids.Contains(g.Id));
+        }
+
+        return await query.Select(g => g.Id).ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<GymUserSummary>> GetTrainersAndSpecialistsAsync(Guid gymId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();

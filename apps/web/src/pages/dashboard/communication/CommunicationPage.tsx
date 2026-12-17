@@ -22,9 +22,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { useWatchInbox } from '@/live/live';
+import { Announcements } from './Announcements';
 import { cn } from 'cn';
 
-type Tab = 'inbox' | 'reported';
+type Tab = 'inbox' | 'reported' | 'announcements';
 
 /**
  * Communication → Inbox (#186): conversations members started with the gym, answered by the desk as the gym, live; a
@@ -36,6 +37,7 @@ export default function CommunicationPage() {
   const gymId = access.gym?.gymId ?? '';
   const canAnswer = access.can('Inbox.Answer');
   const canModerate = access.can('Messages.Moderate');
+  const canAnnounce = access.can('Announcements.Send');
   const [tab, setTab] = useState<Tab>('inbox');
   const [openId, setOpenId] = useState<string | null>(null);
   const inbox = useGetGymInbox(gymId, { query: { enabled: Boolean(gymId) && canAnswer } });
@@ -46,7 +48,7 @@ export default function CommunicationPage() {
   const open = list.find((c) => c.id === openId) ?? null;
   const unreadTotal = (inbox.data ?? []).reduce((sum, c) => sum + c.unread, 0);
 
-  if (!access.isPending && !canAnswer && !canModerate) {
+  if (!access.isPending && !canAnswer && !canModerate && !canAnnounce) {
     return <p className="text-muted-foreground">{t('messages.notAllowed')}</p>;
   }
 
@@ -59,12 +61,20 @@ export default function CommunicationPage() {
             {unreadTotal > 0 ? t('messages.inboxCount', { count: unreadTotal }) : t('messages.inbox')}
           </Button>
         )}
+        {canAnnounce && (
+          <Button role="tab" aria-selected={tab === 'announcements'} variant={tab === 'announcements' ? 'default' : 'secondary'} onClick={() => setTab('announcements')}>
+            {t('announcements.tab')}
+          </Button>
+        )}
         {canModerate && (
           <Button role="tab" aria-selected={tab === 'reported'} variant={tab === 'reported' ? 'default' : 'secondary'} onClick={() => (setTab('reported'), setOpenId(null))}>
             {t('messages.reported')}
           </Button>
         )}
       </div>
+      {tab === 'announcements' && <Announcements gymId={gymId} />}
+      {tab !== 'announcements' && (
+        <>
       {query.isPending && (
         <div className="space-y-2" aria-busy>
           <Skeleton className="h-14 w-full" />
@@ -105,6 +115,8 @@ export default function CommunicationPage() {
             </Card>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

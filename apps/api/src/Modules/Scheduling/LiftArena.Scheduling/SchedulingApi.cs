@@ -14,6 +14,19 @@ namespace LiftArena.Scheduling;
 internal sealed partial class SchedulingApi(
     SchedulingDbContext db, IServiceScopeFactory scopes, ITenancyApi tenancy, IBillingApi billing, TimeProvider clock, ILogger<SchedulingApi> logger) : ISchedulingApi
 {
+    public async Task<IReadOnlyList<Guid>> AttendedClassTypesAsync(
+        IReadOnlyCollection<Guid> gymUserIds, IReadOnlyCollection<Guid> classTypeIds, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var people = gymUserIds.ToList();
+        var types = classTypeIds.ToList();
+        return await (
+                from b in db.ClassBookings.AsNoTracking()
+                join s in db.ClassSessions.AsNoTracking() on b.ClassSessionId equals s.Id
+                where people.Contains(b.GymUserId) && types.Contains(s.ClassTypeId) && b.Status == BookingStatus.Attended && s.StartsAt >= since
+                select b.GymUserId)
+            .Distinct().ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> IsServiceInUseAsync(Guid serviceId, CancellationToken cancellationToken) =>
         await db.ClassTypes.AnyAsync(t => t.IsActive && t.ServiceId == serviceId, cancellationToken)
         || await db.Spaces.AnyAsync(s => s.IsActive && s.ServiceId == serviceId, cancellationToken);

@@ -1397,7 +1397,11 @@
     "notifications": {
       "not_found": "This notification doesn't exist.",
       "preference_not_changeable": "This notice can't be turned off.",
-      "push_token_invalid": "This isn't a valid push token."
+      "push_token_invalid": "This isn't a valid push token.",
+      "audience_invalid": "Check the audience filters.",
+      "announcement_text_required": "Write a title and a message in at least one language.",
+      "schedule_invalid": "Schedule it within the next 90 days.",
+      "announcement_not_found": "This announcement can't be cancelled (any more)."
     },
     "training": {
       "exercise_not_found": "This exercise isn't in the list (any more).",
@@ -1762,7 +1766,8 @@
       "TrainerChanges": "Trainer changes",
       "StaffClasses": "My classes (trainers)",
       "GymAccount": "The gym's LiftArena account",
-      "Messages": "New messages"
+      "Messages": "New messages",
+      "Announcements": "Announcements from the gym"
     }
   },
   "audit": {
@@ -1886,5 +1891,45 @@
     "reply": "Reply",
     "replyAsGym": "Reply as the gym…",
     "send": "Send"
+  },
+  "announcements": {
+    "tab": "Announcements",
+    "new": "New announcement",
+    "who": "Who",
+    "membership": "Membership",
+    "offers": "With an offer",
+    "locations": "Location",
+    "statuses": {
+      "Active": "Active",
+      "Frozen": "Frozen",
+      "Overdue": "Payment overdue",
+      "Expired": "Expired in the last 30 days",
+      "Never": "Never had one"
+    },
+    "inactive": "No check-in for (days)",
+    "joined": "Joined in the last (days)",
+    "counting": "Counting…",
+    "reach_one": "This will reach {{count}} person.",
+    "reach_other": "This will reach {{count}} people.",
+    "titleMk": "Title (Macedonian)",
+    "bodyMk": "Message (Macedonian)",
+    "titleEn": "Title (English)",
+    "bodyEn": "Message (English)",
+    "languageHint": "Write it in one or both languages. Each person gets theirs, or the one you wrote.",
+    "alsoEmail": "Also send by email",
+    "schedule": "Send later",
+    "scheduleHint": "Leave empty to send now.",
+    "sendButton_one": "Send to {{count}} person",
+    "sendButton_other": "Send to {{count}} people",
+    "scheduleButton_one": "Schedule for {{count}} person",
+    "scheduleButton_other": "Schedule for {{count}} people",
+    "nobody": "Nobody matches these filters. Remove one to reach more people.",
+    "sent": "Sent.",
+    "scheduled": "Scheduled.",
+    "sentTo_one": "{{date}} · sent to {{count}} person",
+    "sentTo_other": "{{date}} · sent to {{count}} people",
+    "cancelled": "Cancelled",
+    "sentBadge": "Sent",
+    "scheduledBadge": "Scheduled"
   }
 }

@@ -151,6 +151,78 @@ internal sealed class BillingApi(
 
     public Task<PlatformLimits> GetPlatformLimitsAsync(Guid gymId, CancellationToken cancellationToken) => platform.LimitsAsync(gymId, cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> NarrowAudienceAsync(IReadOnlyCollection<Guid> gymUserIds, BillingAudience filter, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var people = gymUserIds.ToHashSet();
+        if (filter.IsEmpty || people.Count == 0)
+        {
+            return [.. people];
+        }
+
+        var ids = people.ToList();
+        var plans = await db.MemberPlans.AsNoTracking()
+            .Where(m => ids.Contains(m.GymUserId) && m.Status != MemberPlanStatus.Incomplete).ToListAsync(cancellationToken);
+        var byPerson = plans.GroupBy(m => m.GymUserId).ToDictionary(g => g.Key, g => g.ToList());
+        static bool Running(MemberPlanStatus? s) => s is MemberPlanStatus.Active or MemberPlanStatus.PastDue or MemberPlanStatus.Frozen;
+
+        if (filter.Statuses is { Count: > 0 } statuses)
+        {
+            var expiredSince = now.AddDays(-(filter.ExpiredWithinDays ?? 30));
+            people.RemoveWhere(person =>
+            {
+                var mine = byPerson.GetValueOrDefault(person) ?? [];
+                var effective = mine.Select(m => m.EffectiveStatus(now)).ToList();
+                return !statuses.Any(status => status switch
+                {
+                    "Active" => effective.Contains(MemberPlanStatus.Active),
+                    "Frozen" => effective.Contains(MemberPlanStatus.Frozen),
+                    "Overdue" => effective.Contains(MemberPlanStatus.PastDue),
+                    "Expired" => mine.Count > 0 && !effective.Any(Running) && mine.Max(m => m.CurrentPeriodEnd) >= expiredSince,
+                    "Never" => mine.Count == 0,
+                    _ => false,
+                });
+            });
+        }
+
+        if (filter.OfferIds is { Count: > 0 } offers)
+        {
+            people.RemoveWhere(person => !(byPerson.GetValueOrDefault(person) ?? []).Any(m => offers.Contains(m.PlanId) && Running(m.EffectiveStatus(now))));
+        }
+
+        if (filter.ServiceIds is { Count: > 0 } services)
+        {
+            var since = filter.UsedSince ?? now.AddDays(-30);
+            var serviceList = services.ToList();
+            var used = await (
+                    from u in db.Usages.AsNoTracking()
+                    join m in db.MemberPlans.AsNoTracking() on u.MemberPlanId equals m.Id
+                    where ids.Contains(m.GymUserId) && serviceList.Contains(u.ServiceId) && u.Delta < 0 && u.CreatedAt >= since
+                    select m.GymUserId)
+                .Distinct().ToListAsync(cancellationToken);
+            people.IntersectWith(used);
+        }
+
+        if (filter.TrainerGymUserIds is { Count: > 0 } trainers)
+        {
+            var training = new HashSet<Guid>();
+            foreach (var person in people)
+            {
+                foreach (var trainer in trainers)
+                {
+                    if (await GetTrainingWithAsync(trainer, person, now, cancellationToken) is not null)
+                    {
+                        training.Add(person);
+                        break;
+                    }
+                }
+            }
+
+            people.IntersectWith(training);
+        }
+
+        return [.. people];
+    }
+
     public async Task<string?> GetTrainingWithAsync(Guid trainerGymUserId, Guid memberGymUserId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         var assignments = await db.TrainerAssignments.AsNoTracking()
