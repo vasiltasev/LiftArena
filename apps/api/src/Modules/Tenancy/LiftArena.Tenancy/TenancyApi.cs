@@ -88,6 +88,17 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return [.. trainers.Select(t => new TrainerSummary(t.Id, t.UserId, limits.GetValueOrDefault(t.Id, StaffProfile.DefaultMaxSemiPersonalClients)))];
     }
 
+    public async Task<IReadOnlyList<GymUserSummary>> GetTrainersAndSpecialistsAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var people = await gymDb.GymUsers.AsNoTracking().Include(g => g.Roles)
+            .Where(g => g.Status == GymUserStatus.Active && g.Roles.Any(r => r.Role == GymRole.Trainer || r.Role == GymRole.Specialist))
+            .ToListAsync(cancellationToken);
+        return [.. people.Select(g => new GymUserSummary(g.Id, g.UserId, g.Status.ToString(), [.. g.Roles.Select(r => r.Role.ToString())]))];
+    }
+
     public async Task<IReadOnlyList<Guid>?> GetStaffLocationIdsAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();

@@ -27,6 +27,9 @@ internal sealed record ReportConversationRequest(string Reason);
 
 internal sealed record PersonRef(Guid GymUserId, string Name);
 
+/// <param name="Role">"Trainer" or "Specialist".</param>
+internal sealed record ContactResponse(Guid GymUserId, string Name, string Role);
+
 /// <param name="Staff">The trainer or specialist; null when the other side is the gym's shared inbox.</param>
 /// <param name="Unread">Messages from the other side the caller's side hasn't read.</param>
 internal sealed record ConversationResponse(
@@ -78,6 +81,8 @@ internal static class MessagingEndpoints
             .WithSummary("The gym's shared inbox: conversations members started with the gym").RequirePermission(Permissions.InboxAnswer);
         gym.MapGet("/conversations/reported", ReportedAsync).WithName("GetReportedConversations").WithTags("Messaging")
             .WithSummary("Conversations someone reported (managers)").RequirePermission(Permissions.MessagesModerate);
+        gym.MapGet("/conversations/contacts", ContactsAsync).WithName("GetMessageContacts").WithTags("Messaging")
+            .WithSummary("Trainers and specialists a member can write to (the gym itself is always possible)").RequirePermission(Permissions.MessagesUse);
         gym.MapPost("/conversations", StartAsync).WithName("StartConversation").WithTags("Messaging")
             .WithSummary("Open (or get) a conversation with the gym, a trainer / specialist, or one of my assigned members")
             .RequirePermission(Permissions.MessagesUse).ProducesProblem(StatusCodes.Status403Forbidden);
@@ -194,6 +199,18 @@ internal static class MessagingEndpoints
 
         var responses = await ResponsesAsync([conversation], c => c.MemberGymUserId == me, tenant, db, tenancy, identity, cancellationToken);
         return TypedResults.Ok(responses[0]);
+    }
+
+    private static async Task<Ok<List<ContactResponse>>> ContactsAsync(ITenantContext tenant, ITenancyApi tenancy, IIdentityApi identity, CancellationToken cancellationToken)
+    {
+        var gymId = tenant.GymId!.Value;
+        var staff = (await tenancy.GetTrainersAndSpecialistsAsync(gymId, cancellationToken)).Where(p => p.Id != tenant.GymUserId).ToList();
+        var names = await NamesAsync(gymId, [.. staff.Select(p => p.Id)], tenancy, identity, cancellationToken);
+        return TypedResults.Ok(staff
+            .Select(p => new ContactResponse(p.Id, names.GetValueOrDefault(p.Id, ""), p.Roles.Contains("Trainer") ? "Trainer" : "Specialist"))
+            .Where(c => c.Name != "")
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList());
     }
 
     private static Task<Conversation?> FindAsync(MessagingDbContext db, Guid member, Guid? staff, CancellationToken cancellationToken) =>

@@ -56,7 +56,9 @@ public sealed class NotificationEmailTests(DatabaseFixture fixture) : IAsyncLife
 
         (await SendDueAsync()).ShouldBeGreaterThanOrEqualTo(1);
         await SendDueAsync(); // nothing left for this person
-        var mine = _emails.Sent.Where(e => e.Subject.StartsWith("Booking paused until", StringComparison.Ordinal) && e.Text.Contains("3 booked classes were missed", StringComparison.Ordinal)).ToList();
+        // Only this member's: other tests running at the same time may have block emails pending, which the run above sends too.
+        var address = await TestData.ScalarAsync<string>(Admin, "SELECT email FROM identity.users WHERE id = $1", desk.MemberUserId);
+        var mine = _emails.Sent.Where(e => e.To == address && e.Subject.StartsWith("Booking paused until", StringComparison.Ordinal)).ToList();
         mine.Count.ShouldBe(1, "sent once");
         mine[0].Html.ShouldNotContain("Manage notifications", customMessage: "a booking block can't be turned off");
         (await TestData.ScalarAsync<string>(Admin,
