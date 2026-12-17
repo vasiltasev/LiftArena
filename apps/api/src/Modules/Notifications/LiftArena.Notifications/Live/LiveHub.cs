@@ -24,6 +24,9 @@ internal sealed class LiveHub(ITenancyApi tenancy, ISchedulingApi scheduling, IC
 
     public static string FrontDesk(Guid locationId) => $"frontdesk:{locationId}";
 
+    /// <summary>The gym's shared message inbox (#185): desk staff, Managers and Owners.</summary>
+    public static string Inbox(Guid gymId) => $"inbox:{gymId}";
+
     public override async Task OnConnectedAsync()
     {
         if (UserId is { } userId)
@@ -90,6 +93,19 @@ internal sealed class LiveHub(ITenancyApi tenancy, ISchedulingApi scheduling, IC
     }
 
     public Task UnwatchFrontDesk(Guid locationId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, FrontDesk(locationId));
+
+    public async Task<bool> WatchInbox(Guid gymId)
+    {
+        if (await MemberAsync(gymId) is not { } person || !person.Roles.Any(r => r is "Owner" or "Manager" or "FrontDesk"))
+        {
+            return false;
+        }
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, Inbox(gymId));
+        return true;
+    }
+
+    public Task UnwatchInbox(Guid gymId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, Inbox(gymId));
 
     private Guid? UserId => Guid.TryParse(Context.User?.FindFirstValue("sub"), out var id) ? id : null;
 

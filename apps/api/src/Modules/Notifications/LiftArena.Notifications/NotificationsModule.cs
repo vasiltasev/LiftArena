@@ -73,6 +73,9 @@ public static class NotificationsModule
         // Real-time (#169): one hub, hints published by outbox handlers.
         services.AddSignalR();
         services.AddDomainEventHandler<CheckIn.Contracts.CheckedIn, Live.LiveHints>();
+        services.AddDomainEventHandler<Messaging.Contracts.MessageSent, InApp.NotifyAboutMessages>(); // #185
+        services.AddDomainEventHandler<Messaging.Contracts.MessageSent, Live.MessageHints>();
+        services.AddDomainEventHandler<Messaging.Contracts.MessagesRead, Live.MessageHints>();
         services.AddDomainEventHandler<Scheduling.Contracts.ClassBooked, Live.LiveHints>();
         services.AddDomainEventHandler<Scheduling.Contracts.BookingCancelled, Live.LiveHints>();
         services.AddDomainEventHandler<Scheduling.Contracts.WaitlistPromoted, Live.LiveHints>();

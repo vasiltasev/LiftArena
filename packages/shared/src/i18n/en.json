@@ -1385,6 +1385,12 @@
       "reps_invalid": "Reps must be between 1 and 1000.",
       "weight_invalid": "Enter a weight in kilograms (up to 3 decimals).",
       "body_fat_invalid": "Body fat must be between 1 and 75 %."
+    },
+    "messaging": {
+      "conversation_not_found": "This conversation doesn't exist (any more).",
+      "message_not_found": "This message can't be changed.",
+      "cant_write_to": "You can't start a conversation with this person.",
+      "blocked": "The gym has closed this conversation."
     }
   },
   "subscription": {
@@ -1727,7 +1733,8 @@
       "MembershipExpiring": "Membership ending",
       "TrainerChanges": "Trainer changes",
       "StaffClasses": "My classes (trainers)",
-      "GymAccount": "The gym's LiftArena account"
+      "GymAccount": "The gym's LiftArena account",
+      "Messages": "New messages"
     }
   },
   "audit": {
