@@ -50,6 +50,12 @@ public interface IBillingApi
     /// the gym's request.
     /// </summary>
     Task<string?> GetTrainingWithAsync(Guid trainerGymUserId, Guid memberGymUserId, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Announcements (#187): which of these people match the Billing part of an audience (all given parts must match).
+    /// Call inside the gym's request.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> NarrowAudienceAsync(IReadOnlyCollection<Guid> gymUserIds, BillingAudience filter, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <param name="PlanCode">"starter", "pro" or "business".</param>
@@ -57,6 +63,20 @@ public interface IBillingApi
 public sealed record PlatformLimits(string PlanCode, int? MaxLocations, int? MaxActiveMembers, string AnalyticsLevel);
 
 public sealed record ServiceSummary(Guid Id, string Name);
+
+/// <param name="Statuses">
+/// Any of "Active", "Frozen", "Overdue", "Expired" (no running plan, the last one ended within <paramref name="ExpiredWithinDays"/>)
+/// and "Never" (never had one).
+/// </param>
+/// <param name="OfferIds">Has a running plan of one of these offers.</param>
+/// <param name="ServiceIds">Used one of these services since <paramref name="UsedSince"/> (check-ins, classes, sauna ...).</param>
+/// <param name="TrainerGymUserIds">Trains with one of these trainers now (semi-personal or personal).</param>
+public sealed record BillingAudience(
+    IReadOnlyCollection<string>? Statuses = null, int? ExpiredWithinDays = null, IReadOnlyCollection<Guid>? OfferIds = null,
+    IReadOnlyCollection<Guid>? ServiceIds = null, DateTimeOffset? UsedSince = null, IReadOnlyCollection<Guid>? TrainerGymUserIds = null)
+{
+    public bool IsEmpty => Statuses is not { Count: > 0 } && OfferIds is not { Count: > 0 } && ServiceIds is not { Count: > 0 } && TrainerGymUserIds is not { Count: > 0 };
+}
 
 /// <param name="Kind">"Access", "Class", "SemiPersonal", "Appointment" or "Facility".</param>
 /// <param name="RequiresBooking">Facility only: booked in slots (true) or walk-in.</param>

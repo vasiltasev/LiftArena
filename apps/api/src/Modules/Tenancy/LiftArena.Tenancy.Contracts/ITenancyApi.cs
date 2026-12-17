@@ -59,6 +59,12 @@ public interface ITenancyApi
     Task<IReadOnlyList<GymUserSummary>> GetTrainersAndSpecialistsAsync(Guid gymId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Announcements (#187): the active people of the gym matching the Tenancy part of an audience (any of the roles; home
+    /// or assigned location; joined since; hand-picked). Empty filters match everyone. Call inside the gym's request.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetAudienceAsync(TenancyAudience filter, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Where an active staff member works (#121): their assigned open locations, or every open location for an Owner.
     /// Null when the person isn't active staff at this gym.
     /// </summary>
@@ -113,6 +119,12 @@ public sealed record BookingRules(
 public sealed record StaffProfileSummary(Guid GymUserId, Guid UserId, string? Bio, IReadOnlyList<string> Specialties, bool IsBookable);
 
 public sealed record TrainerSummary(Guid GymUserId, Guid UserId, int MaxSemiPersonalClients);
+
+/// <param name="Roles">"Member", "Trainer", ...: any of them.</param>
+/// <param name="LocationIds">A member's home location or a staff member's assigned ones.</param>
+public sealed record TenancyAudience(
+    IReadOnlyCollection<string>? Roles = null, IReadOnlyCollection<Guid>? LocationIds = null, DateTimeOffset? JoinedSince = null,
+    IReadOnlyCollection<Guid>? People = null);
 
 /// <param name="Currency">ISO 4217: every price at this gym is in it.</param>
 /// <param name="DefaultLanguage">"mk" or "en", e.g. for names in the starter template.</param>

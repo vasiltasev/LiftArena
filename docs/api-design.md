@@ -361,7 +361,7 @@ POST   /api/v1/me/notifications/read-all                                        
 GET    /announcements                                                               👑🧑‍💼
 POST   /announcements/preview                → recipient count                      👑🧑‍💼
 POST   /announcements                        send now or schedule                   👑🧑‍💼
-DELETE /announcements/{id}                   scheduled only                         👑🧑‍💼
+POST   /announcements/{id}/cancel            scheduled only (#187)                  👑🧑‍💼
 GET    /saved-audiences                                                             👑🧑‍💼
 POST   /saved-audiences                                                             👑🧑‍💼
 DELETE /saved-audiences/{id}                                                        👑🧑‍💼

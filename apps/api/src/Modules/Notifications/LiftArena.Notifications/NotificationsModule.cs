@@ -73,6 +73,8 @@ public static class NotificationsModule
         // Real-time (#169): one hub, hints published by outbox handlers.
         services.AddSignalR();
         services.AddDomainEventHandler<CheckIn.Contracts.CheckedIn, Live.LiveHints>();
+        services.AddScoped<Announcements.AudienceEngine>(); // #187
+        services.AddScoped<Announcements.AnnouncementSender>();
         services.AddDomainEventHandler<Messaging.Contracts.MessageSent, InApp.NotifyAboutMessages>(); // #185
         services.AddDomainEventHandler<Messaging.Contracts.MessageSent, Live.MessageHints>();
         services.AddDomainEventHandler<Messaging.Contracts.MessagesRead, Live.MessageHints>();
@@ -120,6 +122,7 @@ public static class NotificationsModule
     {
         ArgumentNullException.ThrowIfNull(groups);
         InApp.NotificationEndpoints.Map(groups.Me);
+        Announcements.AnnouncementEndpoints.Map(groups.Gym);
         InApp.PreferenceEndpoints.Map(groups.Me);
         Push.PushDeviceEndpoints.Map(groups.Me);
         return groups;

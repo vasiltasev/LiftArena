@@ -104,6 +104,9 @@ public static class Permissions
 
     /// <summary>Reading conversations someone reported: Owners and Managers.</summary>
     public const string MessagesModerate = "Messages.Moderate";
+
+    /// <summary>Targeted announcements (#187): Owners and Managers.</summary>
+    public const string AnnouncementsSend = "Announcements.Send";
 }
 
 public static class RolePermissions
@@ -156,6 +159,7 @@ public static class RolePermissions
         [Permissions.MessagesUse] = Everyone,
         [Permissions.InboxAnswer] = Desk,
         [Permissions.MessagesModerate] = Management,
+        [Permissions.AnnouncementsSend] = Management,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every permission name (for tests and documentation).</summary>

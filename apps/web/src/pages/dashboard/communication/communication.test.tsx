@@ -20,7 +20,7 @@ describe('communication', () => {
   it('lists the inbox with unread counts, opens a conversation, marks it read, replies with a key and blocks', async () => {
     const user = userEvent.setup();
     let read = false;
-    let sent: { body: unknown; key: string | null } | null = null;
+    let sent = null as { body: unknown; key: string | null } | null;
     let blocked = false;
     signedIn();
     server.use(
@@ -79,5 +79,47 @@ describe('communication', () => {
 
     expect(await screen.findByText("Only the desk, managers and owners answer the gym's messages.")).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Communication' })).not.toBeInTheDocument();
+  });
+
+  it('writes an announcement with a live recipient count and sends it to that audience', async () => {
+    const user = userEvent.setup();
+    const previews: unknown[] = [];
+    let created: unknown = null;
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+        HttpResponse.json({ gymId, gymUserId: 'gu-owner', roles: ['Owner'], locationIds: [], permissions: ['Inbox.Answer', 'Announcements.Send', 'Messages.Moderate'], gymReadOnly: false }),
+      ),
+      http.get(api(`/api/v1/gyms/${gymId}/inbox`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/conversations/reported`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/plans`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/announcements`), () => HttpResponse.json([])),
+      http.post(api(`/api/v1/gyms/${gymId}/announcements/preview`), async ({ request }) => {
+        const body = (await request.json()) as { statuses?: string[] };
+        previews.push(body);
+        return HttpResponse.json({ count: body.statuses?.includes('Frozen') ? 12 : 143 });
+      }),
+      http.post(api(`/api/v1/gyms/${gymId}/announcements`), async ({ request }) => {
+        created = await request.json();
+        return HttpResponse.json({ id: 'a-1' }, { status: 201 });
+      }),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/communication');
+
+    await user.click(await screen.findByRole('tab', { name: 'Announcements' }));
+    expect(await screen.findByText('This will reach 143 people.')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Frozen' }));
+    expect(await screen.findByText('This will reach 12 people.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send to 12 people' })).toBeDisabled(); // nothing written yet
+
+    await user.type(screen.getByLabelText(/Title \(English\)/), 'Freeze ends soon');
+    await user.type(screen.getByLabelText('Message (English)'), 'Come back next week!');
+    await user.click(screen.getByRole('button', { name: 'Send to 12 people' }));
+    await waitFor(() =>
+      expect(created).toMatchObject({ titleEn: 'Freeze ends soon', bodyEn: 'Come back next week!', titleMk: null, audience: { roles: ['Member'], statuses: ['Frozen'] }, sendEmail: false, scheduledFor: null }),
+    );
+    expect(await screen.findByText('Sent.')).toBeInTheDocument();
   });
 });

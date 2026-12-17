@@ -20,6 +20,7 @@ internal enum NotificationCategory
     StaffClasses,
     GymAccount,
     Messages,
+    Announcements,
 }
 
 internal enum NotificationChannel
