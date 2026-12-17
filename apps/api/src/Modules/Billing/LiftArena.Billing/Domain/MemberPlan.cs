@@ -1,3 +1,4 @@
+using LiftArena.Billing.Contracts;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
 
@@ -242,10 +243,31 @@ internal sealed class MemberPlan : Entity, ITenantScoped
     /// <summary>Money was taken for this plan (a sale or a renewal): the receipt email goes out through the outbox.</summary>
     public void Paid(Guid receiptId, DateTimeOffset at) => Raise(new PaymentsRecorded(receiptId, GymUserId, at));
 
-    public void MarkPastDue(DateTimeOffset since)
+    public void MarkPastDue(DateTimeOffset since, string planName)
     {
         Status = MemberPlanStatus.PastDue;
-        PastDueSince ??= since;
+        if (PastDueSince is null)
+        {
+            PastDueSince = since;
+            Raise(new MemberPaymentFailed(Id, GymUserId, planName, since)); // the first failure of this period (#167)
+        }
+    }
+
+    /// <summary>Notices already sent for this period (#167): the end they were about, so each goes once.</summary>
+    public DateTimeOffset? ExpiryNoticeFor { get; private set; }
+
+    public DateTimeOffset? GraceNoticeFor { get; private set; }
+
+    public void NoticeExpiry(string planName, DateTimeOffset now)
+    {
+        ExpiryNoticeFor = CurrentPeriodEnd;
+        Raise(new MembershipExpiringSoon(Id, GymUserId, planName, CurrentPeriodEnd, now));
+    }
+
+    public void NoticeGraceEnding(string planName, DateTimeOffset graceEnds, DateTimeOffset now)
+    {
+        GraceNoticeFor = graceEnds;
+        Raise(new GracePeriodEnding(Id, GymUserId, planName, graceEnds, now));
     }
 
     /// <summary>

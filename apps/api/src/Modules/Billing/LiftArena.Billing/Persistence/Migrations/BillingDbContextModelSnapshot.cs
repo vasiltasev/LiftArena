@@ -265,6 +265,10 @@ namespace LiftArena.Billing.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("current_period_start");
 
+                    b.Property<DateTimeOffset?>("ExpiryNoticeFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expiry_notice_for");
+
                     b.Property<DateTimeOffset?>("FrozenFrom")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("frozen_from");
@@ -272,6 +276,10 @@ namespace LiftArena.Billing.Persistence.Migrations
                     b.Property<DateTimeOffset?>("FrozenUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("frozen_until");
+
+                    b.Property<DateTimeOffset?>("GraceNoticeFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("grace_notice_for");
 
                     b.Property<Guid>("GymId")
                         .HasColumnType("uuid")

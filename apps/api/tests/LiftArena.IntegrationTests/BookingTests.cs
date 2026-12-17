@@ -305,6 +305,25 @@ public class BookingTests(DatabaseFixture fixture)
             .ShouldBeProblem(HttpStatusCode.Conflict, "scheduling.session_closed");
     }
 
+    [Fact]
+    public async Task Booked_members_are_reminded_once_two_hours_before()
+    {
+        var w = await WorldAsync();
+        var (ana, bojan) = (await w.MemberAsync(), await w.MemberAsync());
+        var soon = await w.SessionAsync(TimeSpan.FromMinutes(90));
+        var later = await w.SessionAsync(TimeSpan.FromHours(5));
+        (await w.BookAsync(ana, soon)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await w.BookAsync(bojan, later)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var scheduling = fixture.Api.Services.CreateScope().ServiceProvider.GetRequiredService<LiftArena.Scheduling.Contracts.ISchedulingApi>();
+        await scheduling.SendRemindersAsync(Ct);
+        await scheduling.SendRemindersAsync(Ct); // runs every 15 minutes: still one
+
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.outbox_messages WHERE type = 'scheduling.class_starting_soon' AND tenant_gym_id = $1", w.Gym))
+            .ShouldBe(1, "only the class within 2 hours, once");
+        (await TestData.ScalarAsync<long>(Admin, "SELECT count(*) FROM scheduling.class_bookings WHERE class_session_id = $1 AND reminded_at IS NOT NULL", soon)).ShouldBe(1);
+    }
+
     private Task MoveSessionAsync(Guid session, TimeSpan startFromNow) =>
         TestData.ExecuteAsync(Admin,
             "UPDATE scheduling.class_sessions SET starts_at = now() + $2, ends_at = now() + $2 + interval '45 minutes' WHERE id = $1", session, startFromNow);

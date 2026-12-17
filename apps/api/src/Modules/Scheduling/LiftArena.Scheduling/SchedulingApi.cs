@@ -53,6 +53,29 @@ internal sealed partial class SchedulingApi(
         return new ActivitySummary(service?.Name ?? "", appointment.StartsAt, appointment.LocationId);
     }
 
+    public async Task SendRemindersAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var until = now.AddHours(2);
+        foreach (var gym in await tenancy.GetAllGymsAsync(cancellationToken))
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gym.Id);
+            var gymDb = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+            var bookings = await (
+                from b in gymDb.ClassBookings
+                join s in gymDb.ClassSessions on b.ClassSessionId equals s.Id
+                where b.Status == BookingStatus.Booked && b.RemindedAt == null && s.Status == SessionStatus.Scheduled && s.StartsAt > now && s.StartsAt <= until
+                select new { Booking = b, s.StartsAt }).ToListAsync(cancellationToken);
+            bookings.ForEach(x => x.Booking.Remind(x.StartsAt, now));
+            var appointments = await gymDb.Appointments
+                .Where(a => a.Status == AppointmentStatus.Confirmed && a.RemindedAt == null && a.StartsAt > now && a.StartsAt <= until)
+                .ToListAsync(cancellationToken);
+            appointments.ForEach(a => a.Remind(now));
+            await gymDb.SaveChangesAsync(cancellationToken);
+        }
+    }
+
     public async Task<bool> UseFacilityBookingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         var spaces = await db.Spaces.Where(s => s.ServiceId == serviceId && s.LocationId == locationId).Select(s => s.Id).ToListAsync(cancellationToken);

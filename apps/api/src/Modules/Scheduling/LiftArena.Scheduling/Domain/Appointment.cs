@@ -66,6 +66,15 @@ internal sealed class Appointment : Entity, ITenantScoped
 
     public string? CancellationReason { get; private set; }
 
+    /// <summary>When the 2-hour reminder went out (#167), so it goes once.</summary>
+    public DateTimeOffset? RemindedAt { get; private set; }
+
+    public void Remind(DateTimeOffset now)
+    {
+        RemindedAt = now;
+        Raise(new AppointmentStartingSoon(Id, ProviderGymUserId, MemberGymUserId, StartsAt, now));
+    }
+
     public bool IsActive => Status is AppointmentStatus.Requested or AppointmentStatus.Confirmed;
 
     public static Appointment Create(

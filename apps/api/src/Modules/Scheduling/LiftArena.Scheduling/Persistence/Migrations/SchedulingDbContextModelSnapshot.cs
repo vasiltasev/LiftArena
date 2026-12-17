@@ -79,6 +79,10 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("provider_gym_user_id");
 
+                    b.Property<DateTimeOffset?>("RemindedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminded_at");
+
                     b.Property<DateTimeOffset>("RequestedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("requested_at");
@@ -223,6 +227,10 @@ namespace LiftArena.Scheduling.Persistence.Migrations
                     b.Property<Guid?>("MemberPlanId")
                         .HasColumnType("uuid")
                         .HasColumnName("member_plan_id");
+
+                    b.Property<DateTimeOffset?>("RemindedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminded_at");
 
                     b.Property<string>("Status")
                         .IsRequired()

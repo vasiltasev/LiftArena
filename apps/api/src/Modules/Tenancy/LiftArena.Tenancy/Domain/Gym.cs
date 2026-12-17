@@ -103,7 +103,15 @@ internal sealed class Gym : Entity, IVersioned, INotTenantScoped
         PaidUntil = paidUntil;
     }
 
-    public void MarkPastDue() => Status = Status == GymStatus.Active ? GymStatus.PastDue : Status;
+    /// <summary>The platform payment failed: an active gym becomes PastDue and its owners hear about it (#167).</summary>
+    public void MarkPastDue(DateTimeOffset at)
+    {
+        if (Status == GymStatus.Active)
+        {
+            Status = GymStatus.PastDue;
+            Raise(new PlatformPaymentFailed(Id, at));
+        }
+    }
 
     public void CancelSubscription() => Status = GymStatus.Cancelled;
 

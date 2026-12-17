@@ -63,7 +63,8 @@ internal sealed class InvoicePaymentFailedHandler(IStripeGateway gateway, Subscr
             return;
         }
 
-        memberPlan.MarkPastDue(clock.GetUtcNow()); // the grace period counts from the first failure
+        var planName = await db.Plans.Where(p => p.Id == memberPlan.PlanId).Select(p => p.Name).SingleAsync(cancellationToken);
+        memberPlan.MarkPastDue(clock.GetUtcNow(), planName); // the grace period counts from the first failure
         await db.SaveChangesAsync(cancellationToken);
     }
 }

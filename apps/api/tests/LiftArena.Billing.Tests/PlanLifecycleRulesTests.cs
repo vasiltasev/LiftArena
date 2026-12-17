@@ -129,7 +129,7 @@ public sealed class PlanLifecycleRulesTests
     {
         var offer = Offer();
         var overdue = Running(offer);
-        overdue.MarkPastDue(Now.AddDays(-1));
+        overdue.MarkPastDue(Now.AddDays(-1), "Monthly");
         Check(overdue, offer, Today, Today).Error.ShouldBe(BillingErrors.CantFreeze);
 
         var ending = Running(offer);

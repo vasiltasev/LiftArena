@@ -5,11 +5,13 @@ using LiftArena.Billing.Persistence;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace LiftArena.Billing;
 
-internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITenancyApi tenancy, PlatformSubscriptions platform) : IBillingApi
+internal sealed class BillingApi(
+    BillingDbContext db, ITenantContext tenant, ITenancyApi tenancy, PlatformSubscriptions platform, IServiceScopeFactory scopes, TimeProvider clock) : IBillingApi
 {
     /// <summary>Called inside the gym's own request (the onboarding checklist), so row-level security already shows its rows.</summary>
     public Task<bool> HasActiveOffersAsync(Guid gymId, CancellationToken cancellationToken) =>
@@ -112,6 +114,39 @@ internal sealed class BillingApi(BillingDbContext db, ITenantContext tenant, ITe
         var zoneId = await tenancy.GetLocationTimeZoneAsync(gymId, locationId, cancellationToken) ?? "Europe/Skopje";
         var graceDays = await tenancy.GetPaymentGracePeriodDaysAsync(gymId, cancellationToken);
         return (TimeZoneInfo.FindSystemTimeZoneById(zoneId), graceDays);
+    }
+
+    public async Task RunDailyNoticesAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var gym in await tenancy.GetAllGymsAsync(cancellationToken))
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gym.Id);
+            var gymDb = scope.ServiceProvider.GetRequiredService<BillingDbContext>();
+            var graceDays = await tenancy.GetPaymentGracePeriodDaysAsync(gym.Id, cancellationToken);
+            var soon = now.AddDays(3);
+            var plans = await (
+                from m in gymDb.MemberPlans
+                join p in gymDb.Plans on m.PlanId equals p.Id
+                where (m.Status == MemberPlanStatus.Active && m.Provider == PaymentProviderKind.Manual && !m.CancelAtPeriodEnd
+                        && m.CurrentPeriodEnd > now && m.CurrentPeriodEnd <= soon && m.ExpiryNoticeFor != m.CurrentPeriodEnd)
+                    || (m.Status == MemberPlanStatus.PastDue && m.PastDueSince != null)
+                select new { Plan = m, p.Name }).ToListAsync(cancellationToken);
+            foreach (var item in plans)
+            {
+                if (item.Plan.Status == MemberPlanStatus.Active)
+                {
+                    item.Plan.NoticeExpiry(item.Name, now); // a desk plan runs out soon: renew at the desk (#167)
+                }
+                else if (item.Plan.PastDueSince!.Value.AddDays(graceDays) is var graceEnds && graceEnds > now && graceEnds <= now.AddDays(1) && item.Plan.GraceNoticeFor != graceEnds)
+                {
+                    item.Plan.NoticeGraceEnding(item.Name, graceEnds, now);
+                }
+            }
+
+            await gymDb.SaveChangesAsync(cancellationToken);
+        }
     }
 
     public Task<PlatformLimits> GetPlatformLimitsAsync(Guid gymId, CancellationToken cancellationToken) => platform.LimitsAsync(gymId, cancellationToken);

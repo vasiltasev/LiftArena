@@ -119,6 +119,16 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
             : new StaffProfileSummary(s.Id, s.UserId, null, [], true))];
     }
 
+    public async Task<IReadOnlyList<Guid>> GetOwnerGymUserIdsAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        return await gymDb.GymUsers.AsNoTracking()
+            .Where(g => g.Status == GymUserStatus.Active && g.Roles.Any(r => r.Role == GymRole.Owner))
+            .Select(g => g.Id).ToListAsync(cancellationToken);
+    }
+
     public async Task SetPlatformStatusAsync(Guid gymId, PlatformStatus status, DateTimeOffset? paidUntil, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -131,7 +141,7 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
                 gym.Activate(paidUntil);
                 break;
             case PlatformStatus.PastDue:
-                gym.MarkPastDue();
+                gym.MarkPastDue(clock.GetUtcNow());
                 break;
             default:
                 gym.CancelSubscription();
