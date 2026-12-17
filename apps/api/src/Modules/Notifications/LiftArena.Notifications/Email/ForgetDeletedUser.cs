@@ -18,6 +18,7 @@ internal sealed class ForgetDeletedUser(NotificationsDbContext db) : IDomainEven
 
         // In-app notifications are personal data too (#164): gone with the account (deliveries cascade).
         await db.Notifications.Where(n => n.UserId == domainEvent.UserId).ExecuteDeleteAsync(cancellationToken);
+        await db.PushDevices.Where(d => d.UserId == domainEvent.UserId).ExecuteDeleteAsync(cancellationToken); // tickets cascade (#168)
         await db.SaveChangesAsync(cancellationToken);
     }
 }

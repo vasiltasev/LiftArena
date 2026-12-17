@@ -33,6 +33,17 @@ public static class NotificationsModule
         // In-app notifications (#164): one handler class for every event that tells someone something.
         services.AddScoped<InApp.NotificationWriter>();
         services.AddScoped<InApp.EmailDeliveries>();
+        services.AddScoped<Push.PushDeliveries>();
+        services.AddOptions<Push.PushOptions>().BindConfiguration(Push.PushOptions.Section);
+        services.AddHttpClient<Push.ExpoPushClient>((sp, http) =>
+        {
+            http.BaseAddress = new Uri("https://exp.host/--/api/v2/");
+            http.Timeout = TimeSpan.FromSeconds(15);
+            if (sp.GetRequiredService<IOptions<Push.PushOptions>>().Value.AccessToken is { Length: > 0 } token)
+            {
+                http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+            }
+        });
         services.AddOptions<InApp.NotificationLinkOptions>().BindConfiguration("Auth");
         services.AddValidatorsFromAssembly(typeof(NotificationsModule).Assembly, includeInternalTypes: true);
         services.AddScoped<INotificationsApi, NotificationsApi>();
@@ -92,6 +103,7 @@ public static class NotificationsModule
         ArgumentNullException.ThrowIfNull(groups);
         InApp.NotificationEndpoints.Map(groups.Me);
         InApp.PreferenceEndpoints.Map(groups.Me);
+        Push.PushDeviceEndpoints.Map(groups.Me);
         return groups;
     }
 

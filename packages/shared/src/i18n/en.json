@@ -1306,7 +1306,8 @@
     },
     "notifications": {
       "not_found": "This notification doesn't exist.",
-      "preference_not_changeable": "This notice can't be turned off."
+      "preference_not_changeable": "This notice can't be turned off.",
+      "push_token_invalid": "This isn't a valid push token."
     }
   },
   "subscription": {

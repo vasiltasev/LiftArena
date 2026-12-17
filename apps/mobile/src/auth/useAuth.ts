@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { Platform } from 'react-native';
 import { logout, type TokenResponse } from '@liftarena/shared/api';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
+import { forgetPush } from '@/notifications/push';
 import { endSession, getRefreshToken, startSession } from './session';
 
 /** "Logged-in devices" shows this name, e.g. "Ana's iPhone" (the phone's own name), or the platform. */
@@ -25,6 +26,7 @@ export function useSignOut(): () => Promise<void> {
   const queryClient = useQueryClient();
   const { clearGym } = useSelectedGym();
   return useCallback(async () => {
+    await forgetPush(); // while still signed in: this phone stops getting the person's pushes (#168)
     const refreshToken = await getRefreshToken();
     if (refreshToken) {
       await logout({ refreshToken }).catch(() => undefined); // offline: the token still expires on its own

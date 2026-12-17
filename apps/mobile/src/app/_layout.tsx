@@ -17,6 +17,7 @@ import { setupApi } from '@/lib/api';
 import { i18n, restoreLanguage } from '@/lib/i18n';
 import { connectAppStateToQueries, createQueryClient } from '@/lib/queryClient';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { usePushTaps } from '@/notifications/push';
 import '../global.css';
 
 /**
@@ -73,6 +74,8 @@ function Navigation() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
+
+  usePushTaps(session === 'signedIn'); // #168: register when allowed, open what a tapped push is about
 
   if (!ready) {
     return null;
