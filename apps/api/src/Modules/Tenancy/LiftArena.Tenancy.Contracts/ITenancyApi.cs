@@ -34,6 +34,12 @@ public interface ITenancyApi
     /// <summary>One person's presence at the gym (who they are, whether they may use it), or null if not part of it.</summary>
     Task<GymUserSummary?> GetGymUserAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken);
 
+    /// <summary>A signed-in person's place at a gym, by their account (#169: the live hub checks joins with it).</summary>
+    Task<GymUserSummary?> FindGymUserAsync(Guid gymId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Whether members may see the live occupancy (GymSettings.ShowOccupancyToMembers).</summary>
+    Task<bool> ShowsOccupancyToMembersAsync(Guid gymId, CancellationToken cancellationToken);
+
     /// <summary>Several presences at once (e.g. names in the payments list); unknown IDs are left out.</summary>
     Task<IReadOnlyList<GymUserSummary>> GetGymUsersAsync(Guid gymId, IReadOnlyCollection<Guid> gymUserIds, CancellationToken cancellationToken);
 

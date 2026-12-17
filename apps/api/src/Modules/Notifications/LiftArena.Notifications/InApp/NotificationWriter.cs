@@ -14,7 +14,8 @@ namespace LiftArena.Notifications.InApp;
 /// the text, and adds a pending delivery per extra channel of the category. Called from outbox handlers only, so the
 /// change that caused it is already saved. The dedupe key (event + person) makes a redelivered event change nothing.
 /// </summary>
-internal sealed class NotificationWriter(NotificationsDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock)
+internal sealed class NotificationWriter(
+    NotificationsDbContext db, ITenancyApi tenancy, IIdentityApi identity, Microsoft.AspNetCore.SignalR.IHubContext<Live.LiveHub> hub, TimeProvider clock)
 {
     public async Task NotifyAsync(
         Guid gymId, Guid gymUserId, string type, NotificationCategory category, string eventKey, IReadOnlyDictionary<string, string> values, string? link,
@@ -62,7 +63,12 @@ internal sealed class NotificationWriter(NotificationsDbContext db, ITenancyApi 
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             db.ChangeTracker.Clear(); // the same event handled twice at the same moment: the other one wrote it
+            return;
         }
+
+        // A hint for open apps (#169): the bell's unread count refetches.
+        await Microsoft.AspNetCore.SignalR.ClientProxyExtensions.SendAsync(
+            hub.Clients.Group(Live.LiveHub.User(gymUser.UserId)), "NotificationCreated", new { notification.Id }, cancellationToken);
     }
 
     /// <summary>"Thu 17 Dec 18:30" in the location's time and the person's language (an empty string when unknown).</summary>

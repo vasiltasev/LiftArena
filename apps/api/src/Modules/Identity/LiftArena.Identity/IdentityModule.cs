@@ -85,6 +85,18 @@ public static class IdentityModule
                 jwt.Events = new JwtBearerEvents
                 {
                     OnTokenValidated = context => context.HttpContext.RequestServices.GetRequiredService<SessionCheck>().ValidateAsync(context),
+
+                    // WebSockets can't send headers from browsers: the live hub (#169) takes the token from the query string,
+                    // and only there (it never appears in other URLs or their logs).
+                    OnMessageReceived = context =>
+                    {
+                        if (context.Request.Path.StartsWithSegments("/hubs") && context.Request.Query["access_token"].ToString() is { Length: > 0 } token)
+                        {
+                            context.Token = token;
+                        }
+
+                        return Task.CompletedTask;
+                    },
                 };
             });
 

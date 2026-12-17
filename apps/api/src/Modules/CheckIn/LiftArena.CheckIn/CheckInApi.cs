@@ -4,10 +4,11 @@ using LiftArena.CheckIn.Persistence;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LiftArena.CheckIn;
 
-internal sealed class CheckInApi(CheckInDbContext db, ITenantContext tenant, ITenancyApi tenancy, TimeProvider clock) : ICheckInApi
+internal sealed class CheckInApi(CheckInDbContext db, ITenantContext tenant, ITenancyApi tenancy, IServiceScopeFactory scopes, TimeProvider clock) : ICheckInApi
 {
     public async Task<IReadOnlyDictionary<Guid, DateTimeOffset>> GetPeopleInAsync(IReadOnlyCollection<Guid> gymUserIds, CancellationToken cancellationToken)
     {
@@ -25,5 +26,20 @@ internal sealed class CheckInApi(CheckInDbContext db, ITenantContext tenant, ITe
             .Select(g => new { Id = g.Key, Last = g.Max(c => c.CheckedInAt) })
             .ToListAsync(cancellationToken);
         return rows.ToDictionary(r => r.Id, r => r.Last);
+    }
+
+    public async Task<KioskIdentity?> ValidateKioskTokenAsync(string token, CancellationToken cancellationToken)
+    {
+        if (CheckInDevice.ParseToken(token) is not { } parts)
+        {
+            return null;
+        }
+
+        // The gym comes from the token first, so row-level security applies to the device lookup (like the kiosk filter).
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(parts.GymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<CheckInDbContext>();
+        var device = await gymDb.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == parts.DeviceId, cancellationToken);
+        return device is not null && device.Accepts(parts.Secret) ? new KioskIdentity(parts.GymId, device.LocationId) : null;
     }
 }

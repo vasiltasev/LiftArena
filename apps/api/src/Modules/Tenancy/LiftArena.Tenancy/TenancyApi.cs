@@ -119,6 +119,23 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
             : new StaffProfileSummary(s.Id, s.UserId, null, [], true))];
     }
 
+    public async Task<GymUserSummary?> FindGymUserAsync(Guid gymId, Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        var g = await gymDb.GymUsers.AsNoTracking().Include(x => x.Roles).FirstOrDefaultAsync(x => x.UserId == userId, cancellationToken);
+        return g is null ? null : new GymUserSummary(g.Id, g.UserId, g.Status.ToString(), [.. g.Roles.Select(r => r.Role.ToString())]);
+    }
+
+    public async Task<bool> ShowsOccupancyToMembersAsync(Guid gymId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        return (await gymDb.Settings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? GymSettings.Defaults(gymId)).ShowOccupancyToMembers;
+    }
+
     public async Task<IReadOnlyList<Guid>> GetOwnerGymUserIdsAsync(Guid gymId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();

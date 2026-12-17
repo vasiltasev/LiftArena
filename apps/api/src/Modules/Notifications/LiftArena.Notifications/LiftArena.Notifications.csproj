@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\Identity\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\Scheduling\LiftArena.Scheduling.Contracts\LiftArena.Scheduling.Contracts.csproj" />
     <ProjectReference Include="..\..\Billing\LiftArena.Billing.Contracts\LiftArena.Billing.Contracts.csproj" />
+    <ProjectReference Include="..\..\CheckIn\LiftArena.CheckIn.Contracts\LiftArena.CheckIn.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
