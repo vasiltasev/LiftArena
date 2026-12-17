@@ -1,7 +1,27 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
 
 /** Hints the server sends (#169, api-design "SignalR hub"): names only; the apps refetch from the REST API. */
-export type LiveEvent = 'NotificationCreated' | 'BookingUpdated' | 'AppointmentUpdated' | 'SpotsChanged' | 'OccupancyChanged' | 'CheckInRecorded';
+export type LiveEvent =
+  | 'NotificationCreated'
+  | 'BookingUpdated'
+  | 'AppointmentUpdated'
+  | 'SpotsChanged'
+  | 'OccupancyChanged'
+  | 'CheckInRecorded'
+  | 'MessageReceived'
+  | 'MessageRead';
+
+/** Every hint, for providers that subscribe to all of them. */
+export const liveEvents: readonly LiveEvent[] = [
+  'NotificationCreated',
+  'BookingUpdated',
+  'AppointmentUpdated',
+  'SpotsChanged',
+  'CheckInRecorded',
+  'OccupancyChanged',
+  'MessageReceived',
+  'MessageRead',
+];
 
 export interface LiveOptions {
   /** The API's base address ('' = same origin, as the web app behind its proxy). */
@@ -68,5 +88,8 @@ export function staleAfter(event: LiveEvent, queryKey: readonly unknown[]): bool
       return /\/checkins(\?|$)|\/occupancy/.test(url);
     case 'OccupancyChanged':
       return /\/occupancy/.test(url);
+    case 'MessageReceived':
+    case 'MessageRead':
+      return /\/(conversations|inbox)/.test(url);
   }
 }

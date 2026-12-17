@@ -17,6 +17,9 @@ describe('what a hint makes stale', () => {
     expect(staleAfter('SpotsChanged', ['/api/v1/gyms/g/class-sessions/cs-1'])).toBe(true);
     expect(staleAfter('AppointmentUpdated', ['/api/v1/gyms/g/appointments', { providerGymUserId: 'p' }])).toBe(true);
     expect(staleAfter('NotificationCreated', ['/api/v1/me/notifications/unread-count'])).toBe(true);
+    expect(staleAfter('MessageReceived', ['/api/v1/gyms/g/conversations/c-1/messages'])).toBe(true);
+    expect(staleAfter('MessageRead', ['/api/v1/gyms/g/inbox'])).toBe(true);
+    expect(staleAfter('MessageReceived', ['/api/v1/gyms/g/class-sessions'])).toBe(false);
     expect(staleAfter('CheckInRecorded', ['/api/v1/gyms/g/checkins', { locationId: 'l' }])).toBe(true);
     expect(staleAfter('OccupancyChanged', ['/api/v1/gyms/g/locations/l/occupancy'])).toBe(true);
     expect(staleAfter('BookingUpdated', ['/api/v1/gyms/g/me/plans'])).toBe(false);

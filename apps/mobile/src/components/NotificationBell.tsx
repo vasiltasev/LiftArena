@@ -16,7 +16,7 @@ export function NotificationBell({ gymId }: { gymId: string | undefined }) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => router.push('/notifications')}
-      className="min-h-10 min-w-10 items-center justify-center self-end rounded-full border border-strong"
+      className="min-h-10 min-w-10 items-center justify-center rounded-full border border-strong"
     >
       <Bell size={20} color={palette['--color-text-primary']} />
       {unread > 0 && (

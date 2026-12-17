@@ -69,6 +69,8 @@ export function routeFor(link: string | undefined): Href | null {
       return '/requests';
     case 'members':
       return '/members';
+    case 'messages':
+      return id ? { pathname: '/messages/[id]', params: { id } } : '/messages';
     default:
       return null; // e.g. web-only pages (subscription settings)
   }

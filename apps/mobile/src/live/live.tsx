@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { createLiveConnection, staleAfter, startLive, HubConnectionState, type HubConnection, type LiveEvent } from '@liftarena/shared/live';
+import { createLiveConnection, liveEvents, staleAfter, startLive, HubConnectionState, type HubConnection, type LiveEvent } from '@liftarena/shared/live';
 import { getAccessToken, useSessionStatus } from '@/auth/session';
 import { apiBaseUrl } from '@/lib/env';
 
@@ -29,7 +29,7 @@ export function LiveProvider({ children, kioskToken, enabled = true }: { childre
       onStateChange: (state) => setLive({ connection, state }),
     });
     // Every hint refreshes the cached data it makes stale (#170), whatever screen shows it.
-    for (const event of ['NotificationCreated', 'BookingUpdated', 'AppointmentUpdated', 'SpotsChanged', 'CheckInRecorded', 'OccupancyChanged'] as const) {
+    for (const event of liveEvents) {
       connection.on(event, () => void queryClient.invalidateQueries({ predicate: (query) => staleAfter(event, query.queryKey) }));
     }
     void startLive(connection, abort.signal).then(() => {
@@ -67,4 +67,14 @@ export function useWatch(method: 'Session' | 'Occupancy' | 'FrontDesk', gymId: s
     void connection.invoke(`Watch${method}`, gymId, id).catch(() => undefined);
     return () => void connection.invoke(`Unwatch${method}`, id).catch(() => undefined);
   }, [connection, state, method, gymId, id]);
+}
+
+/** The gym's shared message inbox (#186): desk screens get every new message there live. The server checks the role. */
+export function useWatchInbox(gymId: string | undefined): void {
+  const { connection, state } = useContext(LiveContext);
+  useEffect(() => {
+    if (!connection || state !== 'connected' || !gymId) return;
+    void connection.invoke('WatchInbox', gymId).catch(() => undefined);
+    return () => void connection.invoke('UnwatchInbox', gymId).catch(() => undefined);
+  }, [connection, state, gymId]);
 }

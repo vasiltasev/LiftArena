@@ -380,6 +380,7 @@ POST   /conversations/{id}/read                                                 
 POST   /conversations/{id}/block | /unblock  stops the member writing            gym side (staff / desk)
 POST   /conversations/{id}/report            to the managers                        participants
 GET    /conversations/reported                                                      👑🧑‍💼
+GET    /conversations/contacts               trainers and specialists to write to   all
 GET    /inbox                                gym's shared inbox                     🛎️🧑‍💼👑
 ```
 

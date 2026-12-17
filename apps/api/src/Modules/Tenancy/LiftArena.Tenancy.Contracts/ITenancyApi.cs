@@ -55,6 +55,9 @@ public interface ITenancyApi
     /// <summary>The gym's active trainers and how many semi-personal members each takes on (#37).</summary>
     Task<IReadOnlyList<TrainerSummary>> GetTrainersAsync(Guid gymId, CancellationToken cancellationToken);
 
+    /// <summary>Active trainers and specialists at the gym (#186: who a member may message), with their roles.</summary>
+    Task<IReadOnlyList<GymUserSummary>> GetTrainersAndSpecialistsAsync(Guid gymId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Where an active staff member works (#121): their assigned open locations, or every open location for an Owner.
     /// Null when the person isn't active staff at this gym.

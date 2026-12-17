@@ -72,6 +72,7 @@ export const routes: RouteObject[] = [
               { path: 'schedule/sessions/:sessionId', lazy: page(() => import('@/pages/dashboard/schedule/SessionPage')) },
               { path: 'catalog', lazy: page(() => import('@/pages/dashboard/catalog/CatalogPage')) },
               { path: 'audit-log', lazy: page(() => import('@/pages/dashboard/audit/AuditLogPage')) },
+              { path: 'communication', lazy: page(() => import('@/pages/dashboard/communication/CommunicationPage')) },
               {
                 path: 'settings',
                 lazy: page(() => import('@/pages/dashboard/settings/SettingsLayout')),

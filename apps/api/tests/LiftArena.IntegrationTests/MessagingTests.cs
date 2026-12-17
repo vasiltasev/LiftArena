@@ -54,6 +54,8 @@ public class MessagingTests(DatabaseFixture fixture)
         var w = await WorldAsync();
         (await w.Member.PostAsJsonAsync($"/api/v1/gyms/{w.Gym}/conversations", new { staffGymUserId = w.DeskGymUserId }, Ct))
             .ShouldBeProblem(HttpStatusCode.Forbidden, "messaging.cant_write_to");
+        var contacts = await w.Member.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{w.Gym}/conversations/contacts", Ct);
+        contacts.EnumerateArray().Select(c => $"{c.GetProperty("name").GetString()} {c.GetProperty("role").GetString()}").ShouldBe(["Marko Ilievski Trainer"], "no desk staff");
         var withTrainer = await StartAsync(w.Member, w.Gym, new { staffGymUserId = w.TrainerGymUserId });
         withTrainer.GetProperty("staff").GetProperty("name").GetString().ShouldBe("Marko Ilievski");
 

@@ -8813,6 +8813,51 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/conversations/contacts": {
+      "get": {
+        "tags": [
+          "Messaging"
+        ],
+        "summary": "Trainers and specialists a member can write to (the gym itself is always possible)",
+        "operationId": "GetMessageContacts",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContactResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/conversations/{id}/messages": {
       "get": {
         "tags": [
@@ -15624,6 +15669,26 @@
             "format": "uuid"
           },
           "token": {
+            "type": "string"
+          }
+        }
+      },
+      "ContactResponse": {
+        "required": [
+          "gymUserId",
+          "name",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "gymUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
             "type": "string"
           }
         }

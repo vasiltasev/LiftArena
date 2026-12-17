@@ -1138,6 +1138,34 @@
       "create": "Create “{{name}}”",
       "createHint": "Saved to the member's own list.",
       "noPresetLibrary": "No preset library: name exercises your way, once."
+    },
+    "messages": {
+      "open": "Messages",
+      "unread_one": "{{count}} unread",
+      "unread_other": "{{count}} unread",
+      "title": "Messages",
+      "new": "New message",
+      "none": "No conversations yet. Write to the reception or a trainer.",
+      "reception": "{{gym}} · reception",
+      "receptionHint": "Answered by the front desk",
+      "roles": {
+        "Trainer": "Trainer",
+        "Specialist": "Specialist"
+      },
+      "noMembers": "No members are assigned to you.",
+      "empty": "No messages yet. Say hello!",
+      "deleted": "Message deleted",
+      "edited": "edited",
+      "seen": "Seen",
+      "blocked": "The gym has closed this conversation.",
+      "write": "Write a message",
+      "send": "Send",
+      "block": "Block this member here",
+      "unblock": "Unblock",
+      "report": "Report this conversation",
+      "reportReason": "What happened?",
+      "sendReport": "Send report",
+      "reported": "Reported to the managers."
     }
   },
   "errors": {
@@ -1836,5 +1864,27 @@
       "mk": "Macedonian",
       "en": "English"
     }
+  },
+  "messages": {
+    "notAllowed": "Only the desk, managers and owners answer the gym's messages.",
+    "inbox": "Inbox",
+    "inboxCount_one": "Inbox ({{count}})",
+    "inboxCount_other": "Inbox ({{count}})",
+    "reported": "Reported",
+    "emptyInbox": "No messages yet. Members can write to the gym from the app.",
+    "noneReported": "Nothing reported.",
+    "pick": "Pick a conversation.",
+    "between": "{{member}} ↔ {{staff}}",
+    "reportedBecause": "Reported: {{reason}}",
+    "openMember": "Open member",
+    "block": "Block",
+    "unblock": "Unblock",
+    "conversation": "Conversation",
+    "edited": "edited",
+    "deleted": "Message deleted",
+    "blockedNote": "Blocked: the member can't write here until you unblock.",
+    "reply": "Reply",
+    "replyAsGym": "Reply as the gym…",
+    "send": "Send"
   }
 }
