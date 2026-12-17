@@ -95,6 +95,15 @@ public static class Permissions
     /// an Owner or Manager gets in only for members assigned to them as a trainer.
     /// </summary>
     public const string WorkoutsLog = "Workouts.Log";
+
+    /// <summary>Messaging (#185): everyone writes in their own conversations (who to whom is checked per request).</summary>
+    public const string MessagesUse = "Messages.Use";
+
+    /// <summary>Answering the gym's shared inbox: the desk, Managers, Owners.</summary>
+    public const string InboxAnswer = "Inbox.Answer";
+
+    /// <summary>Reading conversations someone reported: Owners and Managers.</summary>
+    public const string MessagesModerate = "Messages.Moderate";
 }
 
 public static class RolePermissions
@@ -144,6 +153,9 @@ public static class RolePermissions
         [Permissions.BookingsManage] = Desk,
         [Permissions.AuditRead] = Management,
         [Permissions.WorkoutsLog] = [GymRole.Owner, GymRole.Manager, GymRole.Trainer],
+        [Permissions.MessagesUse] = Everyone,
+        [Permissions.InboxAnswer] = Desk,
+        [Permissions.MessagesModerate] = Management,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every permission name (for tests and documentation).</summary>

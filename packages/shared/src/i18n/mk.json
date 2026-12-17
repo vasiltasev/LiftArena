@@ -1385,6 +1385,12 @@
       "reps_invalid": "Повторувањата мора да се меѓу 1 и 1000.",
       "weight_invalid": "Внесете тежина во килограми (до 3 децимали).",
       "body_fat_invalid": "Масното ткиво мора да е меѓу 1 и 75 %."
+    },
+    "messaging": {
+      "conversation_not_found": "Овој разговор не постои (повеќе).",
+      "message_not_found": "Оваа порака не може да се менува.",
+      "cant_write_to": "Не може да започнете разговор со ова лице.",
+      "blocked": "Салата го затвори овој разговор."
     }
   },
   "subscription": {
@@ -1727,7 +1733,8 @@
       "MembershipExpiring": "Членарина што истекува",
       "TrainerChanges": "Промени на тренер",
       "StaffClasses": "Мои часови (тренери)",
-      "GymAccount": "LiftArena сметката на теретаната"
+      "GymAccount": "LiftArena сметката на теретаната",
+      "Messages": "Нови пораки"
     }
   },
   "audit": {

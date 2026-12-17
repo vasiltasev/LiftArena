@@ -377,9 +377,16 @@ POST   /conversations/{id}/messages                                             
 PATCH  /messages/{id}                        own messages                           sender
 DELETE /messages/{id}                        own messages                           sender
 POST   /conversations/{id}/read                                                     participants
-POST   /conversations/{id}/block                                                    participants
+POST   /conversations/{id}/block | /unblock  stops the member writing            gym side (staff / desk)
+POST   /conversations/{id}/report            to the managers                        participants
+GET    /conversations/reported                                                      👑🧑‍💼
 GET    /inbox                                gym's shared inbox                     🛎️🧑‍💼👑
 ```
+
+Built in #185: `POST /conversations/{id}/messages` takes an `Idempotency-Key`. Live hints `MessageReceived` /
+`MessageRead` go to the member's and the staff member's personal hub groups and, for conversations with the gym, to
+the `inbox:{gymId}` group (`WatchInbox`, desk roles); no per-conversation group is needed. A new message notifies the
+other side (category Messages: push, can be turned off); messages to the shared inbox notify nobody.
 
 ### Training: the member's own (follows them across gyms)
 

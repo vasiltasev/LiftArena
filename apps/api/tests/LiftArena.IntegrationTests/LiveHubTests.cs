@@ -27,7 +27,7 @@ public sealed class LiveHubTests(DatabaseFixture fixture)
                 options.Headers.Add(TestLogin.Header, userId.ToString());
             })
             .Build();
-        foreach (var name in new[] { "CheckInRecorded", "OccupancyChanged", "SpotsChanged", "BookingUpdated", "NotificationCreated" })
+        foreach (var name in new[] { "CheckInRecorded", "OccupancyChanged", "SpotsChanged", "BookingUpdated", "NotificationCreated", "MessageReceived" })
         {
             hub.On<object>(name, _ => got.Enqueue(name));
         }
@@ -82,5 +82,25 @@ public sealed class LiveHubTests(DatabaseFixture fixture)
         staffGot.ShouldNotContain("NotificationCreated");
 
         await Task.WhenAll(member.DisposeAsync().AsTask(), staff.DisposeAsync().AsTask(), outsider.DisposeAsync().AsTask());
+    }
+
+    [Fact]
+    public async Task A_message_to_the_gym_reaches_the_member_and_the_desk_watching_the_inbox_but_members_cant_watch_it()
+    {
+        var gym = await TestData.CreateGymAsync(fixture.AdminConnectionString);
+        var member = await TestData.AddPersonAsync(fixture.AdminConnectionString, gym, roles: ["Member"]);
+        var desk = await TestData.AddPersonAsync(fixture.AdminConnectionString, gym, roles: ["FrontDesk"]);
+        var (memberHub, memberGot) = await ConnectAsync(member.UserId);
+        var (deskHub, deskGot) = await ConnectAsync(desk.UserId);
+        (await memberHub.InvokeAsync<bool>("WatchInbox", gym, Ct)).ShouldBeFalse("members don't read the gym's inbox");
+        (await deskHub.InvokeAsync<bool>("WatchInbox", gym, Ct)).ShouldBeTrue();
+
+        await DeliverAsync(gym, new LiftArena.Messaging.Contracts.MessageSent(
+            gym, Guid.CreateVersion7(), Guid.CreateVersion7(), member.GymUserId, null, member.GymUserId, true, "Hi", DateTimeOffset.UtcNow));
+
+        (await ArrivesAsync(memberGot, "MessageReceived")).ShouldBeTrue();
+        (await ArrivesAsync(deskGot, "MessageReceived")).ShouldBeTrue();
+        await memberHub.DisposeAsync();
+        await deskHub.DisposeAsync();
     }
 }
