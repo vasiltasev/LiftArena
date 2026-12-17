@@ -7,6 +7,7 @@ using LiftArena.Identity.Contracts;
 using LiftArena.SharedKernel.Hosting;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Persistence;
+using LiftArena.SharedKernel.Web;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -27,6 +28,25 @@ public static class NotificationsModule
         services.AddSingleton<EmailRenderer>();
         services.AddScoped<IEmailService, EmailService>();
         services.AddDomainEventHandler<UserDeleted, ForgetDeletedUser>();
+
+        // In-app notifications (#164): one handler class for every event that tells someone something.
+        services.AddScoped<InApp.NotificationWriter>();
+        services.AddScoped<INotificationsApi, NotificationsApi>();
+        services.AddDomainEventHandler<Scheduling.Contracts.ClassBooked, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.BookingCancelled, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.WaitlistPromoted, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.SpotOpenToClaim, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.ClassCancelled, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.MinimumGroupChecked, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentRequested, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentConfirmed, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentDeclined, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentExpired, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.AppointmentCancelled, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Scheduling.Contracts.MemberBlockedFromBooking, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Billing.Contracts.TrainerChangeScheduled, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Billing.Contracts.TrainerChangeCancelled, InApp.NotifyAboutEvents>();
+        services.AddDomainEventHandler<Billing.Contracts.TrainerReassigned, InApp.NotifyAboutEvents>();
 
         // Options pattern with validation at startup: [Required] / [EmailAddress] plus EmailOptions.Validate.
         var email = services.AddOptions<EmailOptions>()
@@ -55,6 +75,13 @@ public static class NotificationsModule
         });
 
         return services;
+    }
+
+    public static ApiGroups MapNotificationsEndpoints(this ApiGroups groups)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        InApp.NotificationEndpoints.Map(groups.Me);
+        return groups;
     }
 
     /// <summary>Development-only pages (email previews). The host calls this only in Development.</summary>

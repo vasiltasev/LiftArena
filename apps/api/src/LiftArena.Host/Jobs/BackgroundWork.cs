@@ -137,6 +137,8 @@ public static class RecurringJobs
 
     public const string UploadsCleanup = "uploads-cleanup";
 
+    public const string NotificationsCleanup = "notifications-cleanup";
+
     public const string TrialChecks = "trial-checks";
     public const string ClassSessions = "class-sessions";
     public const string ClassAttendance = "class-attendance";
@@ -149,6 +151,7 @@ public static class RecurringJobs
         // token that fires when the server shuts down.
         jobs.AddOrUpdate<MessagingCleanupJob>(MessagingCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3));
         jobs.AddOrUpdate<UploadsCleanupJob>(UploadsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Hourly());
+        jobs.AddOrUpdate<NotificationsCleanupJob>(NotificationsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3, 30));
 
         // 08:00 UTC = 09:00 / 10:00 in Skopje: reminders arrive in the morning.
         jobs.AddOrUpdate<TrialChecksJob>(TrialChecks, job => job.RunAsync(CancellationToken.None), Cron.Daily(8));
@@ -268,4 +271,10 @@ internal static class HangfireInstaller
             """);
         await grant.ExecuteNonQueryAsync(cancellationToken);
     }
+}
+
+/// <summary>Daily: notifications older than 90 days go, with their deliveries (#164).</summary>
+public sealed class NotificationsCleanupJob(LiftArena.Notifications.Contracts.INotificationsApi notifications)
+{
+    public Task RunAsync(CancellationToken cancellationToken) => notifications.CleanupAsync(TimeSpan.FromDays(90), cancellationToken);
 }

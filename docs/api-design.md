@@ -354,7 +354,7 @@ GET    /timesheets?from=&to=&locationId=&format=csv   hours + classes / appointm
 ### Notifications
 
 ```
-GET    /api/v1/me/notifications?gymId=&cursor=   inbox                              all
+GET    /api/v1/me/notifications?gymId=&cursor=&limit=   inbox, newest first (UUID v7 cursor)  all
 GET    /api/v1/me/notifications/unread-count                                        all
 POST   /api/v1/me/notifications/{id}/read                                           all
 POST   /api/v1/me/notifications/read-all                                            all

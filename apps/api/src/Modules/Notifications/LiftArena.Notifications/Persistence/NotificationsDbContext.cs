@@ -14,6 +14,10 @@ internal sealed class NotificationsDbContext(DbContextOptions<NotificationsDbCon
 
     public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<NotificationDelivery> Deliveries => Set<NotificationDelivery>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -34,5 +38,38 @@ internal sealed class EmailMessageConfiguration : IEntityTypeConfiguration<Email
         builder.Property(e => e.Provider).HasMaxLength(20);
         builder.Property(e => e.ProviderReference).HasMaxLength(300);
         builder.Property(e => e.LastError).HasMaxLength(2000);
+    }
+}
+
+internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> builder)
+    {
+        builder.ToTable("notifications");
+        builder.HasIndex(n => n.DedupeKey).IsUnique(); // event + person: a redelivered event writes nothing
+        builder.HasIndex(n => new { n.UserId, n.Id }); // a person's inbox, newest first
+        builder.HasIndex(n => n.CreatedAt); // cleanup
+        builder.Property(n => n.Type).HasMaxLength(50);
+        builder.Property(n => n.Category).HasMaxLength(30);
+        builder.Property(n => n.Title).HasMaxLength(200);
+        builder.Property(n => n.Body).HasMaxLength(1000);
+        builder.Property(n => n.Link).HasMaxLength(200);
+        builder.Property(n => n.DedupeKey).HasMaxLength(300);
+    }
+}
+
+internal sealed class NotificationDeliveryConfiguration : IEntityTypeConfiguration<NotificationDelivery>
+{
+    public void Configure(EntityTypeBuilder<NotificationDelivery> builder)
+    {
+        builder.ToTable("notification_deliveries");
+        builder.HasOne<Notification>().WithMany().HasForeignKey(d => d.NotificationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(d => new { d.NotificationId, d.Channel }).IsUnique(); // one delivery per channel
+        builder.HasIndex(d => new { d.Status, d.NextAttemptAt }).HasFilter("status = 'Pending'"); // the senders' queue
+        builder.Property(d => d.Channel).HasMaxLength(10);
+        builder.Property(d => d.Status).HasMaxLength(10);
+        builder.Property(d => d.SkipReason).HasMaxLength(50);
+        builder.Property(d => d.LastError).HasMaxLength(2000);
+        builder.Property(d => d.ProviderReference).HasMaxLength(300);
     }
 }

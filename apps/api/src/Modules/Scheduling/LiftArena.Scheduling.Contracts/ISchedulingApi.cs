@@ -43,7 +43,15 @@ public interface ISchedulingApi
     /// </summary>
     Task<IReadOnlyDictionary<Guid, DeliveredWork>> GetDeliveredWorkAsync(DateTimeOffset from, DateTimeOffset to, Guid? locationId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// What a class session or an appointment is, for messages about it (#164): its name ("Spin", "Personal training"),
+    /// start and location. Null when it doesn't exist at the current gym.
+    /// </summary>
+    Task<ActivitySummary?> GetActivityAsync(Guid classSessionOrAppointmentId, CancellationToken cancellationToken);
+
     Task<bool> UseFacilityBookingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken);
 }
 
 public sealed record DeliveredWork(int Classes, int Appointments);
+
+public sealed record ActivitySummary(string Name, DateTimeOffset StartsAt, Guid LocationId);
