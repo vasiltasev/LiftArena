@@ -18,6 +18,8 @@ internal sealed class NotificationsDbContext(DbContextOptions<NotificationsDbCon
 
     public DbSet<NotificationDelivery> Deliveries => Set<NotificationDelivery>();
 
+    public DbSet<NotificationPreference> Preferences => Set<NotificationPreference>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -71,5 +73,16 @@ internal sealed class NotificationDeliveryConfiguration : IEntityTypeConfigurati
         builder.Property(d => d.SkipReason).HasMaxLength(50);
         builder.Property(d => d.LastError).HasMaxLength(2000);
         builder.Property(d => d.ProviderReference).HasMaxLength(300);
+    }
+}
+
+internal sealed class NotificationPreferenceConfiguration : IEntityTypeConfiguration<NotificationPreference>
+{
+    public void Configure(EntityTypeBuilder<NotificationPreference> builder)
+    {
+        builder.ToTable("notification_preferences");
+        builder.HasIndex(p => new { p.UserId, p.Category, p.Channel }).IsUnique();
+        builder.Property(p => p.Category).HasMaxLength(30);
+        builder.Property(p => p.Channel).HasMaxLength(10);
     }
 }

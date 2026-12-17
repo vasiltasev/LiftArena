@@ -43,6 +43,16 @@ public sealed class NotificationTests(DatabaseFixture fixture)
         var elena = await TestData.AddUserToGymAsync(Admin, desk.Gym, elenaUser, "Active", null, "Trainer");
         await TestData.ExecuteAsync(Admin, "UPDATE identity.users SET preferred_language = 'mk' WHERE id = $1", memberUser);
 
+        // Marko turns off push for trainer changes; always-sent categories can't be changed or even listed.
+        var markoClient = _world.Client(markoUser);
+        var prefs = await markoClient.GetFromJsonAsync<JsonElement>("/api/v1/me/notification-preferences", Ct);
+        prefs.EnumerateArray().Select(p => p.GetProperty("category").GetString()).ShouldNotContain("ClassCancelled");
+        prefs.EnumerateArray().Single(p => p.GetProperty("category").GetString() == "MembershipExpiring").GetProperty("channels").GetArrayLength().ShouldBe(2);
+        (await markoClient.PutAsJsonAsync("/api/v1/me/notification-preferences", new { changes = new[] { new { category = "ClassCancelled", channel = "Push", enabled = false } } }, Ct))
+            .ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
+        var saved = await markoClient.PutAsJsonAsync("/api/v1/me/notification-preferences", new { changes = new[] { new { category = "TrainerChanges", channel = "Push", enabled = false } } }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+
         var blocked = new MemberBlockedFromBooking(Guid.CreateVersion7(), member, DateTimeOffset.UtcNow.AddDays(7), 3, DateTimeOffset.UtcNow);
         await DeliverAsync(desk.Gym, blocked);
         await DeliverAsync(desk.Gym, blocked); // redelivered by the outbox: nothing new
@@ -56,6 +66,13 @@ public sealed class NotificationTests(DatabaseFixture fixture)
         (await TestData.ScalarAsync<long>(Admin,
             "SELECT count(*) FROM notifications.notification_deliveries d JOIN notifications.notifications n ON n.id = d.notification_id WHERE n.user_id = $1 AND n.type = 'member_blocked' AND d.channel = 'Email'", memberUser))
             .ShouldBe(1, "a booking block goes out by email too (no push)");
+
+        (await TestData.ScalarAsync<string>(Admin,
+            "SELECT d.status || ':' || coalesce(d.skip_reason, '') FROM notifications.notification_deliveries d JOIN notifications.notifications n ON n.id = d.notification_id WHERE n.user_id = $1 AND d.channel = 'Push'", markoUser))
+            .ShouldBe("Skipped:TurnedOff", "turned off: still in the inbox, never pushed");
+        (await TestData.ScalarAsync<string>(Admin,
+            "SELECT d.status FROM notifications.notification_deliveries d JOIN notifications.notifications n ON n.id = d.notification_id WHERE n.user_id = $1 AND d.channel = 'Push'", elenaUser))
+            .ShouldBe("Pending", "Elena didn't turn it off");
 
         var marks = _world.Client(markoUser);
         (await marks.GetFromJsonAsync<JsonElement>("/api/v1/me/notifications", Ct)).GetProperty("items")[0].GetProperty("type").GetString().ShouldBe("trainer_change_leaving");

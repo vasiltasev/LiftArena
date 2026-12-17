@@ -1,3 +1,4 @@
+using FluentValidation;
 using LiftArena.Notifications.Contracts;
 using LiftArena.Notifications.Development;
 using LiftArena.Notifications.Email;
@@ -31,6 +32,7 @@ public static class NotificationsModule
 
         // In-app notifications (#164): one handler class for every event that tells someone something.
         services.AddScoped<InApp.NotificationWriter>();
+        services.AddValidatorsFromAssembly(typeof(NotificationsModule).Assembly, includeInternalTypes: true);
         services.AddScoped<INotificationsApi, NotificationsApi>();
         services.AddDomainEventHandler<Scheduling.Contracts.ClassBooked, InApp.NotifyAboutEvents>();
         services.AddDomainEventHandler<Scheduling.Contracts.BookingCancelled, InApp.NotifyAboutEvents>();
@@ -81,6 +83,7 @@ public static class NotificationsModule
     {
         ArgumentNullException.ThrowIfNull(groups);
         InApp.NotificationEndpoints.Map(groups.Me);
+        InApp.PreferenceEndpoints.Map(groups.Me);
         return groups;
     }
 

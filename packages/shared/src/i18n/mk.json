@@ -1305,7 +1305,8 @@
       "facility_booking_not_found": "Оваа резервација не постои."
     },
     "notifications": {
-      "not_found": "Ова известување не постои."
+      "not_found": "Ова известување не постои.",
+      "preference_not_changeable": "Ова известување не може да се исклучи."
     }
   },
   "subscription": {
