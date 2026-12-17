@@ -42,7 +42,13 @@ public class PermissionTests
     [InlineData(GymRole.Specialist)]
     public void Trainers_and_specialists_only_read_the_gym_its_locations_catalog_and_schedule(GymRole role)
     {
-        RolePermissions.For([role]).ShouldBe([Permissions.BookingsOwn, Permissions.CatalogRead, Permissions.OwnCheckInCode, Permissions.GymRead, Permissions.LocationsRead, Permissions.OwnPlansRead, Permissions.PlansPurchase, Permissions.ScheduleRead, Permissions.WaiverSign]);
+        List<string> expected = [Permissions.BookingsOwn, Permissions.CatalogRead, Permissions.OwnCheckInCode, Permissions.GymRead, Permissions.LocationsRead, Permissions.OwnPlansRead, Permissions.PlansPurchase, Permissions.ScheduleRead, Permissions.WaiverSign];
+        if (role == GymRole.Trainer)
+        {
+            expected.Add(Permissions.WorkoutsLog); // logging for their assigned members (#183)
+        }
+
+        RolePermissions.For([role]).ShouldBe(expected);
     }
 
     [Fact]

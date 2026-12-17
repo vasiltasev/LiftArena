@@ -25,6 +25,10 @@
   <Folder Name="/src/Modules/Audit/">
     <Project Path="src/Modules/Audit/LiftArena.Audit/LiftArena.Audit.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Training/">
+    <Project Path="src/Modules/Training/LiftArena.Training.Contracts/LiftArena.Training.Contracts.csproj" />
+    <Project Path="src/Modules/Training/LiftArena.Training/LiftArena.Training.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Waivers/">
     <Project Path="src/Modules/Waivers/LiftArena.Waivers.Contracts/LiftArena.Waivers.Contracts.csproj" />
     <Project Path="src/Modules/Waivers/LiftArena.Waivers/LiftArena.Waivers.csproj" />

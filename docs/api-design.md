@@ -384,41 +384,48 @@ GET    /inbox                                gym's shared inbox                 
 ### Training: the member's own (follows them across gyms)
 
 ```
-GET    /me/exercises?search=
+GET    /me/exercises?search=&includeArchived=
 POST   /me/exercises
-PATCH  /me/exercises/{id}                    rename
-POST   /me/exercises/{id}/archive
+PATCH  /me/exercises/{id}                    rename (history kept)
+POST   /me/exercises/{id}/archive | /restore
+GET    /me/exercises/{id}/progress           personal records + chart data
 GET    /me/workouts?cursor=
-GET    /me/workouts/open
-POST   /me/workouts                          start (or return the open one)
+GET    /me/workouts/open                     204 when there is none
+POST   /me/workouts                          { gymId }: start, or get the open one
 GET    /me/workouts/{id}
-PATCH  /me/workouts/{id}
+PATCH  /me/workouts/{id}                     notes
 DELETE /me/workouts/{id}
 POST   /me/workouts/{id}/finish
 POST   /me/workouts/{id}/exercises
-POST   /workout-exercises/{id}/sets          member or assigned trainer
-PATCH  /sets/{id}                            member, or trainer for own entries
-DELETE /sets/{id}                            member, or trainer for own entries
-GET    /me/progress/exercises/{id}           chart data
+POST   /me/workout-exercises/{id}/sets       empty body copies the previous set
+PATCH  /me/sets/{id}
+DELETE /me/sets/{id}
 GET    /me/body-measurements
 POST   /me/body-measurements
+DELETE /me/body-measurements/{id}
 ```
 
-### Training: the trainer's side (assignment checked)
+### Training: the trainer's side (assignment checked, `Workouts.Log`)
 
 ```
-GET    /staff/me/members                     "My members", in the gym now on top    🏋️
-GET    /members/{id}/workouts?cursor=                                               🏋️ (assigned)
+GET    /trainers/me/members                  "My members", in the gym now on top    🏋️
+GET    /members/{id}/workouts?cursor=        the member's whole history             🏋️ (assigned)
 GET    /members/{id}/workouts/open                                                  🏋️ (assigned)
 POST   /members/{id}/workouts                start or join the open workout         🏋️ (assigned)
+GET    /members/{id}/workouts/{workoutId}                                           🏋️ (assigned)
+POST   /members/{id}/workouts/{workoutId}/finish                                    🏋️ (assigned)
 POST   /members/{id}/workouts/{workoutId}/exercises                                 🏋️ (assigned)
+POST   /members/{id}/workout-exercises/{weId}/sets                                  🏋️ (assigned)
+PATCH  /members/{id}/sets/{setId}            only sets the trainer entered          🏋️ (assigned)
+DELETE /members/{id}/sets/{setId}            only sets the trainer entered          🏋️ (assigned)
 GET    /members/{id}/exercises?search=       the member's exercise list             🏋️ (assigned)
 POST   /members/{id}/exercises               create in the member's list            🏋️ (assigned)
-GET    /members/{id}/progress/exercises/{exerciseId}                                🏋️ (assigned)
+GET    /members/{id}/exercises/{exerciseId}/progress                                🏋️ (assigned)
 ```
 
-Sets use the shared `/workout-exercises/{id}/sets` and `/sets/{id}` endpoints above; the handler checks that the
-caller is the member or their currently assigned trainer.
+Built in #183: the member's and the trainer's set endpoints are separate routes (each checks its own access); a
+trainer writes only into the member's open workout, the member into any of their workouts. Weights are kilograms with
+up to 3 decimals in the API and whole grams in the database.
 
 ### Waivers
 

@@ -43,6 +43,13 @@ public interface IBillingApi
     /// limits. Null = unlimited. Safe to call from any module, with or without the gym selected.
     /// </summary>
     Task<PlatformLimits> GetPlatformLimitsAsync(Guid gymId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// How a member trains with this trainer right now (#183): "SemiPersonal", "Personal", or null when they aren't (or no
+    /// longer) the trainer's member. Same rule as "My members": a semi-personal plan that ran out ends it. Call inside
+    /// the gym's request.
+    /// </summary>
+    Task<string?> GetTrainingWithAsync(Guid trainerGymUserId, Guid memberGymUserId, DateTimeOffset at, CancellationToken cancellationToken);
 }
 
 /// <param name="PlanCode">"starter", "pro" or "business".</param>

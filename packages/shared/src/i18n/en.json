@@ -1312,6 +1312,21 @@
       "not_found": "This notification doesn't exist.",
       "preference_not_changeable": "This notice can't be turned off.",
       "push_token_invalid": "This isn't a valid push token."
+    },
+    "training": {
+      "exercise_not_found": "This exercise isn't in the list (any more).",
+      "exercise_name_taken": "There's already an exercise with this name in the list.",
+      "exercise_archived": "This exercise is archived. Restore it first.",
+      "workout_not_found": "This workout doesn't exist or can't be changed now.",
+      "set_not_found": "This set doesn't exist (any more).",
+      "not_your_entry": "Only the person who entered this can change it.",
+      "not_at_this_gym": "You aren't a member of this gym.",
+      "member_not_assigned": "This person isn't one of your members (any more).",
+      "nothing_to_copy": "Enter reps and weight for the first set.",
+      "measurement_not_found": "This entry doesn't exist (any more).",
+      "reps_invalid": "Reps must be between 1 and 1000.",
+      "weight_invalid": "Enter a weight in kilograms (up to 3 decimals).",
+      "body_fat_invalid": "Body fat must be between 1 and 75 %."
     }
   },
   "subscription": {

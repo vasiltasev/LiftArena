@@ -30,7 +30,7 @@ public class FacilityTests(DatabaseFixture fixture)
 
         var slots = await w.SlotsAsync(members[0]);
         slots.GetArrayLength().ShouldBe(16, "06:00–22:00 in 60-minute slots");
-        var start = slots[3].GetProperty("startsAt").GetDateTimeOffset();
+        var start = slots[slots.GetArrayLength() - 1].GetProperty("startsAt").GetDateTimeOffset(); // tomorrow's last slot: always outside the 12-hour cancel limit
 
         var answers = await Task.WhenAll(members.Take(3).Select(m => w.BookAsync(m, start)));
         answers.Count(a => a.StatusCode == HttpStatusCode.Created).ShouldBe(2, "2 places per slot");

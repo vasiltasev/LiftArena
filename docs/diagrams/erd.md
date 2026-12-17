@@ -1073,6 +1073,7 @@ erDiagram
 - Workouts belong to the person: members always see their own history, even after leaving a gym. Trainers see and log workouts only for members currently assigned to them (a new trainer sees the full history).
 - There is no preset exercise library. Exercises are created by name and saved to the member's own list (`Exercise.UserId`), including ones a trainer creates while logging for them. Unique on (`UserId`, `lower(Name)`). Renaming keeps history; `ArchivedAt` hides an exercise without deleting its logs.
 - One open workout per member at a time; member and trainer add to the same workout, and `WorkoutSet.LoggedByUserId` records who entered each set.
+- As built (#183): `Workout.GymId` is stored as `tenant_gym_id` (a `gym_id` column would mark a gym-owned table with row-level security; workouts are the person's), plus `StartedAt`; weights are whole grams (`weight_grams`) and body fat tenths of a percent (`body_fat_per_mille`), since the schema allows no floating-point columns; `Exercise.NameKey` (lower case, single spaces) carries the unique index. One open workout per person is a partial unique index (`finished_at IS NULL`).
 - Personal records (heaviest weight, estimated one-rep max) are calculated from `WorkoutSet`, not stored.
 - In a `MemberGym` conversation the gym side is a shared inbox answered by front desk and managers.
 
