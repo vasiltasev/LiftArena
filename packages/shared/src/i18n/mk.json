@@ -1303,6 +1303,9 @@
       "slot_full": "Овој термин е полн. Изберете друг.",
       "already_booked_slot": "Веќе имате место во овој термин.",
       "facility_booking_not_found": "Оваа резервација не постои."
+    },
+    "notifications": {
+      "not_found": "Ова известување не постои."
     }
   },
   "subscription": {

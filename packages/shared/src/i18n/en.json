@@ -1303,6 +1303,9 @@
       "slot_full": "This time is full. Pick another one.",
       "already_booked_slot": "You already have a place at this time.",
       "facility_booking_not_found": "This facility booking doesn't exist."
+    },
+    "notifications": {
+      "not_found": "This notification doesn't exist."
     }
   },
   "subscription": {

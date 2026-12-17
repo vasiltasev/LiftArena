@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace LiftArena.Scheduling;
 
 internal sealed partial class SchedulingApi(
-    SchedulingDbContext db, IServiceScopeFactory scopes, ITenancyApi tenancy, TimeProvider clock, ILogger<SchedulingApi> logger) : ISchedulingApi
+    SchedulingDbContext db, IServiceScopeFactory scopes, ITenancyApi tenancy, IBillingApi billing, TimeProvider clock, ILogger<SchedulingApi> logger) : ISchedulingApi
 {
     public async Task<bool> IsServiceInUseAsync(Guid serviceId, CancellationToken cancellationToken) =>
         await db.ClassTypes.AnyAsync(t => t.IsActive && t.ServiceId == serviceId, cancellationToken)
@@ -29,6 +29,28 @@ internal sealed partial class SchedulingApi(
         return classes.Select(c => c.Id).Union(appointments.Select(a => a.Id)).ToDictionary(
             id => id,
             id => new DeliveredWork(classes.FirstOrDefault(c => c.Id == id)?.Count ?? 0, appointments.FirstOrDefault(a => a.Id == id)?.Count ?? 0));
+    }
+
+    public async Task<ActivitySummary?> GetActivityAsync(Guid classSessionOrAppointmentId, CancellationToken cancellationToken)
+    {
+        var session = await (
+            from s in db.ClassSessions.AsNoTracking()
+            join t in db.ClassTypes.AsNoTracking() on s.ClassTypeId equals t.Id
+            where s.Id == classSessionOrAppointmentId
+            select new ActivitySummary(t.Name, s.StartsAt, s.LocationId)).FirstOrDefaultAsync(cancellationToken);
+        if (session is not null)
+        {
+            return session;
+        }
+
+        var appointment = await db.Appointments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == classSessionOrAppointmentId, cancellationToken);
+        if (appointment is null)
+        {
+            return null;
+        }
+
+        var service = (await billing.GetServicesAsync(cancellationToken)).FirstOrDefault(s => s.Id == appointment.ServiceId);
+        return new ActivitySummary(service?.Name ?? "", appointment.StartsAt, appointment.LocationId);
     }
 
     public async Task<bool> UseFacilityBookingAsync(Guid gymUserId, Guid serviceId, Guid locationId, DateTimeOffset at, CancellationToken cancellationToken)

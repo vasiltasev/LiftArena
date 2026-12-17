@@ -63,7 +63,8 @@ try
         .MapBillingEndpoints()
         .MapWaiversEndpoints()
         .MapSchedulingEndpoints()
-        .MapCheckInEndpoints();
+        .MapCheckInEndpoints()
+        .MapNotificationsEndpoints();
 
     app.MapJobsDashboard();
 

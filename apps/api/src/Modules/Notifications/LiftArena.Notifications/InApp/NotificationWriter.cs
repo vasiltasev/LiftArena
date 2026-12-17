@@ -1,0 +1,92 @@
+using System.Globalization;
+using LiftArena.Identity.Contracts;
+using LiftArena.Notifications.Domain;
+using LiftArena.Notifications.Persistence;
+using LiftArena.Scheduling.Contracts;
+using LiftArena.Tenancy.Contracts;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace LiftArena.Notifications.InApp;
+
+/// <summary>
+/// Writes one notification for one person (#164): finds their account and language (fallback: the gym's), renders
+/// the text, and adds a pending delivery per extra channel of the category. Called from outbox handlers only, so the
+/// change that caused it is already saved. The dedupe key (event + person) makes a redelivered event change nothing.
+/// </summary>
+internal sealed class NotificationWriter(NotificationsDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock)
+{
+    public async Task NotifyAsync(
+        Guid gymId, Guid gymUserId, string type, NotificationCategory category, string eventKey, IReadOnlyDictionary<string, string> values, string? link,
+        CancellationToken cancellationToken)
+    {
+        if (await tenancy.GetGymUserAsync(gymId, gymUserId, cancellationToken) is not { } gymUser
+            || await identity.GetContactAsync(gymUser.UserId, cancellationToken) is not { } contact)
+        {
+            return; // left the gym or deleted the account
+        }
+
+        var dedupe = $"{eventKey}:{gymUser.UserId}";
+        if (await db.Notifications.AnyAsync(n => n.DedupeKey == dedupe, cancellationToken))
+        {
+            return;
+        }
+
+        var language = await LanguageAsync(gymId, contact.PreferredLanguage, cancellationToken);
+        var (title, body) = NotificationText.Render(type, language, values);
+        var notification = Notification.Create(gymUser.UserId, gymId, type, category, title, body, link, dedupe);
+        db.Notifications.Add(notification);
+        var now = clock.GetUtcNow();
+        foreach (var channel in NotificationRules.Channels(category))
+        {
+            db.Deliveries.Add(NotificationDelivery.For(notification, channel, now));
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear(); // the same event handled twice at the same moment: the other one wrote it
+        }
+    }
+
+    /// <summary>"Thu 17 Dec 18:30" in the location's time and the person's language (an empty string when unknown).</summary>
+    public async Task<string> WhenAsync(Guid gymId, ActivitySummary? activity, string language, CancellationToken cancellationToken)
+    {
+        if (activity is null)
+        {
+            return "";
+        }
+
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(await tenancy.GetLocationTimeZoneAsync(gymId, activity.LocationId, cancellationToken) ?? "Europe/Skopje");
+        return TimeZoneInfo.ConvertTime(activity.StartsAt, zone).ToString("ddd d MMM HH:mm", Culture(language));
+    }
+
+    public async Task<string> DateAsync(Guid gymId, DateTimeOffset at, string language, CancellationToken cancellationToken)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById((await tenancy.GetGymByIdAsync(gymId, cancellationToken))?.DefaultTimeZone ?? "Europe/Skopje");
+        return TimeZoneInfo.ConvertTime(at, zone).ToString("d MMM", Culture(language));
+    }
+
+    public async Task<string> NameAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken)
+    {
+        var gymUser = await tenancy.GetGymUserAsync(gymId, gymUserId, cancellationToken);
+        var contact = gymUser is null ? null : await identity.GetContactAsync(gymUser.UserId, cancellationToken);
+        return contact is null ? "" : $"{contact.FirstName} {contact.LastName}".Trim();
+    }
+
+    /// <summary>The recipient's language decides dates and words; every caller renders per recipient.</summary>
+    public async Task<string> LanguageOfAsync(Guid gymId, Guid gymUserId, CancellationToken cancellationToken)
+    {
+        var gymUser = await tenancy.GetGymUserAsync(gymId, gymUserId, cancellationToken);
+        var contact = gymUser is null ? null : await identity.GetContactAsync(gymUser.UserId, cancellationToken);
+        return await LanguageAsync(gymId, contact?.PreferredLanguage, cancellationToken);
+    }
+
+    private async Task<string> LanguageAsync(Guid gymId, string? preferred, CancellationToken cancellationToken) =>
+        preferred is "mk" or "en" ? preferred : (await tenancy.GetGymByIdAsync(gymId, cancellationToken))?.DefaultLanguage ?? "mk";
+
+    private static CultureInfo Culture(string language) => CultureInfo.GetCultureInfo(language == "mk" ? "mk-MK" : "en-GB");
+}
