@@ -89,6 +89,12 @@ public static class Permissions
     /// Reading the audit log (#182): Owners everything, Managers their locations' entries (filtered in the endpoint).
     /// </summary>
     public const string AuditRead = "Audit.Read";
+
+    /// <summary>
+    /// Logging workouts for one's assigned members (#183). Trainers in practice: the assignment is checked per request, so
+    /// an Owner or Manager gets in only for members assigned to them as a trainer.
+    /// </summary>
+    public const string WorkoutsLog = "Workouts.Log";
 }
 
 public static class RolePermissions
@@ -137,6 +143,7 @@ public static class RolePermissions
         [Permissions.BookingsOwn] = Everyone,
         [Permissions.BookingsManage] = Desk,
         [Permissions.AuditRead] = Management,
+        [Permissions.WorkoutsLog] = [GymRole.Owner, GymRole.Manager, GymRole.Trainer],
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every permission name (for tests and documentation).</summary>

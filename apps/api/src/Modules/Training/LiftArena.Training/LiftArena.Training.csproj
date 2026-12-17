@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Training implementation (#183): a person's exercises, workouts, sets and body weight. Everything internal except TrainingModule. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+    <ProjectReference Include="..\LiftArena.Training.Contracts\LiftArena.Training.Contracts.csproj" />
+    <ProjectReference Include="..\..\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Billing\LiftArena.Billing.Contracts\LiftArena.Billing.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiftArena.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

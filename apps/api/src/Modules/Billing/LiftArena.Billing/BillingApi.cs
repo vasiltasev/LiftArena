@@ -150,4 +150,19 @@ internal sealed class BillingApi(
     }
 
     public Task<PlatformLimits> GetPlatformLimitsAsync(Guid gymId, CancellationToken cancellationToken) => platform.LimitsAsync(gymId, cancellationToken);
+
+    public async Task<string?> GetTrainingWithAsync(Guid trainerGymUserId, Guid memberGymUserId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var assignments = await db.TrainerAssignments.AsNoTracking()
+            .Where(a => a.TrainerGymUserId == trainerGymUserId && a.MemberGymUserId == memberGymUserId && a.StartsAt <= at && (a.EndsAt == null || a.EndsAt > at))
+            .ToListAsync(cancellationToken);
+        var planIds = assignments.Where(a => a.MemberPlanId is not null).Select(a => a.MemberPlanId!.Value).ToList();
+        var running = (await db.MemberPlans.AsNoTracking().Where(m => planIds.Contains(m.Id)).ToListAsync(cancellationToken))
+            .Where(m => m.IsRunning(at)).Select(m => m.Id).ToHashSet();
+        return assignments
+            .Where(a => a.MemberPlanId is not { } plan || running.Contains(plan)) // a semi-personal plan that ran out ends it
+            .OrderByDescending(a => a.StartsAt)
+            .Select(a => a.Type.ToString())
+            .FirstOrDefault();
+    }
 }

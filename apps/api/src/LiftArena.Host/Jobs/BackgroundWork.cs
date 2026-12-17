@@ -144,6 +144,7 @@ public static class RecurringJobs
     public const string TrialChecks = "trial-checks";
     public const string ClassSessions = "class-sessions";
     public const string ClassAttendance = "class-attendance";
+    public const string FinishWorkouts = "finish-workouts";
 
     public static void Register(IRecurringJobManager jobs)
     {
@@ -164,6 +165,9 @@ public static class RecurringJobs
 
         // Every 15 minutes: no-shows are known soon after a class ends (the worker runs it while the API sleeps).
         jobs.AddOrUpdate<ClassAttendanceJob>(ClassAttendance, job => job.RunAsync(CancellationToken.None), "*/15 * * * *");
+
+        // Hourly: workouts nobody finished close at the end of their day in the gym's time zone (#183).
+        jobs.AddOrUpdate<FinishWorkoutsJob>(FinishWorkouts, job => job.RunAsync(CancellationToken.None), Cron.Hourly());
     }
 }
 
@@ -249,6 +253,12 @@ public sealed class ClassAttendanceJob(ISchedulingApi scheduling)
         await scheduling.SendRemindersAsync(cancellationToken); // #167: 2 hours before
         await scheduling.CloseFinishedSessionsAsync(cancellationToken);
     }
+}
+
+/// <summary>Finishes workouts left open after their day (#183).</summary>
+public sealed class FinishWorkoutsJob(LiftArena.Training.Contracts.ITrainingApi training)
+{
+    public Task RunAsync(CancellationToken cancellationToken) => training.FinishWorkoutsOfPastDaysAsync(cancellationToken);
 }
 
 /// <summary>Creates class sessions 4 weeks ahead from the schedules (#122).</summary>
