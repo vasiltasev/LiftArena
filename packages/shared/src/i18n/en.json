@@ -1619,5 +1619,42 @@
   "live": {
     "on": "Live",
     "reconnecting": "Reconnecting…"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "empty": "No notifications yet. Bookings, reminders and messages from your gym will show up here.",
+    "markAllRead": "Mark all as read",
+    "seeAll": "See all notifications",
+    "loadMore": "Show older",
+    "newBadge": "New",
+    "settings": "Notification settings",
+    "settingsIntro": "In-app notifications are always kept in your inbox. Choose where else you want to hear about things.",
+    "quietHours": "Quiet hours: between 22:00 and 08:00 (gym time) phone notifications wait until the morning. Urgent ones, like a cancelled class or a failed payment, still come through.",
+    "alwaysSent": "Always sent: you need to know about this.",
+    "push": "Phone",
+    "email": "Email",
+    "pushOff": "Phone notifications are off on this phone.",
+    "pushEnable": "Turn on phone notifications",
+    "pushDenied": "Phone notifications are blocked. Allow them for LiftArena in your phone's settings.",
+    "pushUnsupported": "Phone notifications work in the installed app, not in Expo Go.",
+    "pushEnabled": "Phone notifications are on.",
+    "categories": {
+      "Bookings": "Bookings and cancellations",
+      "WaitlistBooked": "Booked from the waitlist",
+      "SpotToClaim": "A spot opened up",
+      "ClassCancelled": "Class cancelled by the gym",
+      "Reminders": "Reminders before classes and appointments",
+      "AppointmentRequests": "New appointment requests",
+      "AppointmentUpdates": "Appointment answers and changes",
+      "BookingBlocked": "Booking blocks",
+      "PaymentFailed": "Failed payments",
+      "MembershipExpiring": "Membership ending",
+      "TrainerChanges": "Trainer changes",
+      "StaffClasses": "My classes (trainers)",
+      "GymAccount": "The gym's LiftArena account"
+    }
   }
 }
