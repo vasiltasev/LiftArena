@@ -955,17 +955,20 @@ erDiagram
     }
     AuditLogEntry {
         uuid Id PK
-        uuid GymId FK "null for platform-level actions"
-        uuid LocationId FK
-        uuid ActorUserId FK
+        uuid GymId FK
+        uuid LocationId FK "null = gym-wide"
+        uuid ActorUserId FK "null for background work"
+        uuid ActorGymUserId FK
+        uuid SubjectGymUserId FK "the person it concerns"
         text Action "e.g. Payment.Refunded"
         text EntityType
         uuid EntityId
-        jsonb Before
+        jsonb Before "changed fields"
         jsonb After
         text Reason
         text IpAddress
         timestamptz OccurredAt
+        bool OwnerOnly "money and staff roles"
     }
     WaiverTemplate {
         uuid Id PK
@@ -1065,7 +1068,7 @@ erDiagram
 
 **Notes**
 - `DailyGymStats` and `HourlyAttendance` are a **read model**: filled by an hourly background job, so dashboards never scan live tables.
-- `AuditLogEntry` is **append-only**, enforced by the database: the application's database user has `INSERT` but no `UPDATE` / `DELETE` on it.
+- `AuditLogEntry` is **append-only**, enforced by the database: the application's database user has `INSERT` and `SELECT` but no `UPDATE` / `DELETE` on it (#182). It lives in its own `audit` schema, created by the Audit module; modules with audited actions map the same table into their DbContext so an entry is saved in the same transaction as the change. Owners see every entry; Managers see entries at their locations, gym-wide entries without `OwnerOnly`, and their own actions. No audit columns (`CreatedAt` / `UpdatedAt`): rows are never updated, `OccurredAt` + the actor say it all. Platform-level actions (no gym) aren't audited yet.
 - No signed waiver means check-in is denied (`WaiverNotSigned`). A new waiver version with `RequiresResign` asks members to sign again.
 - Workouts belong to the person: members always see their own history, even after leaving a gym. Trainers see and log workouts only for members currently assigned to them (a new trainer sees the full history).
 - There is no preset exercise library. Exercises are created by name and saved to the member's own list (`Exercise.UserId`), including ones a trainer creates while logging for them. Unique on (`UserId`, `lower(Name)`). Renaming keeps history; `ArchivedAt` hides an exercise without deleting its logs.

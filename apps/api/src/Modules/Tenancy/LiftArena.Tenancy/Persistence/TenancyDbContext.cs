@@ -28,6 +28,9 @@ internal sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> option
 
     protected override string Schema => SchemaName;
 
+    /// <summary>Audited actions (#182) are saved with the change they describe.</summary>
+    protected override bool WritesAuditLog => true;
+
     /// <summary>
     /// After a saved change to a gym or to who is what there (status, roles, staff locations), the tenant filter's
     /// cache for that gym is dropped, so the change applies to the very next request. Done here, not in each handler,

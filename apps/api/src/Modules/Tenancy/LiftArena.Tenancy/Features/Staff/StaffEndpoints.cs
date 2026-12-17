@@ -1,5 +1,6 @@
 using FluentValidation;
 using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -92,8 +93,10 @@ internal static class StaffEndpoints
             .ToList());
     }
 
+    private static List<string> RoleNames(GymUser member) => [.. member.Roles.Select(r => r.Role.ToString()).Order(StringComparer.Ordinal)];
+
     private static async Task<Results<Ok<StaffMemberResponse>, ProblemHttpResult>> SetRolesAsync(
-        Guid gymUserId, SetStaffRolesRequest request, TenancyDbContext db, IIdentityApi identity, CancellationToken cancellationToken)
+        Guid gymUserId, SetStaffRolesRequest request, TenancyDbContext db, IIdentityApi identity, IAuditLog audit, CancellationToken cancellationToken)
     {
         if (await StaffQuery(db).FirstOrDefaultAsync(g => g.Id == gymUserId, cancellationToken) is not { } member)
         {
@@ -106,13 +109,18 @@ internal static class StaffEndpoints
             return TenancyErrors.LastOwner.ToProblem();
         }
 
+        var before = RoleNames(member);
         member.SetStaffRoles(request.Roles);
+        audit.Record(db, new AuditRecord(
+            AuditActions.StaffRolesChanged, "GymUser", member.Id,
+            Before: new { roles = before }, After: new { roles = RoleNames(member) },
+            SubjectGymUserId: member.Id, OwnerOnly: true));
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(ToResponse(member, await identity.GetContactAsync(member.UserId, cancellationToken)));
     }
 
     private static async Task<Results<Ok<StaffMemberResponse>, ProblemHttpResult>> SetLocationsAsync(
-        Guid gymUserId, SetStaffLocationsRequest request, TenancyDbContext db, IIdentityApi identity, CancellationToken cancellationToken)
+        Guid gymUserId, SetStaffLocationsRequest request, TenancyDbContext db, IIdentityApi identity, IAuditLog audit, CancellationToken cancellationToken)
     {
         if (await StaffQuery(db).FirstOrDefaultAsync(g => g.Id == gymUserId, cancellationToken) is not { } member)
         {
@@ -124,7 +132,14 @@ internal static class StaffEndpoints
             return ValidationProblems.Field("locationIds", TenancyErrors.LocationInvalid);
         }
 
+        var names = await db.Locations.ToDictionaryAsync(l => l.Id, l => l.Name, cancellationToken);
+        List<string> LocationNames() => [.. member.Locations.Select(l => names.GetValueOrDefault(l.LocationId, "")).Order(StringComparer.CurrentCulture)];
+        var before = LocationNames();
         member.SetLocations(request.LocationIds);
+        audit.Record(db, new AuditRecord(
+            AuditActions.StaffLocationsChanged, "GymUser", member.Id,
+            Before: new { locations = before }, After: new { locations = LocationNames() },
+            SubjectGymUserId: member.Id, OwnerOnly: true));
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(ToResponse(member, await identity.GetContactAsync(member.UserId, cancellationToken)));
     }

@@ -21,6 +21,9 @@ internal sealed class CheckInDbContext(DbContextOptions<CheckInDbContext> option
     public DbSet<KioskPairingCode> PairingCodes => Set<KioskPairingCode>();
 
     protected override string Schema => SchemaName;
+
+    /// <summary>Audited actions (#182) are saved with the change they describe.</summary>
+    protected override bool WritesAuditLog => true;
 }
 
 internal sealed class CheckInCredentialConfiguration : IEntityTypeConfiguration<CheckInCredential>

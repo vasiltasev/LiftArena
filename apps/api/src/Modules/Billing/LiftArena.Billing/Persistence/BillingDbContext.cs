@@ -38,6 +38,9 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
     public DbSet<GymSubscription> GymSubscriptions => Set<GymSubscription>();
 
     protected override string Schema => SchemaName;
+
+    /// <summary>Audited actions (#182) are saved with the change they describe.</summary>
+    protected override bool WritesAuditLog => true;
 }
 
 internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>

@@ -5,6 +5,7 @@ using System.Text.Json;
 using LiftArena.Billing.Domain;
 using LiftArena.Billing.Payments.Stripe;
 using LiftArena.Billing.Persistence;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
@@ -186,6 +187,9 @@ public sealed class SemiPersonalTests(DatabaseFixture fixture) : IAsyncLifetime
         moved.StatusCode.ShouldBe(HttpStatusCode.OK, await moved.Content.ReadAsStringAsync(Ct));
         (await moved.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("trainerGymUserId").GetGuid().ShouldBe(marko);
         (await TestData.ScalarAsync<string>(Admin, "SELECT assign_reason FROM billing.trainer_assignments WHERE member_plan_id = $1 AND ends_at IS NULL", bojan.Plan)).ShouldBe("Elena left");
+        var reassigned = await AuditTrail.SingleAsync(Admin, gym.Gym, AuditActions.TrainerReassigned);
+        reassigned.Reason.ShouldBe("Elena left");
+        reassigned.EntityId.ShouldBe(bojan.Plan);
 
         var events = await TestData.ScalarAsync<long>(Admin,
             "SELECT count(*) FROM billing.outbox_messages WHERE tenant_gym_id = $1 AND type IN ('billing.trainer_change_scheduled', 'billing.trainer_change_cancelled', 'billing.trainer_reassigned')", gym.Gym);

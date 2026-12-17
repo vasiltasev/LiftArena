@@ -5,6 +5,7 @@ using LiftArena.CheckIn.Domain;
 using LiftArena.CheckIn.Persistence;
 using LiftArena.Identity.Contracts;
 using LiftArena.Scheduling.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
@@ -98,7 +99,7 @@ internal static class TimeClockEndpoints
 
     private static async Task<Results<Ok<TimeClockEntryResponse>, ProblemHttpResult>> CorrectAsync(
         Guid id, CorrectEntryRequest request, ITenantContext tenant, CheckInDbContext db, ITenancyApi tenancy, IIdentityApi identity, TimeProvider clock,
-        CancellationToken cancellationToken)
+        IAuditLog audit, CancellationToken cancellationToken)
     {
         if (await db.TimeClock.FirstOrDefaultAsync(e => e.Id == id, cancellationToken) is not { } entry || !tenant.CanActAt(entry.LocationId))
         {
@@ -106,7 +107,12 @@ internal static class TimeClockEndpoints
         }
 
         var now = clock.GetUtcNow();
+        var before = new { clockInAt = entry.ClockInAt, clockOutAt = entry.ClockOutAt };
         entry.Correct(request.ClockInAt.ToUniversalTime(), request.ClockOutAt?.ToUniversalTime(), tenant.GymUserId!.Value, request.Reason.Trim(), now);
+        audit.Record(db, new AuditRecord(
+            AuditActions.TimeEntryCorrected, "TimeClockEntry", entry.Id,
+            Before: before, After: new { clockInAt = entry.ClockInAt, clockOutAt = entry.ClockOutAt },
+            Reason: request.Reason, LocationId: entry.LocationId, SubjectGymUserId: entry.GymUserId));
         await db.SaveChangesAsync(cancellationToken);
         var zone = await GymZoneAsync(tenancy, tenant.GymId!.Value, cancellationToken);
         var names = await NamesAsync(tenancy, identity, tenant.GymId!.Value, [entry.GymUserId], cancellationToken);

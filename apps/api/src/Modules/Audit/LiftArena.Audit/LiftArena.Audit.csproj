@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Audit log (#182): owns the audit schema and its one append-only table, and the page that reads it. Other modules write
+    entries through SharedKernel's IAuditLog in their own transactions, so nothing needs an Audit.Contracts project.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiftArena.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

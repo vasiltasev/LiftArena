@@ -1,6 +1,7 @@
 using FluentValidation;
 using LiftArena.Billing.Domain;
 using LiftArena.Billing.Persistence;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
@@ -111,12 +112,26 @@ internal static class PlanEndpoints
             .WithValidation<PlanRequest>().RequirePermission(Permissions.CatalogManage)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status428PreconditionRequired);
 
-        plans.MapPost("/{id:guid}/archive", (Guid id, BillingDbContext db, CancellationToken ct) => SetActiveAsync(id, false, db, ct))
+        plans.MapPost("/{id:guid}/archive", (Guid id, BillingDbContext db, IAuditLog audit, CancellationToken ct) => SetActiveAsync(id, false, db, audit, ct))
             .WithName("ArchivePlan").WithSummary("Stop selling an offer (existing members keep it)").RequirePermission(Permissions.CatalogManage);
 
-        plans.MapPost("/{id:guid}/restore", (Guid id, BillingDbContext db, CancellationToken ct) => SetActiveAsync(id, true, db, ct))
+        plans.MapPost("/{id:guid}/restore", (Guid id, BillingDbContext db, IAuditLog audit, CancellationToken ct) => SetActiveAsync(id, true, db, audit, ct))
             .WithName("RestorePlan").WithSummary("Sell an archived offer again").RequirePermission(Permissions.CatalogManage);
     }
+
+    /// <summary>What the audit log keeps of an offer (#182): the terms members pay for, not its Stripe bookkeeping.</summary>
+    private static object Snapshot(Plan plan) => new
+    {
+        name = plan.Name,
+        price = plan.Price,
+        joiningFee = plan.JoiningFee,
+        billingType = plan.BillingType,
+        interval = plan.Interval,
+        validityDays = plan.ValidityDays,
+        minimumCommitmentMonths = plan.MinimumCommitmentMonths,
+        maxFreezeDaysPerYear = plan.MaxFreezeDaysPerYear,
+        active = plan.IsActive,
+    };
 
     private static IQueryable<Plan> WithChildren(BillingDbContext db) => db.Plans.Include(p => p.Entitlements).Include(p => p.Locations);
 
@@ -143,7 +158,7 @@ internal static class PlanEndpoints
     }
 
     private static async Task<Results<Created<PlanResponse>, ProblemHttpResult>> CreateAsync(
-        PlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, CancellationToken cancellationToken)
+        PlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, IAuditLog audit, CancellationToken cancellationToken)
     {
         var gymId = tenant.GymId!.Value;
         var services = await ServicesAsync(db, cancellationToken);
@@ -154,12 +169,14 @@ internal static class PlanEndpoints
 
         var plan = Plan.Create(gymId, ToDetails(request));
         db.Plans.Add(plan);
+        audit.Record(db, new AuditRecord(AuditActions.OfferCreated, nameof(Plan), plan.Id, After: Snapshot(plan)));
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Created($"/api/v1/gyms/{gymId}/plans/{plan.Id}", PlanResponse.From(plan, services));
     }
 
     private static async Task<Results<Ok<PlanResponse>, ProblemHttpResult>> UpdateAsync(
-        Guid id, PlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, HttpRequest http, CancellationToken cancellationToken)
+        Guid id, PlanRequest request, ITenantContext tenant, BillingDbContext db, ITenancyApi tenancy, HttpRequest http, IAuditLog audit,
+        CancellationToken cancellationToken)
     {
         if (!ETags.TryReadIfMatch(http, out var expected))
         {
@@ -183,7 +200,9 @@ internal static class PlanEndpoints
         }
 
         db.Entry(plan).Property(p => p.Version).OriginalValue = expected; // "WHERE xmin = expected" on save
+        var before = Snapshot(plan);
         plan.Change(ToDetails(request));
+        audit.Record(db, new AuditRecord(AuditActions.OfferChanged, nameof(Plan), plan.Id, Before: before, After: Snapshot(plan)));
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -197,7 +216,8 @@ internal static class PlanEndpoints
         return TypedResults.Ok(PlanResponse.From(plan, services));
     }
 
-    private static async Task<Results<Ok<PlanResponse>, ProblemHttpResult>> SetActiveAsync(Guid id, bool active, BillingDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<PlanResponse>, ProblemHttpResult>> SetActiveAsync(
+        Guid id, bool active, BillingDbContext db, IAuditLog audit, CancellationToken cancellationToken)
     {
         if (await WithChildren(db).FirstOrDefaultAsync(p => p.Id == id, cancellationToken) is not { } plan)
         {
@@ -210,6 +230,7 @@ internal static class PlanEndpoints
             return ValidationProblems.Field("entitlements", BillingErrors.ServiceInvalid); // restore its archived services first
         }
 
+        var before = Snapshot(plan);
         if (active)
         {
             plan.Restore();
@@ -219,6 +240,7 @@ internal static class PlanEndpoints
             plan.Archive();
         }
 
+        audit.Record(db, new AuditRecord(AuditActions.OfferChanged, nameof(Plan), plan.Id, Before: before, After: Snapshot(plan)));
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(PlanResponse.From(plan, services));
     }

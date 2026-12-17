@@ -48,6 +48,7 @@ public class SchemaConventionTests(DatabaseFixture fixture)
         var columns = await Columns();
         var missing = columns
             .Where(c => !MessagingTables.Contains(c.Table)) // own timestamps (occurred_at, received_at, processed_at)
+            .Where(c => c.Table != "audit_log_entries") // append-only: occurred_at + actor, never updated
             .GroupBy(c => $"{c.Schema}.{c.Table}")
             .SelectMany(table => new[] { "created_at", "updated_at", "created_by" }
                 .Where(audit => table.All(c => c.Column != audit))

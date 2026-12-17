@@ -1,4 +1,5 @@
 using FluentValidation;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -66,7 +67,7 @@ internal static class SettingsEndpoints
     }
 
     private static async Task<Results<Ok<GymSettingsResponse>, ProblemHttpResult>> UpdateAsync(
-        GymSettingsValues request, ITenantContext tenant, TenancyDbContext db, HttpRequest http, CancellationToken cancellationToken)
+        GymSettingsValues request, ITenantContext tenant, TenancyDbContext db, HttpRequest http, IAuditLog audit, CancellationToken cancellationToken)
     {
         if (!ETags.TryReadIfMatch(http, out var expected))
         {
@@ -94,7 +95,9 @@ internal static class SettingsEndpoints
             db.Entry(settings).Property(s => s.Version).OriginalValue = expected;
         }
 
+        var before = settings.ToValues(); // a gym without saved settings starts from the defaults
         settings.Change(request);
+        audit.Record(db, new AuditRecord(AuditActions.GymSettingsChanged, nameof(GymSettings), settings.GymId, Before: before, After: settings.ToValues()));
 
         try
         {

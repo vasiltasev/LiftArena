@@ -25,7 +25,8 @@ public class AppointmentTests(DatabaseFixture fixture)
             .ShouldBe(["Massage", "Personal training"], "what members can book");
         var slots = await w.SlotsAsync(ana, w.Massage);
         slots.Count.ShouldBe(12, "08:00–20:00 in 60-minute pieces");
-        var first = slots[0];
+        // Tomorrow's last slot: always more than the 12-hour free-cancellation limit away, whatever time the test runs.
+        var first = slots[^1];
 
         var booked = await w.BookAsync(ana, w.Massage, first);
         booked.StatusCode.ShouldBe(HttpStatusCode.Created, await booked.Content.ReadAsStringAsync(Ct));

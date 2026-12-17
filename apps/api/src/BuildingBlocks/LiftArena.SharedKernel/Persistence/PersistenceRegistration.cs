@@ -1,4 +1,5 @@
 using System.Reflection;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,8 @@ public static class PersistenceRegistration
         services.TryAddScoped<OutboxInterceptor>();
         services.TryAddScoped<TenantContext>();
         services.TryAddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<IAuditLog, AuditLog>();
 
         services.AddDbContext<TContext>((sp, options) => options
             .UseNpgsql(

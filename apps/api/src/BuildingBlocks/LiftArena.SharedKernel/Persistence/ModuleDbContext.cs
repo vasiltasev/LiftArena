@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Messaging;
 using LiftArena.SharedKernel.Tenancy;
@@ -21,6 +22,12 @@ public abstract class ModuleDbContext(DbContextOptions options, ITenantContext t
     /// <summary>The module's Postgres schema, e.g. "tenancy".</summary>
     protected abstract string Schema { get; }
 
+    /// <summary>
+    /// Modules that record audited actions (#182) map the shared <c>audit.audit_log_entries</c> table, so the entry is
+    /// saved by the same SaveChanges as the change itself. Off by default: modules without audited actions don't see it.
+    /// </summary>
+    protected virtual bool WritesAuditLog => false;
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
@@ -39,6 +46,11 @@ public abstract class ModuleDbContext(DbContextOptions options, ITenantContext t
         // Every module gets its own outbox, outbox consumer and inbox tables in its own schema (ADR 0004), so its
         // events are saved in the same transaction as its data.
         MessagingModel.Configure(modelBuilder);
+
+        if (WritesAuditLog)
+        {
+            AuditModel.Configure(modelBuilder, ownsTable: Schema == AuditModel.Schema);
+        }
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().ToList())
         {

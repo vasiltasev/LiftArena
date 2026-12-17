@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using LiftArena.CheckIn.Domain;
+using LiftArena.SharedKernel.Auditing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -75,6 +76,12 @@ public sealed class TimeClockTests(DatabaseFixture fixture)
         var fix = new { clockInAt = clockedInAt, clockOutAt = clockedInAt.AddHours(8), reason = "Forgot to clock out" };
         (await _world.Client(trainerUser).PatchAsJsonAsync(url($"time-clock/entries/{forgotten.GetProperty("id").GetGuid()}"), fix, Ct)).ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden");
         (await owner.PatchAsJsonAsync(url($"time-clock/entries/{forgotten.GetProperty("id").GetGuid()}"), fix with { }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var correction = await AuditTrail.SingleAsync(Admin, desk.Gym, AuditActions.TimeEntryCorrected);
+        correction.Reason.ShouldBe("Forgot to clock out");
+        correction.LocationId.ShouldBe(desk.Location);
+        correction.SubjectGymUserId.ShouldBe(trainer);
+        correction.Before!.Value.GetProperty("clockOutAt").ValueKind.ShouldBe(JsonValueKind.Null);
+        correction.After!.Value.GetProperty("clockOutAt").GetDateTimeOffset().ShouldBe(clockedInAt.AddHours(8));
         (await owner.PatchAsJsonAsync(url($"time-clock/entries/{forgotten.GetProperty("id").GetGuid()}"), new { clockInAt = clockedInAt, clockOutAt = clockedInAt.AddHours(-1), reason = "x" }, Ct))
             .ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
         var corrected = (await owner.GetFromJsonAsync<JsonElement>(url($"time-clock/entries?from={today.AddDays(-3):yyyy-MM-dd}&to={today:yyyy-MM-dd}&gymUserId={trainer}"), Ct))

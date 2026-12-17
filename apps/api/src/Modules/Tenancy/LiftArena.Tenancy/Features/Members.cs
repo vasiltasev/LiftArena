@@ -1,5 +1,6 @@
 using FluentValidation;
 using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -99,7 +100,7 @@ internal static class MemberEndpoints
     }
 
     private static async Task<Results<Ok<MemberDetailResponse>, ProblemHttpResult>> UpdateAsync(
-        Guid gymUserId, UpdateMemberRequest request, TenancyDbContext db, IIdentityApi identity, CancellationToken cancellationToken)
+        Guid gymUserId, UpdateMemberRequest request, TenancyDbContext db, IIdentityApi identity, IAuditLog audit, CancellationToken cancellationToken)
     {
         if (await MembersQuery(db).Include(g => g.Roles).FirstOrDefaultAsync(g => g.Id == gymUserId, cancellationToken) is not { } member)
         {
@@ -114,6 +115,7 @@ internal static class MemberEndpoints
                 return TenancyErrors.MemberIsStaff.ToProblem();
             }
 
+            var before = member.Status;
             if (request.Status == "Suspended")
             {
                 member.Suspend();
@@ -121,6 +123,13 @@ internal static class MemberEndpoints
             else
             {
                 member.Reinstate();
+            }
+
+            if (member.Status != before)
+            {
+                audit.Record(db, new AuditRecord(
+                    member.Status == GymUserStatus.Suspended ? AuditActions.MemberSuspended : AuditActions.MemberReinstated, "GymUser", member.Id,
+                    Before: new { status = before }, After: new { status = member.Status }, SubjectGymUserId: member.Id));
             }
         }
 

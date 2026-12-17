@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using LiftArena.SharedKernel.Auditing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LiftArena.IntegrationTests;
@@ -259,6 +260,9 @@ public class BookingTests(DatabaseFixture fixture)
         (await w.Desk.PostAsJsonAsync(w.Url($"restrictions/{restriction.GetProperty("id").GetGuid()}/lift"), new { reason = " " }, Ct)).ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
         var lifted = await w.Desk.PostAsJsonAsync(w.Url($"restrictions/{restriction.GetProperty("id").GetGuid()}/lift"), new { reason = "Was ill, brought a note" }, Ct);
         (await lifted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("liftReason").GetString().ShouldBe("Was ill, brought a note");
+        var liftEntry = await AuditTrail.SingleAsync(Admin, w.Gym, AuditActions.BookingBlockLifted);
+        liftEntry.Reason.ShouldBe("Was ill, brought a note");
+        liftEntry.SubjectGymUserId.ShouldBe(member.GymUserId);
 
         (await w.BookAsync(member, next)).StatusCode.ShouldBe(HttpStatusCode.Created, "booking works again; the old no-shows don't block again");
         (await member.Client.GetAsync(new Uri(w.Url($"members/{member.GymUserId}/restrictions"), UriKind.Relative), Ct)).ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden");

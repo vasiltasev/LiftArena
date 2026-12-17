@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using LiftArena.Identity.Contracts;
 using LiftArena.Notifications.Email.Sending;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Messaging;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -182,6 +183,12 @@ public sealed partial class StaffInvitationTests(DatabaseFixture fixture) : IAsy
         var roles = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/staff/{trainer.GymUserId}/roles", new { roles = new[] { "Trainer", "FrontDesk" } }, Ct);
         roles.StatusCode.ShouldBe(HttpStatusCode.OK, await roles.Content.ReadAsStringAsync(Ct));
         (await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/staff/{trainer.GymUserId}/locations", new { locationIds = new[] { second } }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var roleEntry = await AuditTrail.SingleAsync(Admin, gym, AuditActions.StaffRolesChanged);
+        roleEntry.Before!.Value.GetProperty("roles").EnumerateArray().Select(r => r.GetString()).ShouldBe(["Trainer"]);
+        roleEntry.After!.Value.GetProperty("roles").EnumerateArray().Select(r => r.GetString()).ShouldBe(["FrontDesk", "Trainer"]);
+        roleEntry.OwnerOnly.ShouldBeTrue();
+        (await AuditTrail.SingleAsync(Admin, gym, AuditActions.StaffLocationsChanged)).After!.Value.GetProperty("locations").EnumerateArray()
+            .Select(l => l.GetString()).ShouldBe(["Karposh"]);
 
         // Applies on the trainer's very next request (the access cache is dropped on save).
         var access = await Client(trainer.UserId).GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/me", Ct);

@@ -95,6 +95,7 @@ apps/api/
 │     ├─ Messaging/      conversations, messages
 │     ├─ Training/       exercises, workouts, body measurements
 │     ├─ Waivers/        templates, signed waivers, PDFs
+│     ├─ Audit/          the append-only audit log table (schema audit) and its page
 │     ├─ Sales/          products, stock ledger, front desk sales, cash drawer
 │     └─ Analytics/      summary tables, dashboard queries
 └─ tests/

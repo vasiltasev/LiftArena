@@ -3,6 +3,7 @@ using LiftArena.Billing.Domain;
 using LiftArena.Billing.Payments.Stripe;
 using LiftArena.Billing.Persistence;
 using LiftArena.Identity.Contracts;
+using LiftArena.SharedKernel.Auditing;
 using LiftArena.SharedKernel.Authorization;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.SharedKernel.Web;
@@ -57,7 +58,7 @@ internal static class PaymentsListEndpoint
     /// </summary>
     private static async Task<Results<Ok<PaymentResponse>, ValidationProblem, ProblemHttpResult>> RefundAsync(
         Guid id, RefundPaymentRequest request, ITenantContext tenant, BillingDbContext db, IServiceProvider services, TimeProvider clock,
-        CancellationToken cancellationToken)
+        IAuditLog audit, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM billing.payments WHERE id = {id} FOR UPDATE", cancellationToken);
@@ -87,7 +88,13 @@ internal static class PaymentsListEndpoint
         }
 
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+        var refundedBefore = payment.RefundedAmount;
         payment.Refund(amount);
+        audit.Record(db, new AuditRecord(
+            AuditActions.PaymentRefunded, nameof(Payment), payment.Id,
+            Before: new { refunded = refundedBefore },
+            After: new { refunded = payment.RefundedAmount, amount, paid = payment.Amount },
+            Reason: reason, SubjectGymUserId: payment.GymUserId, OwnerOnly: true));
         db.Refunds.Add(PaymentRefund.Create(payment.GymId, payment.Id, amount, reason, tenant.GymUserId!.Value, refundRef, clock.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
