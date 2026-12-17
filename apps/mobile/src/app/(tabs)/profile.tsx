@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowLeftRight, BadgeCheck, CalendarCheck, CalendarClock, Camera, KeyRound, LogOut, Receipt, Smartphone, Trash2, UserRound, UserRoundPen } from 'lucide-react-native';
+import { ArrowLeftRight, BadgeCheck, Bell, CalendarCheck, CalendarClock, Camera, KeyRound, LogOut, Receipt, Smartphone, Trash2, UserRound, UserRoundPen } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, Text, View } from 'react-native';
 import { getGetMeQueryKey, useGetMe, useGetMyGymAccess } from '@liftarena/shared/api';
@@ -97,6 +97,7 @@ export default function Profile() {
         {isProvider && <ListRow icon={<CalendarClock size={20} color={iconColor} />} label={t('mobile.appointments.providerTitle')} onPress={() => router.push('/staff/appointments')} />}
         <ListRow icon={<UserRoundPen size={20} color={iconColor} />} label={t('account.details')} onPress={() => router.push('/account/details')} />
         <ListRow icon={<Receipt size={20} color={iconColor} />} label={t('mobile.payments.title')} onPress={() => router.push('/account/payments')} />
+        <ListRow icon={<Bell size={20} color={iconColor} />} label={t('notifications.settings')} onPress={() => router.push('/notifications/settings')} />
         <ListRow icon={<Smartphone size={20} color={iconColor} />} label={t('account.devices')} onPress={() => router.push('/account/devices')} />
         <ListRow icon={<KeyRound size={20} color={iconColor} />} label={t('account.changePassword')} onPress={() => router.push('/account/password')} />
         <ListRow icon={<ArrowLeftRight size={20} color={iconColor} />} label={t('account.switchGym')} onPress={() => router.push('/choose-gym')} />

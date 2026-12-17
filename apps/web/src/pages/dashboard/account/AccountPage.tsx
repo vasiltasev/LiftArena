@@ -7,6 +7,7 @@ import { DetailsCard } from './DetailsCard';
 import { DevicesCard } from './DevicesCard';
 import { GymsCard } from './GymsCard';
 import { PasswordCard } from './PasswordCard';
+import { NotificationSettingsCard } from './NotificationSettingsCard';
 import { PhotoCard } from './PhotoCard';
 
 /**
@@ -34,6 +35,7 @@ export default function AccountPage() {
         </>
       )}
       <GymsCard />
+      <NotificationSettingsCard />
       <DevicesCard />
       <PasswordCard />
       <DeleteAccountCard />

@@ -8,6 +8,7 @@ import { MembershipCard } from '@/components/MembershipCard';
 import { OccupancyCard } from '@/components/OccupancyCard';
 import { Placeholder, Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
+import { NotificationBell } from '@/components/NotificationBell';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
@@ -25,6 +26,7 @@ export default function Home() {
 
   return (
     <Screen title={gym.data?.name ?? selected?.name}>
+      <NotificationBell gymId={selected?.id} />
       {severalGyms && (
         <Pressable
           accessibilityRole="button"

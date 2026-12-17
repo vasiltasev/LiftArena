@@ -64,5 +64,9 @@ export function accountApi({ gyms = [ironPeak], profile = me }: { gyms?: MyGymRe
       HttpResponse.json({ gymId: params.gymId, gymUserId: 'gu-1', roles: ['Owner'], locationIds: [], permissions: [] }),
     ),
     http.get(api('/api/v1/gyms/:gymId/branding'), () => HttpResponse.json(brandingOf())),
+    // The top bar's bell (#171) and the account page's notification settings.
+    http.get(api('/api/v1/me/notifications/unread-count'), () => HttpResponse.json({ count: 0 })),
+    http.get(api('/api/v1/me/notifications'), () => HttpResponse.json({ items: [], nextCursor: null })),
+    http.get(api('/api/v1/me/notification-preferences'), () => HttpResponse.json([])),
   ];
 }

@@ -11,6 +11,7 @@ import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { addDays, zonedDate } from '@/schedule/days';
 import { ProviderAppointmentRow } from '@/staff/ProviderAppointmentRow';
 import { useAppView } from '@/staff/view';
+import { NotificationBell } from '@/components/NotificationBell';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
@@ -44,6 +45,7 @@ export default function Today() {
 
   return (
     <Screen title={t('mobile.today.title')} subtitle={`${gym?.name ?? ''} · ${weekday}`}>
+      <NotificationBell gymId={gym?.id} />
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: '/check-in', params: { mode: 'clock' } })}

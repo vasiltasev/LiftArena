@@ -11,6 +11,7 @@ import { GymSwitcher } from '@/gym/GymSwitcher';
 import { useGymAccess } from '@/gym/useGymAccess';
 import { useGymBranding } from '@/gym/useGymBranding';
 import { cn } from 'cn';
+import { NotificationBell } from '@/notifications/NotificationBell';
 import { navItems, type NavItem } from './navigation';
 
 /**
@@ -61,6 +62,7 @@ export default function DashboardLayout() {
             <GymSwitcher />
           </div>
           <div className="flex items-center gap-2">
+            <NotificationBell gymId={access.gym?.gymId} />
             <LanguageSwitcher />
             <ThemeToggle />
             <Button
