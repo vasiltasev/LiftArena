@@ -1449,6 +1449,16 @@
       "message_not_found": "Оваа порака не може да се менува.",
       "cant_write_to": "Не може да започнете разговор со ова лице.",
       "blocked": "Салата го затвори овој разговор."
+    },
+    "sales": {
+      "product_not_found": "Овој производ не постои (повеќе).",
+      "category_not_found": "Оваа категорија не постои (повеќе).",
+      "location_not_found": "Изберете една од вашите отворени локации.",
+      "movement_not_allowed": "Само менаџерите запишуваат оштетени и корекции.",
+      "not_tracked": "Залихата на овој производ не се брои.",
+      "price_invalid": "Внесете цена 0 или повеќе.",
+      "threshold_invalid": "Внесете број од 0 до 10.000.",
+      "quantity_invalid": "Проверете ја количината: испораките додаваат, оштетените одземаат."
     }
   },
   "subscription": {
@@ -1793,7 +1803,8 @@
       "StaffClasses": "Мои часови (тренери)",
       "GymAccount": "LiftArena сметката на теретаната",
       "Messages": "Нови пораки",
-      "Announcements": "Објави од салата"
+      "Announcements": "Објави од салата",
+      "Stock": "Малку залиха (менаџери)"
     }
   },
   "audit": {
@@ -1831,7 +1842,9 @@
       "Gym_SettingsChanged": "Променети правила",
       "Gym_DetailsChanged": "Променети податоци за салата",
       "Member_Suspended": "Суспендиран член",
-      "Member_Reinstated": "Вратен член"
+      "Member_Reinstated": "Вратен член",
+      "Product_Changed": "Променет производ",
+      "Sale_Refunded": "Вратена продажба"
     },
     "fields": {
       "refunded": "Вратено",
@@ -1957,5 +1970,41 @@
     "cancelled": "Откажано",
     "sentBadge": "Испратено",
     "scheduledBadge": "Закажано"
+  },
+  "sales": {
+    "notAllowed": "Продажбата ја користат рецепцијата, менаџерите и сопствениците.",
+    "tabs": {
+      "stock": "Залиха",
+      "products": "Производи"
+    },
+    "noProducts": "Сè уште нема производи.",
+    "product": "Производ",
+    "category": "Категорија",
+    "price": "Цена",
+    "priceDenars": "Цена (денари)",
+    "stock": "Залиха",
+    "counted": "Се брои (малку на {{threshold}})",
+    "notCounted": "Не се брои",
+    "addProduct": "Додај производ",
+    "threshold": "Малку залиха на",
+    "trackStock": "Брои ја залихата на овој производ",
+    "newCategory": "Нова категорија",
+    "addCategory": "Додај категорија",
+    "noLocation": "Не сте доделени на локација.",
+    "location": "Локација",
+    "noCounted": "Сè уште нема производи што се бројат.",
+    "low": "Малку залиха",
+    "recordMovement": "Запиши промена",
+    "reason": "Што се случи",
+    "reasons": {
+      "Delivery": "Испорака",
+      "Damaged": "Оштетено",
+      "Correction": "Корекција",
+      "Sale": "Продажба",
+      "Return": "Враќање"
+    },
+    "quantity": "Колку",
+    "correctionHint": "Промена (+ или −)",
+    "save": "Зачувај"
   }
 }

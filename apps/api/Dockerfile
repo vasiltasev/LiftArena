@@ -23,6 +23,8 @@ COPY src/Modules/Notifications/LiftArena.Notifications.Contracts/LiftArena.Notif
 COPY src/Modules/Billing/LiftArena.Billing/LiftArena.Billing.csproj src/Modules/Billing/LiftArena.Billing/
 COPY src/Modules/Billing/LiftArena.Billing.Contracts/LiftArena.Billing.Contracts.csproj src/Modules/Billing/LiftArena.Billing.Contracts/
 COPY src/Modules/Audit/LiftArena.Audit/LiftArena.Audit.csproj src/Modules/Audit/LiftArena.Audit/
+COPY src/Modules/Sales/LiftArena.Sales/LiftArena.Sales.csproj src/Modules/Sales/LiftArena.Sales/
+COPY src/Modules/Sales/LiftArena.Sales.Contracts/LiftArena.Sales.Contracts.csproj src/Modules/Sales/LiftArena.Sales.Contracts/
 COPY src/Modules/Messaging/LiftArena.Messaging/LiftArena.Messaging.csproj src/Modules/Messaging/LiftArena.Messaging/
 COPY src/Modules/Messaging/LiftArena.Messaging.Contracts/LiftArena.Messaging.Contracts.csproj src/Modules/Messaging/LiftArena.Messaging.Contracts/
 COPY src/Modules/Training/LiftArena.Training/LiftArena.Training.csproj src/Modules/Training/LiftArena.Training/

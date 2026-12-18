@@ -22,6 +22,9 @@ public interface ITenancyApi
     /// <summary>A location's IANA time zone (allowance periods are calendar days / weeks / months there), or null if unknown.</summary>
     Task<string?> GetLocationTimeZoneAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken);
 
+    /// <summary>A location's name (#50, for notices such as low stock), or null.</summary>
+    Task<string?> GetLocationNameAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken);
+
     /// <summary>A location's weekly opening hours in local time (closing at or before opening = the next day).</summary>
     Task<IReadOnlyList<OpeningHoursDto>> GetOpeningHoursAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken);
 

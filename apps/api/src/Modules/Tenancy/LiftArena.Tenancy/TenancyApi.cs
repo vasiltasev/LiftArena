@@ -264,6 +264,14 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         }
     }
 
+    public async Task<string?> GetLocationNameAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SelectGym(gymId);
+        var gymDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
+        return await gymDb.Locations.Where(l => l.Id == locationId).Select(l => l.Name).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<string?> GetLocationTimeZoneAsync(Guid gymId, Guid locationId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();

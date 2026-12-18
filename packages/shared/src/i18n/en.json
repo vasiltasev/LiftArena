@@ -1449,6 +1449,16 @@
       "message_not_found": "This message can't be changed.",
       "cant_write_to": "You can't start a conversation with this person.",
       "blocked": "The gym has closed this conversation."
+    },
+    "sales": {
+      "product_not_found": "This product doesn't exist (any more).",
+      "category_not_found": "This category doesn't exist (any more).",
+      "location_not_found": "Choose one of your open locations.",
+      "movement_not_allowed": "Only managers record damaged items and corrections.",
+      "not_tracked": "This product's stock isn't counted.",
+      "price_invalid": "Enter a price of 0 or more.",
+      "threshold_invalid": "Enter a number from 0 to 10,000.",
+      "quantity_invalid": "Check the quantity: deliveries add, damaged items take away."
     }
   },
   "subscription": {
@@ -1793,7 +1803,8 @@
       "StaffClasses": "My classes (trainers)",
       "GymAccount": "The gym's LiftArena account",
       "Messages": "New messages",
-      "Announcements": "Announcements from the gym"
+      "Announcements": "Announcements from the gym",
+      "Stock": "Low stock (managers)"
     }
   },
   "audit": {
@@ -1831,7 +1842,9 @@
       "Gym_SettingsChanged": "Rules changed",
       "Gym_DetailsChanged": "Gym details changed",
       "Member_Suspended": "Member suspended",
-      "Member_Reinstated": "Member reinstated"
+      "Member_Reinstated": "Member reinstated",
+      "Product_Changed": "Product changed",
+      "Sale_Refunded": "Sale refunded"
     },
     "fields": {
       "refunded": "Refunded",
@@ -1957,5 +1970,41 @@
     "cancelled": "Cancelled",
     "sentBadge": "Sent",
     "scheduledBadge": "Scheduled"
+  },
+  "sales": {
+    "notAllowed": "Only the desk, managers and owners use sales.",
+    "tabs": {
+      "stock": "Stock",
+      "products": "Products"
+    },
+    "noProducts": "No products yet.",
+    "product": "Product",
+    "category": "Category",
+    "price": "Price",
+    "priceDenars": "Price (denars)",
+    "stock": "Stock",
+    "counted": "Counted (low at {{threshold}})",
+    "notCounted": "Not counted",
+    "addProduct": "Add product",
+    "threshold": "Low stock at",
+    "trackStock": "Count the stock of this product",
+    "newCategory": "New category",
+    "addCategory": "Add category",
+    "noLocation": "You aren't assigned to a location.",
+    "location": "Location",
+    "noCounted": "No counted products yet.",
+    "low": "Low stock",
+    "recordMovement": "Record a change",
+    "reason": "What happened",
+    "reasons": {
+      "Delivery": "Delivery",
+      "Damaged": "Damaged",
+      "Correction": "Correction",
+      "Sale": "Sale",
+      "Return": "Return"
+    },
+    "quantity": "How many",
+    "correctionHint": "Change (+ or −)",
+    "save": "Save"
   }
 }

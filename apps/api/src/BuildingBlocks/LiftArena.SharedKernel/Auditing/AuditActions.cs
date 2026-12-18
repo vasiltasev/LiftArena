@@ -14,6 +14,10 @@ public static class AuditActions
     public const string OfferCreated = "Offer.Created";
     public const string OfferChanged = "Offer.Changed";
 
+    // Sales
+    public const string ProductChanged = "Product.Changed";
+    public const string SaleRefunded = "Sale.Refunded";
+
     // Check-in
     public const string ManualCheckIn = "CheckIn.Manual";
     public const string TimeEntryCorrected = "TimeEntry.Corrected";
@@ -32,7 +36,7 @@ public static class AuditActions
     public static IReadOnlyList<string> All { get; } =
     [
         PaymentRecorded, PaymentRefunded, CommitmentOverridden, TrainerReassigned, OfferCreated, OfferChanged,
-        ManualCheckIn, TimeEntryCorrected, BookingBlockLifted,
+        ProductChanged, SaleRefunded, ManualCheckIn, TimeEntryCorrected, BookingBlockLifted,
         StaffRolesChanged, StaffLocationsChanged, GymSettingsChanged, GymDetailsChanged, MemberSuspended, MemberReinstated,
     ];
 }
