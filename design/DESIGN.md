@@ -401,6 +401,23 @@ Decisions made in the mockups (easy to change):
 - Cyrillic: "Машина за дипс (трицепс)", "Пополнетост на часови", "Дневник на промени" fit; the drawer dialog and
   announcement chips wrap without overflow.
 
+### Phase 5: demo and member web portal (#203)
+
+`design/mockups/p5.mjs` → `mockups-p5.html`: 24 screens on 6 boards (mobile demo entry; web landing with the demo +
+dashboard with the demo banner; member web portal), each in both brands, light / dark, en / mk.
+
+- **The demo is always labelled.** A "Demo" info banner sits on every demo screen ("Sample data, reset every night"),
+  with "Switch role"; a visitor must never mistake it for a real gym. Phones get a shorter text.
+- **Landing: one card per role** (Owner, Front desk, Trainer, Member), each with "Log in as …". The mobile welcome
+  offers only Member and Trainer (owners and the desk work on the web) and keeps LiftArena's indigo, since no gym is
+  chosen yet.
+- **Member portal uses a top navigation, not the staff sidebar**: Home, Schedule, Membership, Check-in, Workouts,
+  Messages. It reads as the member's own space, and it collapses to a menu on phones.
+- **Workouts are read-only on the web** (history, records); logging stays in the app, said with a neutral badge.
+- **The web QR card is the same rotating code** (white card), with a note that the app also works offline.
+- Cyrillic: "Најави се како рецепција" and the portal navigation fit at 1440 px; the demo banner wraps to two lines on
+  web, one line on phones with the short text.
+
 ## Decisions
 
 | Decision | Why |
