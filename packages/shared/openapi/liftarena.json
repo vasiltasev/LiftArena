@@ -1447,6 +1447,60 @@
         }
       }
     },
+    "/api/v1/me/workouts/days": {
+      "get": {
+        "tags": [
+          "Training"
+        ],
+        "summary": "Days with a workout between two dates (max 62 days), for the calendar",
+        "operationId": "GetMyWorkoutDays",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkoutDay"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/workouts/open": {
       "get": {
         "tags": [
@@ -24116,6 +24170,23 @@
           "Saturday",
           "Sunday"
         ]
+      },
+      "WorkoutDay": {
+        "required": [
+          "date",
+          "workoutId"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "workoutId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "WorkoutExerciseResponse": {
         "required": [

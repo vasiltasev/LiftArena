@@ -61,12 +61,21 @@ public class TrainingTests(DatabaseFixture fixture)
         await PostAsync(me, $"/api/v1/me/exercises/{dips}/archive", new { });
         (await Names(me, "/api/v1/me/exercises")).ShouldBe(["Bench press (barbell)"]);
 
+        // The calendar: both workouts are on their day; a range over two months is refused; strangers see none.
+        var date = first.GetProperty("date").GetString()!;
+        var day = DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture);
+        var days = await me.GetFromJsonAsync<JsonElement>($"/api/v1/me/workouts/days?from={day.AddDays(-3):yyyy-MM-dd}&to={day.AddDays(3):yyyy-MM-dd}", Ct);
+        days.EnumerateArray().Select(d => (d.GetProperty("date").GetString(), d.GetProperty("workoutId").GetGuid())).ShouldBe([(date, Id(first)), (date, Id(second))]);
+        (await me.GetAsync(new Uri($"/api/v1/me/workouts/days?from={day:yyyy-MM-dd}&to={day.AddDays(70):yyyy-MM-dd}", UriKind.Relative), Ct))
+            .ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
+
         // Someone else's workout and sets are invisible.
         var stranger = fixture.Api.ClientFor(await AccountAsync("Bojan", "Angelov"));
         (await stranger.GetAsync(new Uri($"/api/v1/me/workouts/{Id(second)}", UriKind.Relative), Ct)).ShouldBeProblem(HttpStatusCode.NotFound, "training.workout_not_found");
         var setId = copied.GetProperty("exercises")[0].GetProperty("sets")[0].GetProperty("id").GetGuid();
         (await stranger.DeleteAsync(new Uri($"/api/v1/me/sets/{setId}", UriKind.Relative), Ct)).ShouldBeProblem(HttpStatusCode.NotFound, "training.set_not_found");
         (await stranger.PostAsJsonAsync("/api/v1/me/workouts", new { gymId = w.Gym }, Ct)).ShouldBeProblem(HttpStatusCode.NotFound, "training.not_at_this_gym");
+        (await stranger.GetFromJsonAsync<JsonElement>($"/api/v1/me/workouts/days?from={day:yyyy-MM-dd}&to={day:yyyy-MM-dd}", Ct)).GetArrayLength().ShouldBe(0);
     }
 
     [Fact]

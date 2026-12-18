@@ -1139,7 +1139,14 @@
       "searchExercise": "Type an exercise",
       "create": "Create “{{name}}”",
       "createHint": "Saved to the member's own list.",
-      "noPresetLibrary": "No preset library: name exercises your way, once."
+      "noPresetLibrary": "No preset library: name exercises your way, once.",
+      "calendar": {
+        "previous": "Previous month",
+        "next": "Next month",
+        "workoutOn": "Workout on {{date}}",
+        "count_one": "{{count}} day with a workout this month",
+        "count_other": "{{count}} days with a workout this month"
+      }
     },
     "messages": {
       "open": "Messages",
@@ -1449,7 +1456,8 @@
       "measurement_not_found": "This entry doesn't exist (any more).",
       "reps_invalid": "Reps must be between 1 and 1000.",
       "weight_invalid": "Enter a weight in kilograms (up to 3 decimals).",
-      "body_fat_invalid": "Body fat must be between 1 and 75 %."
+      "body_fat_invalid": "Body fat must be between 1 and 75 %.",
+      "range_invalid": "Choose up to two months."
     },
     "messaging": {
       "conversation_not_found": "This conversation doesn't exist (any more).",

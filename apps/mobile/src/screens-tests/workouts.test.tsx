@@ -7,6 +7,7 @@ import { fakeApi, on, renderScreen } from '@/test/render';
 import Workouts from '@/app/(tabs)/workouts';
 import LogWorkout from '@/app/workouts/log';
 import TrainerLog from '@/app/staff/member/log';
+import { WorkoutCalendar } from '@/training/WorkoutCalendar';
 
 const set = (id: string, setNumber: number, reps: number, weightKg: number, loggedByUserId = 'u-ana', loggedByName = 'Ana Petrovska', canEdit = true) => ({
   id, setNumber, reps, weightKg, loggedByUserId, loggedByName, canEdit,
@@ -96,5 +97,28 @@ describe('workouts', () => {
     expect(screen.getByLabelText('Set 1: 8 × 60 kg')).toBeDisabled();
     await fireEvent.press(screen.getByLabelText('Set 2: 6 × 70 kg'));
     expect(screen.getByRole('button', { name: 'Delete set' })).toBeOnTheScreen();
+  });
+
+  it('marks the days with a workout in a month calendar and opens the workout of a day', async () => {
+    const asked: string[] = [];
+    fakeApi(
+      on('GET', '/api/v1/me/workouts/days', (r) => {
+        asked.push(new URL(r.url).search);
+        return r.url.includes('from=2026-12-01')
+          ? { status: 200, body: [{ date: '2026-12-03', workoutId: 'w-3' }, { date: '2026-12-17', workoutId: 'w-17a' }, { date: '2026-12-17', workoutId: 'w-17b' }] }
+          : { status: 200, body: [] };
+      }),
+    );
+    await renderScreen(<WorkoutCalendar today={new Date(2026, 11, 18)} />);
+
+    expect(await screen.findByText('2 days with a workout this month')).toBeOnTheScreen();
+    expect(screen.getByText('December 2026')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Workout on 17 December' }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/workouts/[id]', params: { id: 'w-17a' } });
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled(); // no future months
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous month' }));
+    expect(await screen.findByText('0 days with a workout this month')).toBeOnTheScreen();
+    expect(asked).toEqual(['?from=2026-12-01&to=2026-12-31', '?from=2026-11-01&to=2026-11-30']);
   });
 });
