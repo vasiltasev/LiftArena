@@ -47,6 +47,7 @@ design/         design system and screen designs
 - [Key user flows](docs/user-flows.md)
 - [API design](docs/api-design.md)
 - [Architecture decision records](docs/adr/README.md)
+- [Security notes](docs/security.md)
 
 ## Prerequisites
 
