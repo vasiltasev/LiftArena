@@ -16,6 +16,12 @@ internal sealed class SalesDbContext(DbContextOptions<SalesDbContext> options, I
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
+    public DbSet<Sale> Sales => Set<Sale>();
+
+    public DbSet<SaleLine> SaleLines => Set<SaleLine>();
+
+    public DbSet<CashDrawerSession> Drawers => Set<CashDrawerSession>();
+
     protected override string Schema => SchemaName;
 
     /// <summary>Refunds and price changes are audited (#182).</summary>
@@ -51,3 +57,37 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.HasIndex(m => new { m.LocationId, m.ProductId }); // stock = sum per location and product
     }
 }
+
+internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
+{
+    public void Configure(EntityTypeBuilder<Sale> builder)
+    {
+        builder.ToTable("sales");
+        builder.HasMany(s => s.Lines).WithOne().HasForeignKey(l => l.SaleId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(s => s.Lines).HasField("_lines");
+        builder.HasOne<CashDrawerSession>().WithMany().HasForeignKey(s => s.CashDrawerSessionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(s => new { s.GymId, s.LocationId, s.Id }); // the desk's recent sales
+        builder.HasIndex(s => s.GymUserId); // a member's purchases
+    }
+}
+
+internal sealed class SaleLineConfiguration : IEntityTypeConfiguration<SaleLine>
+{
+    public void Configure(EntityTypeBuilder<SaleLine> builder)
+    {
+        builder.ToTable("sale_lines");
+        builder.Property(l => l.ProductName).HasMaxLength(120);
+        builder.HasOne<Product>().WithMany().HasForeignKey(l => l.ProductId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CashDrawerSessionConfiguration : IEntityTypeConfiguration<CashDrawerSession>
+{
+    public void Configure(EntityTypeBuilder<CashDrawerSession> builder)
+    {
+        builder.ToTable("cash_drawer_sessions");
+        builder.Property(d => d.Notes).HasMaxLength(500);
+        builder.HasIndex(d => d.LocationId).IsUnique().HasFilter("closed_at IS NULL").HasDatabaseName("ix_cash_drawer_sessions_one_open"); // one open drawer per location
+    }
+}
+

@@ -906,7 +906,9 @@
         "Cash": "Cash",
         "BankTransfer": "Bank transfer",
         "CardOnFile": "Saved card"
-      }
+      },
+      "purchases": "Bought at the desk",
+      "refunded": "refunded"
     },
     "myPlan": {
       "renewsOn": "Renews on {{date}}",
@@ -1458,7 +1460,13 @@
       "not_tracked": "This product's stock isn't counted.",
       "price_invalid": "Enter a price of 0 or more.",
       "threshold_invalid": "Enter a number from 0 to 10,000.",
-      "quantity_invalid": "Check the quantity: deliveries add, damaged items take away."
+      "quantity_invalid": "Check the quantity: deliveries add, damaged items take away.",
+      "sale_not_found": "This sale doesn't exist (any more).",
+      "already_refunded": "This sale was already refunded.",
+      "drawer_closed": "Open the cash drawer first.",
+      "drawer_already_open": "The cash drawer here is already open.",
+      "drawer_not_found": "This drawer isn't open (any more).",
+      "member_not_found": "This member isn't at this gym."
     }
   },
   "subscription": {
@@ -1975,7 +1983,9 @@
     "notAllowed": "Only the desk, managers and owners use sales.",
     "tabs": {
       "stock": "Stock",
-      "products": "Products"
+      "products": "Products",
+      "till": "Till",
+      "drawer": "Cash drawer"
     },
     "noProducts": "No products yet.",
     "product": "Product",
@@ -2005,6 +2015,36 @@
     },
     "quantity": "How many",
     "correctionHint": "Change (+ or −)",
-    "save": "Save"
+    "save": "Save",
+    "cart": "Sale",
+    "tapProducts": "Tap products to add them.",
+    "less": "One less",
+    "more": "One more",
+    "total": "Total",
+    "method": "Payment",
+    "methods": {
+      "Cash": "Cash",
+      "Card": "Card terminal"
+    },
+    "openDrawerFirst": "Open the cash drawer first (Cash drawer tab).",
+    "charge": "Charge {{total}}",
+    "receipt": "Receipt",
+    "print": "Print",
+    "recent": "Recent sales",
+    "refunded": "Refunded",
+    "refund": "Refund",
+    "openDrawer": "Open the drawer",
+    "openingCash": "Starting cash (denars)",
+    "drawerOpenSince": "Drawer open since {{time}}",
+    "cashSales": "Cash sales",
+    "cashRefunds": "Cash refunds",
+    "expectedCash": "Expected in the drawer",
+    "countedCash": "Counted (denars)",
+    "notes": "Notes",
+    "closeDrawer": "Close the drawer",
+    "closedWith": "Drawer closed. Difference: {{difference}}.",
+    "shifts": "Closed shifts",
+    "closedAt": "Closed",
+    "difference": "Difference"
   }
 }

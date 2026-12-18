@@ -19,8 +19,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useGymAccess } from '@/gym/useGymAccess';
+import { Drawer, Till } from './Till';
 
-type Tab = 'products' | 'stock';
+type Tab = 'till' | 'drawer' | 'stock' | 'products';
 
 const refresh = (client: ReturnType<typeof useQueryClient>) =>
   void client.invalidateQueries({ predicate: (q) => /\/(products|product-categories|stock)/.test(String(q.queryKey[0])) });
@@ -33,7 +34,10 @@ export default function SalesPage() {
   const { t } = useTranslation();
   const access = useGymAccess();
   const gymId = access.gym?.gymId ?? '';
-  const [tab, setTab] = useState<Tab>('stock');
+  const [tab, setTab] = useState<Tab>('till');
+  const locations = (useGetLocations(gymId, { query: { enabled: Boolean(gymId) } }).data ?? []).filter((l) => l.isActive && access.canActAt(l.id));
+  const [picked, setPicked] = useState('');
+  const locationId = picked || locations[0]?.id || '';
 
   if (!access.isPending && !access.can('Sales.Use')) {
     return <p className="text-muted-foreground">{t('sales.notAllowed')}</p>;
@@ -43,13 +47,28 @@ export default function SalesPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="font-heading text-2xl font-bold">{t('nav.sales')}</h1>
       <div className="flex gap-2" role="tablist">
-        {(['stock', 'products'] as const).map((key) => (
+        {(['till', 'drawer', 'stock', 'products'] as const).map((key) => (
           <Button key={key} role="tab" aria-selected={tab === key} variant={tab === key ? 'default' : 'secondary'} onClick={() => setTab(key)}>
             {t(`sales.tabs.${key}`)}
           </Button>
         ))}
       </div>
-      {gymId && (tab === 'products' ? <Products gymId={gymId} canManage={access.can('Products.Manage')} /> : <Stock gymId={gymId} canManage={access.can('Products.Manage')} />)}
+      {(tab === 'till' || tab === 'drawer') && locations.length > 1 && (
+        <Field id="till-location" label={t('sales.location')}>
+          <Select id="till-location" value={locationId} onChange={(e) => setPicked(e.target.value)}>
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {(tab === 'till' || tab === 'drawer') && !locationId && <p className="text-muted-foreground">{t('sales.noLocation')}</p>}
+      {gymId && tab === 'till' && locationId && <Till gymId={gymId} locationId={locationId} canRefund={access.can('Products.Manage')} />}
+      {gymId && tab === 'drawer' && locationId && <Drawer gymId={gymId} locationId={locationId} canSeeReport={access.can('Products.Manage')} />}
+      {gymId && tab === 'stock' && <Stock gymId={gymId} canManage={access.can('Products.Manage')} />}
+      {gymId && tab === 'products' && <Products gymId={gymId} canManage={access.can('Products.Manage')} />}
     </div>
   );
 }

@@ -128,4 +128,17 @@ internal static class SalesErrors
     public static readonly Error MovementNotAllowed = Error.Forbidden("sales.movement_not_allowed", "Only managers record damaged items and corrections.");
 
     public static readonly Error NotTracked = Error.Conflict("sales.not_tracked", "This product's stock isn't counted.");
+
+    public static readonly Error SaleNotFound = Error.NotFound("sales.sale_not_found", "No such sale at this gym.");
+
+    public static readonly Error AlreadyRefunded = Error.Conflict("sales.already_refunded", "This sale was already refunded.");
+
+    /// <summary>Cash needs an open drawer at the location (to count it at the end of the shift).</summary>
+    public static readonly Error DrawerClosed = Error.Conflict("sales.drawer_closed", "Open the cash drawer first.");
+
+    public static readonly Error DrawerAlreadyOpen = Error.Conflict("sales.drawer_already_open", "The cash drawer here is already open.");
+
+    public static readonly Error DrawerNotFound = Error.NotFound("sales.drawer_not_found", "No open cash drawer like that.");
+
+    public static readonly Error MemberNotFound = Error.NotFound("sales.member_not_found", "No such member at this gym.");
 }
