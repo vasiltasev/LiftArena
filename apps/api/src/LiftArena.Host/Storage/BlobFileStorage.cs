@@ -46,6 +46,7 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
 {
     private readonly Lazy<BlobServiceClient> _service = new(() => new BlobServiceClient(options.Value.ConnectionString));
     private readonly ConcurrentDictionary<string, Task> _ensured = new(StringComparer.Ordinal);
+    private UserDelegationKey? _delegationKey;
 
     public async Task<SignedLink> CreateUploadLinkAsync(string container, string fileName, TimeSpan validFor, CancellationToken cancellationToken)
     {
@@ -147,7 +148,19 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
     {
         var containerClient = _service.Value.GetBlobContainerClient(container);
         var access = FileContainers.IsPublic(container) ? PublicAccessType.Blob : PublicAccessType.None;
-        await _ensured.GetOrAdd(container, _ => containerClient.CreateIfNotExistsAsync(access, cancellationToken: cancellationToken));
+        // Shared by every caller, so it must not carry one caller's cancellation, and a failure (a storage blip) must not
+        // stay cached: the next call tries again (review item 8).
+        var ensured = _ensured.GetOrAdd(container, _ => containerClient.CreateIfNotExistsAsync(access, cancellationToken: CancellationToken.None));
+        try
+        {
+            await ensured.WaitAsync(cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _ensured.TryRemove(new KeyValuePair<string, Task>(container, ensured));
+            throw;
+        }
+
         return containerClient;
     }
 
@@ -180,11 +193,27 @@ internal sealed class BlobFileStorage(IOptions<StorageOptions> options, TimeProv
         else
         {
             // Managed identity: Azure gives a short-lived user delegation key to sign with.
-            var key = await _service.Value.GetUserDelegationKeyAsync(now.AddMinutes(-2), expires, cancellationToken);
-            url = new BlobUriBuilder(blob.Uri) { Sas = sas.ToSasQueryParameters(key.Value, _service.Value.AccountName) }.ToUri();
+            var key = await DelegationKeyAsync(now, expires, cancellationToken);
+            url = new BlobUriBuilder(blob.Uri) { Sas = sas.ToSasQueryParameters(key, _service.Value.AccountName) }.ToUri();
         }
 
         return new SignedLink(Public(url), expires);
+    }
+
+    /// <summary>
+    /// One user delegation key for a few hours instead of a network call per signed link (review item 8). A link can't
+    /// outlive the key that signed it, so a key is reused only while it covers the new link's whole lifetime.
+    /// </summary>
+    private async Task<UserDelegationKey> DelegationKeyAsync(DateTimeOffset now, DateTimeOffset linkExpires, CancellationToken cancellationToken)
+    {
+        if (_delegationKey is { } cached && cached.SignedExpiresOn >= linkExpires && cached.SignedStartsOn <= now.AddMinutes(-2))
+        {
+            return cached;
+        }
+
+        var key = (await _service.Value.GetUserDelegationKeyAsync(now.AddMinutes(-5), now.AddHours(6), cancellationToken)).Value;
+        _delegationKey = key;
+        return key;
     }
 
     private Uri Public(Uri url)

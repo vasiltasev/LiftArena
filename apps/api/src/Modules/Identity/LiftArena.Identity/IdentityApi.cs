@@ -14,6 +14,19 @@ internal sealed class IdentityApi(
     IdentityModuleDbContext db, UserManager<User> users, IValidator<RegisterRequest> registerRules, IFileStorage files, TimeProvider clock)
     : IIdentityApi
 {
+    public async Task<int> CleanupAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        // An expired refresh token can't be used, so forgetting it changes nothing; replaced ones stay until then, so
+        // reusing an old token is still caught while it could have worked.
+        var tokens = await db.RefreshTokens.Where(t => t.ExpiresAt < now.AddDays(-1)).ExecuteDeleteAsync(cancellationToken);
+        var keepSessions = now.AddDays(-90);
+        var sessions = await db.Sessions
+            .Where(s => (s.EndedAt != null && s.EndedAt < keepSessions) || s.ExpiresAt < keepSessions)
+            .ExecuteDeleteAsync(cancellationToken);
+        return tokens + sessions;
+    }
+
     public async Task<PeoplePage> SearchPeopleAsync(
         IReadOnlyCollection<Guid> userIds, string? search, int page, int pageSize, CancellationToken cancellationToken)
     {

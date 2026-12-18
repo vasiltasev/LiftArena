@@ -139,6 +139,8 @@ public static class RecurringJobs
 
     public const string NotificationsCleanup = "notifications-cleanup";
 
+    public const string SessionsCleanup = "sessions-cleanup";
+
     public const string NotificationDeliveries = "notification-deliveries";
 
     public const string TrialChecks = "trial-checks";
@@ -157,6 +159,7 @@ public static class RecurringJobs
         jobs.AddOrUpdate<UploadsCleanupJob>(UploadsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Hourly());
         jobs.AddOrUpdate<NotificationDeliveriesJob>(NotificationDeliveries, job => job.RunAsync(CancellationToken.None), Cron.Minutely());
         jobs.AddOrUpdate<NotificationsCleanupJob>(NotificationsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3, 30));
+        jobs.AddOrUpdate<SessionsCleanupJob>(SessionsCleanup, job => job.RunAsync(CancellationToken.None), Cron.Daily(3, 45));
 
         // 08:00 UTC = 09:00 / 10:00 in Skopje: reminders arrive in the morning.
         jobs.AddOrUpdate<TrialChecksJob>(TrialChecks, job => job.RunAsync(CancellationToken.None), Cron.Daily(8));
@@ -302,6 +305,12 @@ internal static class HangfireInstaller
 }
 
 /// <summary>Daily: notifications older than 90 days go, with their deliveries (#164).</summary>
+/// <summary>Expired refresh tokens and long-ended sessions (review item 10).</summary>
+public sealed class SessionsCleanupJob(LiftArena.Identity.Contracts.IIdentityApi identity)
+{
+    public Task RunAsync(CancellationToken cancellationToken) => identity.CleanupAsync(cancellationToken);
+}
+
 public sealed class NotificationsCleanupJob(LiftArena.Notifications.Contracts.INotificationsApi notifications)
 {
     public Task RunAsync(CancellationToken cancellationToken) => notifications.CleanupAsync(TimeSpan.FromDays(90), cancellationToken);

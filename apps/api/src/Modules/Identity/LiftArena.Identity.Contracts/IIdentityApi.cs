@@ -38,6 +38,12 @@ public interface IIdentityApi
     /// (they opened a link sent there). Returns null if the email already has an account. Validate first.
     /// </summary>
     Task<Guid?> CreateConfirmedAccountAsync(NewAccount account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Daily cleanup (review item 10): refresh tokens past their expiry, and sessions that ended or expired more than 90
+    /// days ago (their tokens go with them). Returns how many rows were deleted.
+    /// </summary>
+    Task<int> CleanupAsync(CancellationToken cancellationToken);
 }
 
 public sealed record PersonSummary(Guid UserId, string FirstName, string LastName, string Email, string PhoneNumber);

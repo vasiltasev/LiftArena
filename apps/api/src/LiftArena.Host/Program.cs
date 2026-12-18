@@ -79,7 +79,9 @@ try
         .MapTrainingEndpoints()
         .MapMessagingEndpoints()
         .MapSalesEndpoints()
-        .MapAnalyticsEndpoints();
+        .MapAnalyticsEndpoints()
+        .MapJobsDashboardLink()
+        .MapMessagingAdmin();
 
     app.MapLiveHub();
     app.MapJobsDashboard();
