@@ -145,6 +145,7 @@ public static class RecurringJobs
     public const string ClassSessions = "class-sessions";
     public const string ClassAttendance = "class-attendance";
     public const string FinishWorkouts = "finish-workouts";
+    public const string Analytics = "analytics";
 
     public static void Register(IRecurringJobManager jobs)
     {
@@ -168,6 +169,9 @@ public static class RecurringJobs
 
         // Hourly: workouts nobody finished close at the end of their day in the gym's time zone (#183).
         jobs.AddOrUpdate<FinishWorkoutsJob>(FinishWorkouts, job => job.RunAsync(CancellationToken.None), Cron.Hourly());
+
+        // Hourly: the owner dashboards' read model, today and yesterday in each gym's time zone (#189).
+        jobs.AddOrUpdate<AnalyticsJob>(Analytics, job => job.RunAsync(CancellationToken.None), Cron.Hourly(20));
     }
 }
 
@@ -253,6 +257,12 @@ public sealed class ClassAttendanceJob(ISchedulingApi scheduling)
         await scheduling.SendRemindersAsync(cancellationToken); // #167: 2 hours before
         await scheduling.CloseFinishedSessionsAsync(cancellationToken);
     }
+}
+
+/// <summary>Refreshes the analytics read model (#189).</summary>
+public sealed class AnalyticsJob(LiftArena.Analytics.Contracts.IAnalyticsApi analytics)
+{
+    public Task RunAsync(CancellationToken cancellationToken) => analytics.RefreshAllAsync(cancellationToken);
 }
 
 /// <summary>Finishes workouts left open after their day (#183).</summary>

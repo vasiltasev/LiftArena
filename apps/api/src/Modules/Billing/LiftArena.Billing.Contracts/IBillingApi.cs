@@ -62,6 +62,12 @@ public interface IBillingApi
     /// Call inside the gym's request.
     /// </summary>
     Task<IReadOnlyList<Guid>> NarrowAudienceAsync(IReadOnlyCollection<Guid> gymUserIds, BillingAudience filter, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Analytics (#189): one day of the gym's membership money, [<paramref name="start"/>, <paramref name="end"/>) being
+    /// that local day. Called by the hourly analytics job with the gym selected.
+    /// </summary>
+    Task<BillingDayStats> GetDayStatsAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken);
 }
 
 /// <param name="PlanCode">"starter", "pro" or "business".</param>
@@ -69,6 +75,14 @@ public interface IBillingApi
 public sealed record PlatformLimits(string PlanCode, int? MaxLocations, int? MaxActiveMembers, string AnalyticsLevel);
 
 public sealed record ServiceSummary(Guid Id, string Name);
+
+/// <param name="ActiveMembers">People with a running plan (active, overdue or frozen) at the end of the day.</param>
+/// <param name="Mrr">Monthly recurring revenue at the end of the day: monthly plans at their price, yearly at 1/12.</param>
+/// <param name="Revenue">Payments that day minus refunds that day.</param>
+/// <param name="RevenueByMode">"Solo", "SemiPersonal" or "Personal" (from what the offer includes).</param>
+public sealed record BillingDayStats(
+    int ActiveMembers, int Cancellations, long Mrr, long Revenue, string Currency,
+    IReadOnlyDictionary<string, long> RevenueByOffer, IReadOnlyDictionary<string, long> RevenueByMethod, IReadOnlyDictionary<string, long> RevenueByMode);
 
 /// <param name="Statuses">
 /// Any of "Active", "Frozen", "Overdue", "Expired" (no running plan, the last one ended within <paramref name="ExpiredWithinDays"/>)

@@ -1467,6 +1467,9 @@
       "drawer_already_open": "The cash drawer here is already open.",
       "drawer_not_found": "This drawer isn't open (any more).",
       "member_not_found": "This member isn't at this gym."
+    },
+    "analytics": {
+      "full_tier_required": "This is part of the full analytics (Pro and Business plans)."
     }
   },
   "subscription": {

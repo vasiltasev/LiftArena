@@ -88,6 +88,9 @@ internal sealed class TenancyApi(TenancyDbContext db, IServiceScopeFactory scope
         return [.. trainers.Select(t => new TrainerSummary(t.Id, t.UserId, limits.GetValueOrDefault(t.Id, StaffProfile.DefaultMaxSemiPersonalClients)))];
     }
 
+    public Task<int> CountNewMembersAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
+        db.GymUsers.AsNoTracking().CountAsync(g => g.JoinedAt >= start && g.JoinedAt < end && g.Roles.Any(r => r.Role == GymRole.Member), cancellationToken);
+
     public async Task<IReadOnlyList<Guid>> GetAudienceAsync(TenancyAudience filter, CancellationToken cancellationToken)
     {
         // Parameterized LINQ only: every part of the filter is a WHERE with bound values, never concatenated SQL.

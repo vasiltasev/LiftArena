@@ -166,6 +166,57 @@ internal sealed class BillingApi(
 
     public Task<PlatformLimits> GetPlatformLimitsAsync(Guid gymId, CancellationToken cancellationToken) => platform.LimitsAsync(gymId, cancellationToken);
 
+    public async Task<BillingDayStats> GetDayStatsAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+    {
+        var lastMoment = end.AddTicks(-1);
+        var plans = await db.Plans.AsNoTracking().Include(p => p.Entitlements).ToDictionaryAsync(p => p.Id, cancellationToken);
+        var serviceKinds = await db.Services.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Kind, cancellationToken);
+        var memberPlans = await db.MemberPlans.AsNoTracking()
+            .Where(m => m.Status != MemberPlanStatus.Incomplete && m.StartedAt < end).ToListAsync(cancellationToken);
+        var running = memberPlans
+            .Where(m => m.EffectiveStatus(lastMoment) is MemberPlanStatus.Active or MemberPlanStatus.PastDue or MemberPlanStatus.Frozen).ToList();
+
+        // MRR counts recurring plans only: monthly at their price, yearly at a twelfth (CLAUDE.md, owner analytics).
+        var mrr = running.Where(m => plans.TryGetValue(m.PlanId, out var p) && p.BillingType == BillingType.Recurring)
+            .Sum(m => plans[m.PlanId].Interval == BillingInterval.Year ? m.Price.Amount / 12 : m.Price.Amount);
+
+        var payments = await db.Payments.AsNoTracking()
+            .Where(p => p.PaidAt >= start && p.PaidAt < end && p.Status != PaymentStatus.Failed).ToListAsync(cancellationToken);
+        var refunds = await (from r in db.Refunds.AsNoTracking()
+                             join p in db.Payments.AsNoTracking() on r.PaymentId equals p.Id
+                             where r.CreatedAt >= start && r.CreatedAt < end
+                             select new { p.MemberPlanId, p.Method, r.Amount }).ToListAsync(cancellationToken);
+        var planOf = memberPlans.ToDictionary(m => m.Id, m => m.PlanId);
+        var currency = payments.Select(p => p.Amount.Currency).FirstOrDefault() ?? running.Select(m => m.Price.Currency).FirstOrDefault() ?? "MKD";
+
+        string Offer(Guid? memberPlan) => memberPlan is { } id && planOf.TryGetValue(id, out var plan) && plans.TryGetValue(plan, out var p) ? p.Name : "—";
+        string Mode(Guid? memberPlan)
+        {
+            if (memberPlan is not { } id || !planOf.TryGetValue(id, out var plan) || !plans.TryGetValue(plan, out var p))
+            {
+                return "Solo";
+            }
+
+            var kinds = p.Entitlements.Select(e => serviceKinds.GetValueOrDefault(e.ServiceId)).ToList();
+            return kinds.Contains(ServiceKind.SemiPersonal) ? "SemiPersonal" : kinds.Contains(ServiceKind.Appointment) ? "Personal" : "Solo";
+        }
+
+        Dictionary<string, long> By(Func<Guid?, PaymentMethod, string> key) =>
+            payments.Select(p => (Key: key(p.MemberPlanId, p.Method), p.Amount.Amount))
+                .Concat(refunds.Select(r => (Key: key(r.MemberPlanId, r.Method), Amount: -r.Amount.Amount)))
+                .GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+
+        return new BillingDayStats(
+            running.Select(m => m.GymUserId).Distinct().Count(),
+            memberPlans.Count(m => m.CancelledAt >= start && m.CancelledAt < end),
+            mrr,
+            payments.Sum(p => p.Amount.Amount) - refunds.Sum(r => r.Amount.Amount),
+            currency,
+            By((plan, _) => Offer(plan)),
+            By((_, method) => method.ToString()),
+            By((plan, _) => Mode(plan)));
+    }
+
     public async Task<IReadOnlyList<Guid>> NarrowAudienceAsync(IReadOnlyCollection<Guid> gymUserIds, BillingAudience filter, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var people = gymUserIds.ToHashSet();

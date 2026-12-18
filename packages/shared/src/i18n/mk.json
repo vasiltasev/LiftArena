@@ -1467,6 +1467,9 @@
       "drawer_already_open": "Касата тука е веќе отворена.",
       "drawer_not_found": "Оваа каса (повеќе) не е отворена.",
       "member_not_found": "Овој член не е во оваа сала."
+    },
+    "analytics": {
+      "full_tier_required": "Ова е дел од целосната аналитика (Pro и Business планови)."
     }
   },
   "subscription": {

@@ -113,6 +113,9 @@ public static class Permissions
 
     /// <summary>Products, prices, damaged items, stock corrections and sale refunds: Owners and Managers.</summary>
     public const string ProductsManage = "Products.Manage";
+
+    /// <summary>Owner analytics (#189): Owners and Managers; the plan decides basic or full.</summary>
+    public const string AnalyticsRead = "Analytics.Read";
 }
 
 public static class RolePermissions
@@ -168,6 +171,7 @@ public static class RolePermissions
         [Permissions.AnnouncementsSend] = Management,
         [Permissions.SalesUse] = Desk,
         [Permissions.ProductsManage] = Management,
+        [Permissions.AnalyticsRead] = Management,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every permission name (for tests and documentation).</summary>

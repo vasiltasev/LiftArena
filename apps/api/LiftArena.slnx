@@ -22,6 +22,10 @@
     <Project Path="src/Modules/Scheduling/LiftArena.Scheduling.Contracts/LiftArena.Scheduling.Contracts.csproj" />
     <Project Path="src/Modules/Scheduling/LiftArena.Scheduling/LiftArena.Scheduling.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Analytics/">
+    <Project Path="src/Modules/Analytics/LiftArena.Analytics.Contracts/LiftArena.Analytics.Contracts.csproj" />
+    <Project Path="src/Modules/Analytics/LiftArena.Analytics/LiftArena.Analytics.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Audit/">
     <Project Path="src/Modules/Audit/LiftArena.Audit/LiftArena.Audit.csproj" />
   </Folder>

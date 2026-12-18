@@ -10,6 +10,16 @@ namespace LiftArena.CheckIn;
 
 internal sealed class CheckInApi(CheckInDbContext db, ITenantContext tenant, ITenancyApi tenancy, IServiceScopeFactory scopes, TimeProvider clock) : ICheckInApi
 {
+    public async Task<IReadOnlyList<HourlyCheckIns>> GetHourlyCheckInsAsync(DateTimeOffset start, DateTimeOffset end, string timeZone, CancellationToken cancellationToken)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+        var rows = await db.CheckIns.AsNoTracking()
+            .Where(c => c.Result == CheckInResult.Allowed && !c.IsReentry && c.CheckedInAt >= start && c.CheckedInAt < end)
+            .Select(c => new { c.LocationId, c.CheckedInAt }).ToListAsync(cancellationToken);
+        return [.. rows.GroupBy(r => (r.LocationId, TimeZoneInfo.ConvertTime(r.CheckedInAt, zone).Hour))
+            .Select(g => new HourlyCheckIns(g.Key.LocationId, g.Key.Hour, g.Count()))];
+    }
+
     public async Task<IReadOnlyList<Guid>> CheckedInForSinceAsync(
         IReadOnlyCollection<Guid> gymUserIds, IReadOnlyCollection<Guid> serviceIds, DateTimeOffset since, CancellationToken cancellationToken)
     {
