@@ -89,6 +89,23 @@ internal static class TestData
         return gymUserId;
     }
 
+    /// <summary>
+    /// Replaces a location's opening hours as <paramref name="client"/>, with the location's current version as If-Match
+    /// (#205: location edits are optimistic-concurrency checked). The version is read as the admin, so refusals (403 / 404)
+    /// still come from the endpoint itself.
+    /// </summary>
+    public static async Task<HttpResponseMessage> PutLocationHoursAsync(
+        string connectionString, HttpClient client, Guid gymId, Guid locationId, object body, CancellationToken cancellationToken)
+    {
+        var version = await ScalarAsync<long?>(connectionString, "SELECT xmin::text::bigint FROM tenancy.locations WHERE id = $1", locationId) ?? 0;
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/gyms/{gymId}/locations/{locationId}/hours")
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(body),
+        };
+        request.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
+        return await client.SendAsync(request, cancellationToken);
+    }
+
     public static async Task ExecuteAsync(string connectionString, string sql, params object[] values)
     {
         await using var dataSource = NpgsqlDataSource.Create(connectionString);

@@ -131,7 +131,7 @@ public class FacilityTests(DatabaseFixture fixture)
             "INSERT INTO tenancy.locations (id, gym_id, name, time_zone, is_active, created_at, updated_at) VALUES ($1, $2, 'Centar', 'Europe/Skopje', true, now(), now())", location, gym);
         var owner = fixture.Api.ClientFor((await TestData.AddPersonAsync(Admin, gym, roles: ["Owner"])).UserId);
         var week = Enum.GetNames<DayOfWeek>().Select(day => new { dayOfWeek = day, intervals = new[] { new { opensTimeLocal = "06:00", closesTimeLocal = "22:00" } } });
-        (await owner.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{location}/hours", new { days = week }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, owner, gym, location, new { days = week }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var access = await IdAsync(owner, $"/api/v1/gyms/{gym}/services", new { name = "Gym access", kind = "Access" });
         var sauna = await IdAsync(owner, $"/api/v1/gyms/{gym}/services", new { name = "Sauna", kind = "Facility", requiresBooking = true });
         var solarium = await IdAsync(owner, $"/api/v1/gyms/{gym}/services", new { name = "Solarium", kind = "Facility", requiresBooking = false });

@@ -24,6 +24,7 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
     var mode = HostModes.Read(builder.Configuration);
+    DevelopmentSecrets.EnsureNoneOutsideDevelopment(builder.Configuration, builder.Environment);
 
     builder.AddObservability();
     builder.Services.AddApiPlatform();
@@ -79,7 +80,9 @@ try
         .MapTrainingEndpoints()
         .MapMessagingEndpoints()
         .MapSalesEndpoints()
-        .MapAnalyticsEndpoints();
+        .MapAnalyticsEndpoints()
+        .MapJobsDashboardLink()
+        .MapMessagingAdmin();
 
     app.MapLiveHub();
     app.MapJobsDashboard();

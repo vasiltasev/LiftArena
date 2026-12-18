@@ -9,15 +9,22 @@ import { Platform } from 'react-native';
  * on the same PC, so the app uses that host with port 5080. The API must listen on the network for this
  * (`dotnet run --launch-profile lan`, see apps/mobile/README.md).
  *
- * EXPO_PUBLIC_API_URL overrides this (e.g. a deployed API, or a different port).
+ * EXPO_PUBLIC_API_URL overrides this (e.g. a deployed API, or a different port). A release build (an APK) must set it:
+ * without it the app would quietly talk to "localhost" on the phone, so it stops with a clear error instead (code
+ * review item 18).
  */
 export function resolveApiBaseUrl(
   explicit: string | undefined = process.env.EXPO_PUBLIC_API_URL,
   hostUri: string | undefined = Constants.expoConfig?.hostUri,
   os: string = Platform.OS,
+  development: boolean = __DEV__,
 ): string {
   if (explicit) {
     return explicit.replace(/\/+$/, '');
+  }
+
+  if (!development) {
+    throw new Error('EXPO_PUBLIC_API_URL is not set: release builds must say which API they use (see eas.json).');
   }
 
   const devHost = hostUri?.split(':')[0];

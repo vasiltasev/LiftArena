@@ -37,6 +37,25 @@ internal static partial class MessagingSql
     public static string DeleteProcessedInbox(string schema) =>
         $"DELETE FROM {Checked(schema)}.inbox_messages WHERE processed_at < @before";
 
+    public static string DeleteOldFailedOutbox(string schema) =>
+        $"DELETE FROM {Checked(schema)}.outbox_messages WHERE failed_at < @before";
+
+    public static string DeleteOldFailedInbox(string schema) =>
+        $"DELETE FROM {Checked(schema)}.inbox_messages WHERE failed_at < @before";
+
+    /// <summary>Gives failed (parked) messages a new set of attempts, e.g. after the bug that made them fail was fixed.</summary>
+    public static string RetryFailedOutbox(string schema) =>
+        $"UPDATE {Checked(schema)}.outbox_messages SET failed_at = NULL, attempts = 0, next_attempt_at = @now WHERE failed_at IS NOT NULL";
+
+    public static string RetryFailedInbox(string schema) =>
+        $"UPDATE {Checked(schema)}.inbox_messages SET failed_at = NULL, attempts = 0, next_attempt_at = @now WHERE failed_at IS NOT NULL";
+
+    public static string CountFailedOutbox(string schema) =>
+        $"SELECT count(*)::int AS \"Value\" FROM {Checked(schema)}.outbox_messages WHERE failed_at IS NOT NULL";
+
+    public static string CountFailedInbox(string schema) =>
+        $"SELECT count(*)::int AS \"Value\" FROM {Checked(schema)}.inbox_messages WHERE failed_at IS NOT NULL";
+
     public static string DeleteOldIdempotencyKeys(string schema) =>
         $"DELETE FROM {Checked(schema)}.idempotency_keys WHERE started_at < @before";
 

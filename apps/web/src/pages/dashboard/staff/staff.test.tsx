@@ -8,7 +8,7 @@ import { renderRoute } from '@/test/render';
 import { api, server } from '@/test/server';
 
 const gymId = ironPeak.gymId;
-const location = (id: string, name: string): LocationResponse => ({ id, name, address: null, city: null, timeZone: 'Europe/Skopje', maxCapacity: null, isActive: true, hours: [] });
+const location = (id: string, name: string): LocationResponse => ({ id, name, address: null, city: null, timeZone: 'Europe/Skopje', maxCapacity: null, isActive: true, hours: [], version: 1 });
 const centar = location('loc-1', 'Centar');
 const aerodrom = location('loc-2', 'Aerodrom');
 const ownerPermissions = ['Gym.Read', 'Staff.Read', 'Staff.Invite', 'Staff.Remove', 'Staff.AssignRoles', 'Locations.Read'];

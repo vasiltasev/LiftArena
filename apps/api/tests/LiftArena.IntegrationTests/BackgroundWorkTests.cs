@@ -4,6 +4,7 @@ using Hangfire;
 using Hangfire.Storage;
 using LiftArena.Host.Jobs;
 using LiftArena.Host.Worker;
+using LiftArena.SharedKernel.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -67,6 +68,39 @@ public sealed class BackgroundWorkTests(DatabaseFixture fixture)
         (await page.Content.ReadAsStringAsync(Ct)).ShouldContain("LiftArena jobs");
     }
 
+    [Fact]
+    public async Task Failed_messages_are_counted_retried_on_request_and_deleted_after_90_days()
+    {
+        async Task<Guid> Failed(string failedAt)
+        {
+            var id = Guid.CreateVersion7();
+            var gymId = Guid.CreateVersion7();
+            await TestData.ExecuteAsync(
+                fixture.AdminConnectionString,
+                $$"""
+                INSERT INTO tenancy.outbox_messages (id, type, payload, tenant_gym_id, occurred_at, next_attempt_at, attempts, failed_at, last_error)
+                VALUES ($1, 'tenancy.gym_created', $2::jsonb, $3, now(), now(), 10, {{failedAt}}, 'boom')
+                """,
+                id,
+                $$"""{"gymId":"{{gymId}}","slug":"failed-test","name":"Failed test","occurredAt":"2026-12-07T10:00:00Z"}""",
+                gymId);
+            return id;
+        }
+
+        var recent = await Failed("now() - interval '1 day'");
+        var old = await Failed("now() - interval '100 days'");
+        var messaging = fixture.Api.Services.GetRequiredService<MessagingCleanup>();
+        (await messaging.CountFailedAsync(Ct))["tenancy"].ShouldBeGreaterThanOrEqualTo(2);
+
+        await messaging.RunAsync(Ct);
+        (await TestData.ScalarAsync<long>(fixture.AdminConnectionString, "SELECT count(*) FROM tenancy.outbox_messages WHERE id = $1", old)).ShouldBe(0, "failed 100 days ago");
+
+        (await messaging.RetryFailedAsync(Ct)).ShouldBeGreaterThanOrEqualTo(1);
+        (await TestData.ScalarAsync<int>(fixture.AdminConnectionString, "SELECT attempts FROM tenancy.outbox_messages WHERE id = $1 AND failed_at IS NULL", recent)).ShouldBe(0);
+        (await fixture.Api.Services.GetRequiredService<WorkerRunner>().RunDueWorkAsync(Ct)).ShouldBe(0);
+        (await ProcessedAtAsync(recent)).ShouldNotBeNull("retried and delivered");
+    }
+
     [Theory]
     [InlineData("Development", "127.0.0.1", false, true)]
     [InlineData("Development", "192.168.1.20", false, false)]
@@ -80,7 +114,7 @@ public sealed class BackgroundWorkTests(DatabaseFixture fixture)
         var requirement = new JobsDashboardAccess();
         var context = new AuthorizationHandlerContext([requirement], user, http);
 
-        await new JobsDashboardAccessHandler(new FakeEnvironment(environment)).HandleAsync(context);
+        await new JobsDashboardAccessHandler(new FakeEnvironment(environment), new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()).HandleAsync(context);
 
         context.HasSucceeded.ShouldBe(allowed);
     }

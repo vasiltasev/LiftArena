@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+// No code generation: Zod would otherwise test whether it may compile validators with `new Function`, which the web
+// app's Content Security Policy forbids (no 'unsafe-eval', #205). Plain validation is fast enough for forms.
+z.config({ jitless: true });
+
 /**
  * Validation shared by web and mobile forms. Each message is an error code, the same codes the API returns, so one
  * translation (i18n `errors.*`) covers both the instant check in the form and the server's answer.

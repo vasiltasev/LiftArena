@@ -136,6 +136,8 @@ public sealed class EmailTemplateTests : IDisposable
         // Same expectations as packages/shared/src/format/format.test.ts.
         Normalize(EmailFormat.Money(new Money(199_000, "MKD"), EmailFormat.Culture("mk"))).ShouldBe("1.990,00 ден.");
         Normalize(EmailFormat.Money(new Money(199_000, "MKD"), EmailFormat.Culture("en"))).ShouldBe("MKD 1,990.00");
+        Normalize(EmailFormat.Money(new Money(1_990, "JPY"), EmailFormat.Culture("en"))).ShouldBe("JPY 1,990", "no minor unit: never divided by 100");
+        Normalize(EmailFormat.Money(new Money(1_990, "KWD"), EmailFormat.Culture("en"))).ShouldBe("KWD 1.990", "three decimals");
     }
 
     [Fact]

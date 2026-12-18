@@ -1,3 +1,4 @@
+using LiftArena.Identity.Contracts;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -197,6 +198,68 @@ public sealed partial class AuthTests(DatabaseFixture fixture) : IAsyncLifetime
         {
             (await client.SendAsync(page, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         }
+    }
+
+    [Fact]
+    public async Task A_platform_admin_opens_the_jobs_dashboard_in_a_browser_through_a_short_signed_link()
+    {
+        var email = NewEmail();
+        using var api = _api.CreateClient();
+        await RegisterAndConfirmAsync(api, email);
+        var member = await TokensAsync(await LoginAsync(api, email));
+        using (var refused = Authorized(HttpMethod.Post, "/api/v1/admin/jobs-link", member.AccessToken))
+        {
+            (await api.SendAsync(refused, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden, "only platform admins get a link");
+        }
+
+        await SetPlatformAdminAsync(email, true);
+        var admin = await TokensAsync(await LoginAsync(api, email));
+        Uri link;
+        using (var request = Authorized(HttpMethod.Post, "/api/v1/admin/jobs-link", admin.AccessToken))
+        {
+            var response = await api.SendAsync(request, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            link = new Uri((await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("url").GetString()!);
+        }
+
+        // A browser: no access token, follows nothing by itself, keeps the cookie it's given.
+        using var browser = _api.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        (await browser.GetAsync(new Uri("/admin/jobs", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await browser.GetAsync(new Uri(link.PathAndQuery + "x", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized, "a changed token");
+
+        var login = await browser.GetAsync(new Uri(link.PathAndQuery, UriKind.Relative), Ct);
+        login.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        login.Headers.Location!.OriginalString.ShouldBe("/admin/jobs");
+        var cookie = login.Headers.GetValues("Set-Cookie").Single();
+        cookie.ShouldContain("httponly", Case.Insensitive);
+        cookie.ShouldContain("path=/admin/jobs", Case.Insensitive);
+
+        using var page = new HttpRequestMessage(HttpMethod.Get, "/admin/jobs");
+        page.Headers.Add("Cookie", cookie.Split(';')[0]);
+        (await browser.SendAsync(page, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Cleanup_forgets_expired_refresh_tokens_and_long_ended_sessions_but_keeps_live_ones()
+    {
+        var email = NewEmail();
+        using var client = _api.CreateClient();
+        await RegisterAndConfirmAsync(client, email);
+        await LoginAsync(client, email, "Old phone");
+        var current = await TokensAsync(await LoginAsync(client, email, "New phone"));
+        var userId = await TestData.ScalarAsync<Guid>(fixture.AdminConnectionString, "SELECT id FROM identity.users WHERE normalized_email = $1", email.ToUpperInvariant());
+        await TestData.ExecuteAsync(fixture.AdminConnectionString,
+            "UPDATE identity.user_sessions SET ended_at = now() - interval '100 days' WHERE user_id = $1 AND device_name = 'Old phone'", userId);
+        (await RefreshAsync(client, current.RefreshToken)).StatusCode.ShouldBe(HttpStatusCode.OK); // the replaced token stays until it expires
+
+        using (var scope = _api.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IIdentityApi>().CleanupAsync(Ct);
+        }
+
+        (await TestData.ScalarAsync<long>(fixture.AdminConnectionString, "SELECT count(*) FROM identity.user_sessions WHERE user_id = $1", userId)).ShouldBe(1);
+        (await TestData.ScalarAsync<long>(fixture.AdminConnectionString, "SELECT count(*) FROM identity.refresh_tokens WHERE user_id = $1", userId))
+            .ShouldBe(2, "the new phone's current and replaced tokens; the old phone's went with its session");
     }
 
     [Fact]

@@ -204,6 +204,12 @@ public sealed class MessagingCleanup(IServiceScopeFactory scopes, IEnumerable<IM
     /// <summary>Stripe retries a webhook for up to 3 days; 30 days of inbox history also helps when investigating.</summary>
     public static readonly TimeSpan KeepInbox = TimeSpan.FromDays(30);
 
+    /// <summary>
+    /// Failed (parked) messages are kept long enough to notice (alert) and retry them, then deleted so the tables don't
+    /// grow forever (review item 10).
+    /// </summary>
+    public static readonly TimeSpan KeepFailed = TimeSpan.FromDays(90);
+
     public async Task<int> RunAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -224,12 +230,48 @@ public sealed class MessagingCleanup(IServiceScopeFactory scopes, IEnumerable<IM
                 [new NpgsqlParameter("before", now - KeepInbox)],
                 cancellationToken);
             deleted += await db.Database.ExecuteSqlRawAsync(
+                MessagingSql.DeleteOldFailedOutbox(module.Schema), [new NpgsqlParameter("before", now - KeepFailed)], cancellationToken);
+            deleted += await db.Database.ExecuteSqlRawAsync(
+                MessagingSql.DeleteOldFailedInbox(module.Schema), [new NpgsqlParameter("before", now - KeepFailed)], cancellationToken);
+            deleted += await db.Database.ExecuteSqlRawAsync(
                 MessagingSql.DeleteOldIdempotencyKeys(module.Schema),
                 [new NpgsqlParameter("before", now - Web.Idempotency.KeptFor)],
                 cancellationToken);
         }
 
         return deleted;
+    }
+
+    /// <summary>Failed outbox and inbox messages per module schema (for the platform admin and alerts).</summary>
+    public async Task<IReadOnlyDictionary<string, int>> CountFailedAsync(CancellationToken cancellationToken)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var module in modules)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = (DbContext)scope.ServiceProvider.GetRequiredService(module.ContextType);
+            var outbox = await db.Database.SqlQueryRaw<int>(MessagingSql.CountFailedOutbox(module.Schema)).SingleAsync(cancellationToken);
+            var inbox = await db.Database.SqlQueryRaw<int>(MessagingSql.CountFailedInbox(module.Schema)).SingleAsync(cancellationToken);
+            counts[module.Schema] = outbox + inbox;
+        }
+
+        return counts;
+    }
+
+    /// <summary>Gives every failed message a new set of attempts; returns how many.</summary>
+    public async Task<int> RetryFailedAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var retried = 0;
+        foreach (var module in modules)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = (DbContext)scope.ServiceProvider.GetRequiredService(module.ContextType);
+            retried += await db.Database.ExecuteSqlRawAsync(MessagingSql.RetryFailedOutbox(module.Schema), [new NpgsqlParameter("now", now)], cancellationToken);
+            retried += await db.Database.ExecuteSqlRawAsync(MessagingSql.RetryFailedInbox(module.Schema), [new NpgsqlParameter("now", now)], cancellationToken);
+        }
+
+        return retried;
     }
 }
 
