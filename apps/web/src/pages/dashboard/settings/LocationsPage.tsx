@@ -117,26 +117,34 @@ function LocationCard({ gymId, location, canManage, canEditHours }: { gymId: str
     setMode('view');
   };
 
+  // The version this card shows goes back as If-Match: if someone else saved the location meanwhile, the API answers 412
+  // instead of overwriting their change (code review item 22).
+  const ifMatch = { headers: { 'If-Match': `"${location.version}"` } };
   const update = useMutation({
     // PATCH: null would mean "unchanged", so cleared fields go as "" (address, city) or 0 (capacity) to remove them.
     mutationFn: (values: LocationFormValues) =>
-      updateLocation(gymId, location.id, {
-        name: values.name,
-        address: values.address,
-        city: values.city,
-        timeZone: values.timeZone,
-        maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : 0,
-        isActive: null,
-      }),
+      updateLocation(
+        gymId,
+        location.id,
+        {
+          name: values.name,
+          address: values.address,
+          city: values.city,
+          timeZone: values.timeZone,
+          maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : 0,
+          isActive: null,
+        },
+        ifMatch,
+      ),
     onSuccess: () => done(t('common.saved')),
   });
   const hours = useMutation({
-    mutationFn: (days: DayHoursDto[]) => setLocationHours(gymId, location.id, { days }),
+    mutationFn: (days: DayHoursDto[]) => setLocationHours(gymId, location.id, { days }, ifMatch),
     onSuccess: () => done(t('common.saved')),
   });
   const close = useMutation({ mutationFn: () => deactivateLocation(gymId, location.id), onSuccess: () => done(t('settings.locationClosed')) });
   const reopen = useMutation({
-    mutationFn: () => updateLocation(gymId, location.id, { name: null, address: null, city: null, timeZone: null, maxCapacity: null, isActive: true }),
+    mutationFn: () => updateLocation(gymId, location.id, { name: null, address: null, city: null, timeZone: null, maxCapacity: null, isActive: true }, ifMatch),
     onSuccess: () => done(t('common.saved')),
   });
 

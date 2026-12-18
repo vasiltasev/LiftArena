@@ -29,7 +29,7 @@ public class LocationTests(DatabaseFixture fixture)
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
 
-        var hours = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", Week(
+        var hours = await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, client, gym, id, Week(
             Day("Saturday", ("08:00", "14:00")),
             Day("Monday", ("16:00", "22:00"), ("06:00", "12:00"))), Ct);
         hours.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -50,7 +50,7 @@ public class LocationTests(DatabaseFixture fixture)
 
         // Friday until 2 at night, Saturday from 06:00 (after Friday's interval has ended), Sunday 24 hours.
         var week = Week(Day("Friday", ("18:00", "02:00")), Day("Saturday", ("06:00", "23:00")), Day("Sunday", ("00:00", "00:00")));
-        var response = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", week, Ct);
+        var response = await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, client, gym, id, week, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         Describe(await response.Content.ReadFromJsonAsync<JsonElement>(Ct))
@@ -58,7 +58,7 @@ public class LocationTests(DatabaseFixture fixture)
 
         // 24/7: every day 00:00-00:00. Each ends exactly when the next begins, which is not an overlap.
         var allWeek = Week([.. new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }.Select(d => Day(d, ("00:00", "00:00")))]);
-        (await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", allWeek, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, client, gym, id, allWeek, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Theory]
@@ -74,7 +74,7 @@ public class LocationTests(DatabaseFixture fixture)
             ? Week(Day(day1, (opens1, closes1), (opens2, closes2)))
             : Week(Day(day1, (opens1, closes1)), Day(day2, (opens2, closes2)));
 
-        (await fixture.Api.ClientFor(owner.UserId).PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", week, Ct))
+        (await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, fixture.Api.ClientFor(owner.UserId), gym, id, week, Ct))
             .ShouldBeProblem(HttpStatusCode.BadRequest, "tenancy.hours_overlap");
     }
 
@@ -86,7 +86,7 @@ public class LocationTests(DatabaseFixture fixture)
         var id = await CreateLocationAsync(gym, owner.UserId, "Centar");
         var week = Week(Day("Monday", ("06:00", "07:00"), ("08:00", "09:00"), ("10:00", "11:00"), ("12:00", "13:00"), ("14:00", "15:00")));
 
-        (await fixture.Api.ClientFor(owner.UserId).PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", week, Ct))
+        (await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, fixture.Api.ClientFor(owner.UserId), gym, id, week, Ct))
             .ShouldBeProblem(HttpStatusCode.BadRequest, "tenancy.hours_too_many_intervals");
     }
 
@@ -125,11 +125,11 @@ public class LocationTests(DatabaseFixture fixture)
         await TestData.AssignLocationAsync(Admin, gym, desk.GymUserId, centar);
         var week = Week(Day("Monday", ("07:00", "21:00")));
 
-        (await fixture.Api.ClientFor(manager.UserId).PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{centar}/hours", week, Ct))
+        (await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, fixture.Api.ClientFor(manager.UserId), gym, centar, week, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await fixture.Api.ClientFor(manager.UserId).PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{aerodrom}/hours", week, Ct))
+        (await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, fixture.Api.ClientFor(manager.UserId), gym, aerodrom, week, Ct))
             .ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden");
-        (await fixture.Api.ClientFor(desk.UserId).PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{centar}/hours", week, Ct))
+        (await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, fixture.Api.ClientFor(desk.UserId), gym, centar, week, Ct))
             .ShouldBeProblem(HttpStatusCode.Forbidden, "common.forbidden");
     }
 
@@ -161,13 +161,46 @@ public class LocationTests(DatabaseFixture fixture)
         (await badZone.Content.ReadAsStringAsync(Ct)).ShouldContain("tenancy.time_zone_invalid");
 
         var id = await CreateLocationAsync(gym, owner.UserId, "Centar");
-        var unreadable = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours", Week(Day("Monday", ("7am", "25:00"))), Ct);
+        var unreadable = await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, client, gym, id, Week(Day("Monday", ("7am", "25:00"))), Ct);
         unreadable.ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
         (await unreadable.Content.ReadAsStringAsync(Ct)).ShouldContain("tenancy.hours_invalid");
 
-        var twice = await client.PutAsJsonAsync($"/api/v1/gyms/{gym}/locations/{id}/hours",
-            Week(Day("Monday", ("07:00", "12:00")), Day("Monday", ("14:00", "20:00"))), Ct);
+        var twice = await TestData.PutLocationHoursAsync(fixture.AdminConnectionString, client, gym, id, Week(Day("Monday", ("07:00", "12:00")), Day("Monday", ("14:00", "20:00"))), Ct);
         (await twice.Content.ReadAsStringAsync(Ct)).ShouldContain("tenancy.hours_invalid", customMessage: "a day appears once; split hours go in its intervals");
+    }
+
+    [Fact]
+    public async Task Two_people_editing_the_same_location_cannot_overwrite_each_other()
+    {
+        var gym = await TestData.CreateGymAsync(Admin);
+        var owner = await TestData.AddPersonAsync(Admin, gym, roles: ["Owner"]);
+        var client = fixture.Api.ClientFor(owner.UserId);
+        var id = await CreateLocationAsync(gym, owner.UserId, "Centar");
+        var loaded = await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/locations/{id}", Ct);
+        var version = loaded.GetProperty("version").GetUInt32();
+
+        HttpRequestMessage Edit(string name, uint? ifMatch)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/gyms/{gym}/locations/{id}") { Content = JsonContent.Create(new { name }) };
+            if (ifMatch is { } v)
+            {
+                request.Headers.TryAddWithoutValidation("If-Match", $"\"{v}\"");
+            }
+
+            return request;
+        }
+
+        (await client.SendAsync(Edit("No version", null), Ct)).ShouldBeProblem(HttpStatusCode.PreconditionRequired, "common.precondition_required");
+        var first = await client.SendAsync(Edit("Centar 1", version), Ct);
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await first.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("version").GetUInt32().ShouldNotBe(version);
+        (await client.SendAsync(Edit("Centar 2", version), Ct)).ShouldBeProblem(HttpStatusCode.PreconditionFailed, "common.precondition_failed");
+
+        // Saving hours moves the version too, so an edit loaded before them is refused.
+        var current = (await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/locations/{id}", Ct)).GetProperty("version").GetUInt32();
+        (await TestData.PutLocationHoursAsync(Admin, client, gym, id, Week(Day("Monday", ("07:00", "21:00"))), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.SendAsync(Edit("Centar 3", current), Ct)).ShouldBeProblem(HttpStatusCode.PreconditionFailed, "common.precondition_failed");
+        (await client.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/locations/{id}", Ct)).GetProperty("name").GetString().ShouldBe("Centar 1");
     }
 
     [Fact]

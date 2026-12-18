@@ -313,7 +313,13 @@
     "placeholder": "Pages appear here as features are built.",
     "readOnlyTitle": "This gym is read-only",
     "readOnlyBody": "Its subscription isn't active, so you can look at everything but not change anything. Your data is kept.",
-    "choosePlan": "Choose a plan"
+    "choosePlan": "Choose a plan",
+    "morning": "Good morning, {{name}}",
+    "afternoon": "Good afternoon, {{name}}",
+    "evening": "Good evening, {{name}}",
+    "last30Days": "Last 30 days",
+    "seeAnalytics": "See analytics",
+    "numbersHourly": "Numbers are updated every hour."
   },
   "setup": {
     "title": "Set up your gym",

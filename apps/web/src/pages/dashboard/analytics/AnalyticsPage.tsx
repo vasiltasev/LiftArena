@@ -12,7 +12,7 @@ import {
   useGetLocations,
   type Money,
 } from '@liftarena/shared/api';
-import { formatDate, formatMoney, type Language } from '@liftarena/shared/format';
+import { formatDate, formatMoney, toMajorUnits, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Field, Select } from '@/components/form';
 import { Skeleton } from '@/components/Skeleton';
@@ -87,7 +87,7 @@ export default function AnalyticsPage() {
         [t('analytics.kpis.noShowRate'), percent(k.noShowRatePercent)],
       ]
     : [];
-  const series = (data?.days ?? []).map((d) => ({ date: d.date, mrr: d.mrr.amount / 100, revenue: d.revenue.amount / 100, checkIns: d.checkIns }));
+  const series = (data?.days ?? []).map((d) => ({ date: d.date, mrr: toMajorUnits(d.mrr), revenue: toMajorUnits(d.revenue), checkIns: d.checkIns }));
   const shortDate = (date: string) => formatDate(date, language);
 
   return (

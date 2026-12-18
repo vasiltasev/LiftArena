@@ -21,8 +21,9 @@ internal sealed record IntervalDto(string OpensTimeLocal, string ClosesTimeLocal
 /// <summary>One weekday's intervals (split hours: several). Days without intervals are closed.</summary>
 internal sealed record DayHoursDto(Weekday DayOfWeek, IReadOnlyList<IntervalDto> Intervals);
 
+/// <param name="Version">Send it back as If-Match when editing the location or its hours (code review item 22).</param>
 internal sealed record LocationResponse(
-    Guid Id, string Name, string? Address, string? City, string TimeZone, int? MaxCapacity, bool IsActive, IReadOnlyList<DayHoursDto> Hours)
+    Guid Id, string Name, string? Address, string? City, string TimeZone, int? MaxCapacity, bool IsActive, IReadOnlyList<DayHoursDto> Hours, uint Version)
 {
     public static LocationResponse From(Location l) => new(
         l.Id, l.Name, l.Address, l.City, l.TimeZone, l.MaxCapacity, l.IsActive,
@@ -31,7 +32,8 @@ internal sealed record LocationResponse(
             .OrderBy(day => day.Key)
             .Select(day => new DayHoursDto(
                 day.Key,
-                [.. day.OrderBy(h => h.OpensTimeLocal).Select(h => new IntervalDto(Format(h.OpensTimeLocal), Format(h.ClosesTimeLocal)))]))]);
+                [.. day.OrderBy(h => h.OpensTimeLocal).Select(h => new IntervalDto(Format(h.OpensTimeLocal), Format(h.ClosesTimeLocal)))]))],
+        l.Version);
 
     private static string Format(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
 }
@@ -111,14 +113,14 @@ internal static class LocationEndpoints
         locations.MapGet("/{id:guid}", GetAsync).WithName("GetLocation").WithSummary("One location with its hours")
             .RequirePermission(Permissions.LocationsRead).ProducesProblem(StatusCodes.Status404NotFound);
 
-        locations.MapPatch("/{id:guid}", UpdateAsync).WithName("UpdateLocation").WithSummary("Edit a location (send only what changes)")
+        locations.MapPatch("/{id:guid}", UpdateAsync).WithName("UpdateLocation").WithSummary("Edit a location (send only what changes; If-Match)")
             .WithValidation<UpdateLocationRequest>().RequirePermission(Permissions.LocationsManage).ProducesProblem(StatusCodes.Status404NotFound);
 
         locations.MapDelete("/{id:guid}", DeactivateAsync).WithName("DeactivateLocation")
             .WithSummary("Close a location (kept for history, hidden from new bookings)")
             .RequirePermission(Permissions.LocationsManage).ProducesProblem(StatusCodes.Status404NotFound);
 
-        locations.MapPut("/{id:guid}/hours", SetHoursAsync).WithName("SetLocationHours").WithSummary("Replace the weekly opening hours")
+        locations.MapPut("/{id:guid}/hours", SetHoursAsync).WithName("SetLocationHours").WithSummary("Replace the weekly opening hours (If-Match)")
             .WithValidation<SetLocationHoursRequest>().RequirePermission(Permissions.LocationHoursEdit).ProducesProblem(StatusCodes.Status404NotFound);
     }
 
@@ -149,11 +151,21 @@ internal static class LocationEndpoints
             : TenancyErrors.LocationNotFound.ToProblem();
 
     private static async Task<Results<Ok<LocationResponse>, ProblemHttpResult>> UpdateAsync(
-        Guid id, UpdateLocationRequest request, ITenantContext tenant, TenancyDbContext db, IBillingApi billing, CancellationToken cancellationToken)
+        Guid id, UpdateLocationRequest request, ITenantContext tenant, TenancyDbContext db, IBillingApi billing, HttpRequest http, CancellationToken cancellationToken)
     {
+        if (!ETags.TryReadIfMatch(http, out var expected))
+        {
+            return ETags.Missing.ToProblem();
+        }
+
         if (await FindAsync(db, id, cancellationToken) is not { } location)
         {
             return TenancyErrors.LocationNotFound.ToProblem();
+        }
+
+        if (location.Version != expected)
+        {
+            return ETags.Stale.ToProblem(); // someone else saved it since this person loaded it
         }
 
         // Reopening a closed location counts against the plan like adding one.
@@ -163,8 +175,7 @@ internal static class LocationEndpoints
         }
 
         location.Update(request.Name, request.Address, request.City, request.TimeZone, request.MaxCapacity, request.IsActive);
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(LocationResponse.From(location));
+        return await SaveVersionedAsync(db, location, expected, http, cancellationToken);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeactivateAsync(Guid id, TenancyDbContext db, CancellationToken cancellationToken)
@@ -180,11 +191,21 @@ internal static class LocationEndpoints
     }
 
     private static async Task<Results<Ok<LocationResponse>, ProblemHttpResult>> SetHoursAsync(
-        Guid id, SetLocationHoursRequest request, ITenantContext tenant, TenancyDbContext db, CancellationToken cancellationToken)
+        Guid id, SetLocationHoursRequest request, ITenantContext tenant, TenancyDbContext db, HttpRequest http, CancellationToken cancellationToken)
     {
+        if (!ETags.TryReadIfMatch(http, out var expected))
+        {
+            return ETags.Missing.ToProblem();
+        }
+
         if (await FindAsync(db, id, cancellationToken) is not { } location)
         {
             return TenancyErrors.LocationNotFound.ToProblem();
+        }
+
+        if (location.Version != expected)
+        {
+            return ETags.Stale.ToProblem();
         }
 
         // Permission says "may edit hours"; location scope says "here". A Manager of Centar can't change Aerodrom.
@@ -208,7 +229,28 @@ internal static class LocationEndpoints
             return result.Error.ToProblem();
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        db.Entry(location).State = EntityState.Modified; // hours are child rows: touch the location so its version moves too
+        return await SaveVersionedAsync(db, location, expected, http, cancellationToken);
+    }
+
+    /// <summary>
+    /// Saves with the version the person saw as the expected one: Postgres updates the row only while xmin still matches,
+    /// so of two people saving at once, the second gets 412 instead of silently overwriting the first.
+    /// </summary>
+    private static async Task<Results<Ok<LocationResponse>, ProblemHttpResult>> SaveVersionedAsync(
+        TenancyDbContext db, Location location, uint expected, HttpRequest http, CancellationToken cancellationToken)
+    {
+        db.Entry(location).Property(l => l.Version).OriginalValue = expected;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ETags.Stale.ToProblem();
+        }
+
+        ETags.Set(http.HttpContext.Response, location.Version);
         return TypedResults.Ok(LocationResponse.From(location));
     }
 

@@ -94,7 +94,7 @@ public static class EmailFormat
     public static string Money(Money money, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
-        var value = (money.Amount / 100m).ToString("N2", culture); // MKD (and EUR, USD) have 2 decimals in ISO 4217
+        var value = money.ToMajorUnits().ToString($"N{LiftArena.SharedKernel.Domain.Money.MinorUnits(money.Currency)}", culture);
 
         // A non-breaking space keeps amount and currency on one line.
         return culture.TwoLetterISOLanguageName == "mk"

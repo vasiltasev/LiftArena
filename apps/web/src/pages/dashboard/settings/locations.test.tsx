@@ -27,6 +27,7 @@ const centar: LocationResponse = {
     },
     { dayOfWeek: 'Sunday', intervals: [{ opensTimeLocal: '00:00', closesTimeLocal: '00:00' }] },
   ],
+  version: 41,
 };
 const aerodrom: LocationResponse = { ...centar, id: 'loc-aerodrom', name: 'Aerodrom', hours: [] };
 
@@ -80,12 +81,14 @@ describe('locations and hours', () => {
     await waitFor(() => expect(body).toEqual({ name: 'Karpos', address: null, city: null, timeZone: 'Europe/Skopje', maxCapacity: 50 }));
   });
 
-  it('lets a manager edit hours only at their own location, and sends the whole week', async () => {
+  it('lets a manager edit hours only at their own location, and sends the whole week with the version as If-Match', async () => {
     let sent: unknown;
+    let ifMatch: string | null = null;
     const user = userEvent.setup();
     await open(
       ...gymApi(['Manager'], ['Locations.Read', 'LocationHours.Edit'], [centar.id]),
       http.put(api(`/api/v1/gyms/${gymId}/locations/${centar.id}/hours`), async ({ request }) => {
+        ifMatch = request.headers.get('If-Match');
         sent = await request.json();
         return HttpResponse.json(centar);
       }),
@@ -113,6 +116,7 @@ describe('locations and hours', () => {
         ],
       }),
     );
+    expect(ifMatch).toBe('"41"');
   });
 
   it('adds split hours, a closing time after midnight and a 24-hour day', async () => {

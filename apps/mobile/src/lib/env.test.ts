@@ -9,6 +9,11 @@ describe('API address', () => {
     expect(resolveApiBaseUrl(undefined, '192.168.1.20:8081', 'android')).toBe('http://192.168.1.20:5080');
   });
 
+  it('refuses to guess in a release build', () => {
+    expect(() => resolveApiBaseUrl(undefined, undefined, 'android', false)).toThrow(/EXPO_PUBLIC_API_URL/);
+    expect(resolveApiBaseUrl('https://api.example.com', undefined, 'android', false)).toBe('https://api.example.com');
+  });
+
   it('falls back to the emulator / simulator host', () => {
     expect(resolveApiBaseUrl(undefined, undefined, 'android')).toBe('http://10.0.2.2:5080');
     expect(resolveApiBaseUrl(undefined, undefined, 'ios')).toBe('http://localhost:5080');

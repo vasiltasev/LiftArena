@@ -12727,7 +12727,7 @@
         "tags": [
           "Locations"
         ],
-        "summary": "Edit a location (send only what changes)",
+        "summary": "Edit a location (send only what changes; If-Match)",
         "operationId": "UpdateLocation",
         "parameters": [
           {
@@ -12860,7 +12860,7 @@
         "tags": [
           "Locations"
         ],
-        "summary": "Replace the weekly opening hours",
+        "summary": "Replace the weekly opening hours (If-Match)",
         "operationId": "SetLocationHours",
         "parameters": [
           {
@@ -19963,7 +19963,8 @@
           "timeZone",
           "maxCapacity",
           "isActive",
-          "hours"
+          "hours",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -20004,6 +20005,10 @@
             "items": {
               "$ref": "#/components/schemas/DayHoursDto"
             }
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
           }
         }
       },

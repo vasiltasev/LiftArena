@@ -15,9 +15,16 @@ export interface Money {
 }
 
 export function formatMoney(money: Money, language: Language): string {
-  const formatter = new Intl.NumberFormat(locales[language], { style: 'currency', currency: money.currency });
-  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
-  return formatter.format(money.amount / 10 ** digits);
+  return new Intl.NumberFormat(locales[language], { style: 'currency', currency: money.currency }).format(toMajorUnits(money));
+}
+
+/**
+ * Minor units → whole units of the currency (199000 MKD → 1990), by the currency's own decimals (ISO 4217 via Intl:
+ * 0 for JPY, 3 for KWD), the same rule as the API's emails. For charts and inputs that need a plain number.
+ */
+export function toMajorUnits(money: Money): number {
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency: money.currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  return money.amount / 10 ** digits;
 }
 
 /** A calendar date ("YYYY-MM-DD"): no time zone involved, so it never shifts by a day. */

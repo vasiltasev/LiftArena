@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Domain;
 using LiftArena.SharedKernel.Tenancy;
 
@@ -8,7 +9,7 @@ namespace LiftArena.Tenancy.Domain;
 /// location carries an IANA zone (a chain could have a branch in another country). <see cref="MaxCapacity"/> feeds the
 /// live occupancy ("~42 people now", Module 4).
 /// </summary>
-internal sealed class Location : Entity, ITenantScoped
+internal sealed class Location : Entity, ITenantScoped, IVersioned
 {
     private readonly List<LocationHours> _hours = [];
 
@@ -18,6 +19,9 @@ internal sealed class Location : Entity, ITenantScoped
         Name = name;
         TimeZone = timeZone;
     }
+
+    /// <summary>Postgres xmin: the ETag of a location, so two people editing it at once can't overwrite each other.</summary>
+    public uint Version { get; private set; }
 
     public Guid GymId { get; private set; }
 
