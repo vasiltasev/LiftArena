@@ -29,6 +29,8 @@ internal sealed class NotificationsDbContext(DbContextOptions<NotificationsDbCon
 
     public DbSet<Announcements.AnnouncementRecipient> AnnouncementRecipients => Set<Announcements.AnnouncementRecipient>();
 
+    public DbSet<Announcements.SavedAudience> SavedAudiences => Set<Announcements.SavedAudience>();
+
     protected override string Schema => SchemaName;
 }
 
@@ -140,5 +142,16 @@ internal sealed class AnnouncementRecipientConfiguration : IEntityTypeConfigurat
         builder.ToTable("announcement_recipients");
         builder.HasKey(r => new { r.AnnouncementId, r.GymUserId });
         builder.HasOne<Announcements.Announcement>().WithMany().HasForeignKey(r => r.AnnouncementId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SavedAudienceConfiguration : IEntityTypeConfiguration<Announcements.SavedAudience>
+{
+    public void Configure(EntityTypeBuilder<Announcements.SavedAudience> builder)
+    {
+        builder.ToTable("saved_audiences");
+        builder.Property(a => a.Name).HasMaxLength(Announcements.SavedAudience.MaxName);
+        builder.Property(a => a.AudienceFilter).HasColumnType("jsonb");
+        builder.HasIndex(a => new { a.TenantGymId, a.Name }).IsUnique();
     }
 }

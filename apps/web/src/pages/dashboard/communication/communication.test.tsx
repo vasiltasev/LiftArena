@@ -95,6 +95,7 @@ describe('communication', () => {
       http.get(api(`/api/v1/gyms/${gymId}/plans`), () => HttpResponse.json([])),
       http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([])),
       http.get(api(`/api/v1/gyms/${gymId}/announcements`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/saved-audiences`), () => HttpResponse.json([])),
       http.post(api(`/api/v1/gyms/${gymId}/announcements/preview`), async ({ request }) => {
         const body = (await request.json()) as { statuses?: string[] };
         previews.push(body);
@@ -121,5 +122,49 @@ describe('communication', () => {
       expect(created).toMatchObject({ titleEn: 'Freeze ends soon', bodyEn: 'Come back next week!', titleMk: null, audience: { roles: ['Member'], statuses: ['Frozen'] }, sendEmail: false, scheduledFor: null }),
     );
     expect(await screen.findByText('Sent.')).toBeInTheDocument();
+  });
+
+  it('picks a saved audience, saves the current one under a name and forgets one', async () => {
+    const user = userEvent.setup();
+    let kept: unknown = null;
+    let forgotten = '';
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+        HttpResponse.json({ gymId, gymUserId: 'gu-owner', roles: ['Owner'], locationIds: [], permissions: ['Inbox.Answer', 'Announcements.Send'], gymReadOnly: false }),
+      ),
+      http.get(api(`/api/v1/gyms/${gymId}/inbox`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/plans`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/announcements`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/saved-audiences`), () =>
+        HttpResponse.json(forgotten ? [] : [{ id: 'sa-1', name: 'Frozen members', audience: { roles: ['Member'], statuses: ['Frozen'] } }]),
+      ),
+      http.post(api(`/api/v1/gyms/${gymId}/saved-audiences`), async ({ request }) => {
+        kept = await request.json();
+        return HttpResponse.json({ id: 'sa-2', name: 'Trainers', audience: { roles: ['Trainer'] } }, { status: 201 });
+      }),
+      http.delete(api(`/api/v1/gyms/${gymId}/saved-audiences/:id`), ({ params }) => {
+        forgotten = String(params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(api(`/api/v1/gyms/${gymId}/announcements/preview`), () => HttpResponse.json({ count: 3 })),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/communication');
+
+    await user.click(await screen.findByRole('tab', { name: 'Announcements' }));
+    expect(screen.getByRole('checkbox', { name: 'Frozen' })).not.toBeChecked();
+    await user.click(await screen.findByRole('button', { name: 'Frozen members' }));
+    expect(screen.getByRole('checkbox', { name: 'Frozen' })).toBeChecked();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Frozen' }));
+    await user.type(screen.getByLabelText(/Name this audience/), 'All members');
+    await user.click(screen.getByRole('button', { name: 'Save audience' }));
+    await waitFor(() => expect(kept).toEqual({ name: 'All members', audience: { roles: ['Member'], statuses: [] } }));
+
+    await user.click(screen.getByRole('button', { name: 'Forget Frozen members' }));
+    await waitFor(() => expect(forgotten).toBe('sa-1'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Frozen members' })).not.toBeInTheDocument());
   });
 });

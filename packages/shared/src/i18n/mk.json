@@ -1441,7 +1441,9 @@
       "audience_invalid": "Проверете ги филтрите за публиката.",
       "announcement_text_required": "Напишете наслов и порака на барем еден јазик.",
       "schedule_invalid": "Закажете ја во следните 90 дена.",
-      "announcement_not_found": "Оваа објава (повеќе) не може да се откаже."
+      "announcement_not_found": "Оваа објава (повеќе) не може да се откаже.",
+      "audience_not_found": "Нема таква зачувана публика.",
+      "audience_name_taken": "Веќе има зачувана публика со ова име."
     },
     "training": {
       "exercise_not_found": "Оваа вежба не е (повеќе) во листата.",
@@ -1997,7 +1999,11 @@
     "sentTo_other": "{{date}} · испратено до {{count}} лица",
     "cancelled": "Откажано",
     "sentBadge": "Испратено",
-    "scheduledBadge": "Закажано"
+    "scheduledBadge": "Закажано",
+    "savedAudiences": "Зачувани публики",
+    "forgetAudience": "Избриши {{name}}",
+    "audienceName": "Име на публиката",
+    "saveAudience": "Зачувај публика"
   },
   "sales": {
     "notAllowed": "Продажбата ја користат рецепцијата, менаџерите и сопствениците.",

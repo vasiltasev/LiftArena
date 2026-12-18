@@ -111,6 +111,34 @@ public class AnnouncementTests(DatabaseFixture fixture)
         list.EnumerateArray().Single(a => a.GetProperty("id").GetGuid() == scheduled.GetProperty("id").GetGuid()).GetProperty("recipientCount").GetInt32().ShouldBe(1);
     }
 
+    [Fact]
+    public async Task An_audience_is_saved_under_a_name_for_this_gym_only_and_can_be_forgotten()
+    {
+        var w = await WorldAsync();
+        var url = $"/api/v1/gyms/{w.Desk.Gym}/saved-audiences";
+        var saved = await w.Owner.PostAsJsonAsync(url, new { name = " Members who never bought ", audience = new { roles = new[] { "Member" }, statuses = new[] { "Never" } } }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.Created, await saved.Content.ReadAsStringAsync(Ct));
+        var id = (await saved.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        (await w.Owner.PostAsJsonAsync(url, new { name = "Members who never bought", audience = new { } }, Ct)).ShouldBeProblem(HttpStatusCode.Conflict, "notifications.audience_name_taken");
+        (await w.Owner.PostAsJsonAsync(url, new { name = "Rich", audience = new { statuses = new[] { "Rich" } } }, Ct)).ShouldBeProblem(HttpStatusCode.BadRequest, "common.validation_failed");
+
+        var list = await w.Owner.GetFromJsonAsync<JsonElement>(url, Ct);
+        var only = list.EnumerateArray().ShouldHaveSingleItem();
+        only.GetProperty("name").GetString().ShouldBe("Members who never bought");
+        only.GetProperty("audience").GetProperty("statuses").EnumerateArray().Select(x => x.GetString()).ShouldBe(["Never"]);
+
+        // Another gym sees none of it and can't delete it.
+        var other = await _world.DeskAsync(Ct);
+        var otherOwner = await _world.AccountAsync(Ct);
+        await TestData.AddUserToGymAsync(Admin, other.Gym, otherOwner, "Active", null, "Owner");
+        var stranger = fixture.Api.ClientFor(otherOwner);
+        (await stranger.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{other.Gym}/saved-audiences", Ct)).GetArrayLength().ShouldBe(0);
+        (await stranger.DeleteAsync(new Uri($"/api/v1/gyms/{other.Gym}/saved-audiences/{id}", UriKind.Relative), Ct)).ShouldBeProblem(HttpStatusCode.NotFound, "notifications.audience_not_found");
+
+        (await w.Owner.DeleteAsync(new Uri($"{url}/{id}", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await w.Owner.GetFromJsonAsync<JsonElement>(url, Ct)).GetArrayLength().ShouldBe(0);
+    }
+
     private sealed record World(CheckInWorld.Desk Desk, HttpClient Owner, Guid Bojan, Guid BojanUserId, Guid Trainer, Guid AccessService);
 
     private async Task<World> WorldAsync()

@@ -1441,7 +1441,9 @@
       "audience_invalid": "Check the audience filters.",
       "announcement_text_required": "Write a title and a message in at least one language.",
       "schedule_invalid": "Schedule it within the next 90 days.",
-      "announcement_not_found": "This announcement can't be cancelled (any more)."
+      "announcement_not_found": "This announcement can't be cancelled (any more).",
+      "audience_not_found": "No such saved audience.",
+      "audience_name_taken": "An audience with this name is already saved."
     },
     "training": {
       "exercise_not_found": "This exercise isn't in the list (any more).",
@@ -1997,7 +1999,11 @@
     "sentTo_other": "{{date}} · sent to {{count}} people",
     "cancelled": "Cancelled",
     "sentBadge": "Sent",
-    "scheduledBadge": "Scheduled"
+    "scheduledBadge": "Scheduled",
+    "savedAudiences": "Saved audiences",
+    "forgetAudience": "Forget {{name}}",
+    "audienceName": "Name this audience",
+    "saveAudience": "Save audience"
   },
   "sales": {
     "notAllowed": "Only the desk, managers and owners use sales.",
