@@ -2,14 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { previewAppointmentSeries, requestAppointmentSeries, type SeriesResponse } from '@liftarena/shared/api';
+import { getProviderSlots, previewAppointmentSeries, requestAppointmentSeries, type SeriesResponse } from '@liftarena/shared/api';
 import { formatDate, formatTime, type Language } from '@liftarena/shared/format';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 
 /**
- * "Repeat weekly" under a chosen time (#188): how many weeks, which dates are free (taken ones are skipped), a warning
- * when the plan doesn't cover them all, then one request for the whole series. The provider approves it once.
+ * "Repeat weekly" under a chosen time (#188): how many weeks, which dates are free, a warning when the plan doesn't cover
+ * them all, then one request for the whole series. A taken week is skipped, or moved to another free time that day
+ * (#204). The provider approves it once.
  */
 export function SeriesPicker({
   gymId, serviceId, provider, startsAt, zone, needsApproval, notes, onDone,
@@ -25,7 +26,17 @@ export function SeriesPicker({
     queryKey: ['series-preview', gymId, serviceId, provider, startsAt, weeks],
     queryFn: () => previewAppointmentSeries(gymId, { serviceId, providerGymUserId: provider, startsAt, weeks }),
   });
-  const free = (preview.data?.dates ?? []).filter((d) => d.free).map((d) => d.startsAt);
+  const [moved, setMoved] = useState<Record<string, string>>({}); // taken date → the other time chosen that day
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const day = (iso: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date(iso));
+  const label = (iso: string) => `${formatDate(day(iso), language)} ${formatTime(iso, language, zone)}`;
+  const others = useQuery({
+    queryKey: ['series-slots', gymId, serviceId, provider, choosing],
+    queryFn: () => getProviderSlots(gymId, provider, { serviceId, from: day(choosing!), to: day(choosing!), series: true }),
+    enabled: choosing !== null,
+  });
+  const dates = preview.data?.dates ?? [];
+  const free = [...dates.filter((d) => d.free).map((d) => d.startsAt), ...dates.filter((d) => !d.free && moved[d.startsAt]).map((d) => moved[d.startsAt]!)].sort();
   const remaining = preview.data?.remaining;
   const request = useMutation({
     mutationFn: () => requestAppointmentSeries(gymId, { serviceId, providerGymUserId: provider, dates: free, notes: notes.trim() || null }, { headers: { 'Idempotency-Key': `${key}-${weeks}` } }),
@@ -49,12 +60,38 @@ export function SeriesPicker({
         </Pressable>
       </View>
       {preview.isError && <ErrorMessage error={preview.error} />}
-      {(preview.data?.dates ?? []).map((d) => (
-        <Text key={d.startsAt} className={`font-inter text-sm ${d.free ? 'text-foreground' : 'text-muted-foreground line-through'}`}>
-          {`${formatDate(new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date(d.startsAt)), language)} ${formatTime(d.startsAt, language, zone)}`}
-          {d.free ? '' : ` · ${t('mobile.series.taken')}`}
-        </Text>
-      ))}
+      {dates.map((d) =>
+        d.free ? (
+          <Text key={d.startsAt} className="font-inter text-sm text-foreground">{label(d.startsAt)}</Text>
+        ) : (
+          <View key={d.startsAt} className="gap-2">
+            <View className="flex-row items-center justify-between gap-2">
+              <Text className={`flex-1 font-inter text-sm ${moved[d.startsAt] ? 'text-foreground' : 'text-muted-foreground line-through'}`}>
+                {moved[d.startsAt] ? t('mobile.series.movedTo', { time: label(moved[d.startsAt]!) }) : `${label(d.startsAt)} · ${t('mobile.series.taken')}`}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={() => setChoosing(choosing === d.startsAt ? null : d.startsAt)} className="min-h-11 justify-center">
+                <Text className="font-inter-semibold text-sm text-primary">{t(moved[d.startsAt] ? 'mobile.series.changeTime' : 'mobile.series.otherTime')}</Text>
+              </Pressable>
+            </View>
+            {choosing === d.startsAt && (
+              <View className="flex-row flex-wrap gap-2">
+                {others.data?.length === 0 && <Text className="font-inter text-sm text-muted-foreground">{t('mobile.series.noOtherTime')}</Text>}
+                {(others.data ?? []).filter((x) => !dates.some((o) => o.startsAt === x.startsAt)).map((x) => (
+                  <Pressable
+                    key={x.startsAt}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('mobile.series.moveTo', { time: label(x.startsAt) })}
+                    onPress={() => (setMoved((m) => ({ ...m, [d.startsAt]: x.startsAt })), setChoosing(null))}
+                    className="rounded-md border border-strong px-3 py-2"
+                  >
+                    <Text className="font-inter text-sm text-foreground">{formatTime(x.startsAt, language, zone)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+        ),
+      )}
       {remaining != null && remaining < free.length && (
         <View className="rounded-md bg-warning-subtle p-3">
           <Text className="font-inter text-sm text-warning-text">{t('mobile.series.notCovered', { left: remaining, count: free.length })}</Text>

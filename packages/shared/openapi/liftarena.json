@@ -6474,6 +6474,14 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "series",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {

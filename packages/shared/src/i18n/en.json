@@ -1190,7 +1190,12 @@
       "repeat": "Repeat weekly",
       "approveAll": "Approve the series",
       "declineAll": "Decline the series",
-      "cancelRest": "Cancel the rest of the series"
+      "cancelRest": "Cancel the rest of the series",
+      "otherTime": "Other time",
+      "changeTime": "Change",
+      "movedTo": "Moved to {{time}}",
+      "moveTo": "Move to {{time}}",
+      "noOtherTime": "No other free time that day."
     }
   },
   "errors": {
