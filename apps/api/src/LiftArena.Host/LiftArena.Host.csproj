@@ -41,6 +41,8 @@
     <ProjectReference Include="..\Modules\Billing\LiftArena.Billing.Contracts\LiftArena.Billing.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Waivers\LiftArena.Waivers\LiftArena.Waivers.csproj" />
     <ProjectReference Include="..\Modules\Audit\LiftArena.Audit\LiftArena.Audit.csproj" />
+    <ProjectReference Include="..\Modules\Sales\LiftArena.Sales\LiftArena.Sales.csproj" />
+    <ProjectReference Include="..\Modules\Sales\LiftArena.Sales.Contracts\LiftArena.Sales.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Messaging\LiftArena.Messaging\LiftArena.Messaging.csproj" />
     <ProjectReference Include="..\Modules\Messaging\LiftArena.Messaging.Contracts\LiftArena.Messaging.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Training\LiftArena.Training\LiftArena.Training.csproj" />

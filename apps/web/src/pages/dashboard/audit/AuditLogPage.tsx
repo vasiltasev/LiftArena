@@ -20,6 +20,8 @@ export const auditActions = [
   'MemberPlan.TrainerReassigned',
   'Offer.Created',
   'Offer.Changed',
+  'Product.Changed',
+  'Sale.Refunded',
   'CheckIn.Manual',
   'TimeEntry.Corrected',
   'BookingBlock.Lifted',
@@ -32,7 +34,7 @@ export const auditActions = [
 ] as const;
 
 /** Money given back or taken by hand: worth a second look, so a warning badge; everything else neutral. */
-const warningActions = new Set(['Payment.Refunded', 'MemberPlan.CommitmentOverridden', 'Member.Suspended', 'TimeEntry.Corrected']);
+const warningActions = new Set(['Payment.Refunded', 'Sale.Refunded', 'MemberPlan.CommitmentOverridden', 'Member.Suspended', 'TimeEntry.Corrected']);
 
 const periods = { '7': 7, '30': 30, '90': 90, all: null } as const;
 type Period = keyof typeof periods;

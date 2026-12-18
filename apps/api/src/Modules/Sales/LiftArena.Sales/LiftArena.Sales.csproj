@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Sales implementation (#50–#52): products, stock ledger, front desk sales, cash drawer. Everything internal except SalesModule. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\LiftArena.SharedKernel\LiftArena.SharedKernel.csproj" />
+    <ProjectReference Include="..\LiftArena.Sales.Contracts\LiftArena.Sales.Contracts.csproj" />
+    <ProjectReference Include="..\..\Tenancy\LiftArena.Tenancy.Contracts\LiftArena.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\LiftArena.Identity.Contracts\LiftArena.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Billing\LiftArena.Billing.Contracts\LiftArena.Billing.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiftArena.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

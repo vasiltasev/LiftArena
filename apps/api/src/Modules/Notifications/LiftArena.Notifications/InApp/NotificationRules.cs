@@ -31,6 +31,7 @@ internal static class NotificationRules
         [NotificationCategory.GymAccount] = new(Push: false, Email: true, CanTurnOff: false, Urgent: false),
         [NotificationCategory.Messages] = new(Push: true, Email: false, CanTurnOff: true, Urgent: false),
         [NotificationCategory.Announcements] = new(Push: true, Email: false, CanTurnOff: true, Urgent: false), // email per announcement
+        [NotificationCategory.Stock] = new(Push: true, Email: false, CanTurnOff: true, Urgent: false),
     };
 
     public static IEnumerable<NotificationChannel> Channels(NotificationCategory category)

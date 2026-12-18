@@ -21,6 +21,7 @@ internal enum NotificationCategory
     GymAccount,
     Messages,
     Announcements,
+    Stock,
 }
 
 internal enum NotificationChannel

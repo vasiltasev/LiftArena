@@ -28,6 +28,7 @@ internal static class NotificationText
         ["trainer_reassigned_member"] = ("Your trainer changed", "{person} is your trainer from today.", "Тренерот ви е сменет", "{person} ви е тренер од денес."),
         ["trainer_reassigned_trainer"] = ("New member: {person}", "{person} is assigned to you from today.", "Нов член: {person}", "{person} ви е доделен од денес."),
         ["message_received"] = ("{person}", "{text}", "{person}", "{text}"),
+        ["low_stock"] = ("Low stock: {product}", "{count} left at {location}.", "Малку залиха: {product}", "Останати {count} во {location}."),
         ["class_starting_soon"] = ("Starts soon: {name}", "{when}. See you there!", "Наскоро почнува: {name}", "{when}. Се гледаме!"),
         ["appointment_starting_soon"] = ("Starts soon: {name}", "{when} with {person}.", "Наскоро почнува: {name}", "{when} со {person}."),
         ["payment_failed"] = ("Payment failed: {plan}", "We couldn't charge your card. Update it in the app; you can still train until the grace period ends.", "Плаќањето не успеа: {plan}", "Не успеавме да ја наплатиме картичката. Ажурирајте ја во апликацијата; може да тренирате до крајот на грејс периодот."),

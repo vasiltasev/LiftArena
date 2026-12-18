@@ -107,6 +107,12 @@ public static class Permissions
 
     /// <summary>Targeted announcements (#187): Owners and Managers.</summary>
     public const string AnnouncementsSend = "Announcements.Send";
+
+    /// <summary>Point of sale (#50–#52): the desk sells, sees products and stock, records deliveries and runs the cash drawer.</summary>
+    public const string SalesUse = "Sales.Use";
+
+    /// <summary>Products, prices, damaged items, stock corrections and sale refunds: Owners and Managers.</summary>
+    public const string ProductsManage = "Products.Manage";
 }
 
 public static class RolePermissions
@@ -160,6 +166,8 @@ public static class RolePermissions
         [Permissions.InboxAnswer] = Desk,
         [Permissions.MessagesModerate] = Management,
         [Permissions.AnnouncementsSend] = Management,
+        [Permissions.SalesUse] = Desk,
+        [Permissions.ProductsManage] = Management,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every permission name (for tests and documentation).</summary>
