@@ -19,6 +19,9 @@ describe('sales', () => {
         HttpResponse.json({ gymId, gymUserId: 'gu-desk', roles: ['FrontDesk'], locationIds: ['loc-1'], permissions: ['Sales.Use', 'CheckIns.Scan'], gymReadOnly: false }),
       ),
       http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([location])),
+      http.get(api(`/api/v1/gyms/${gymId}/products`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/sales`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/cash-drawers/current`), () => new HttpResponse(null, { status: 204 })),
       http.get(api(`/api/v1/gyms/${gymId}/stock`), () =>
         HttpResponse.json([{ productId: 'p-water', name: 'Water 0.5 l', quantity: moved ? 26 : 2, lowStockThreshold: 3, low: !moved }]),
       ),
@@ -29,6 +32,7 @@ describe('sales', () => {
       ...accountApi(),
     );
     await renderRoute('/dashboard/sales');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Stock' }));
 
     const row = (await screen.findByRole('cell', { name: 'Water 0.5 l' })).closest('tr')!;
     expect(within(row).getByText('Low stock')).toBeInTheDocument();
@@ -39,5 +43,52 @@ describe('sales', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(moved).toEqual({ productId: 'p-water', locationId: 'loc-1', delta: 24, reason: 'Delivery', note: null }));
     await waitFor(() => expect(within(screen.getByRole('cell', { name: 'Water 0.5 l' }).closest('tr')!).queryByText('Low stock')).not.toBeInTheDocument());
+  });
+
+  it('sells at the till for cash into the open drawer, shows a non-fiscal receipt, and closes the drawer with the difference', async () => {
+    const user = userEvent.setup();
+    let sold = null as { body: unknown; key: string | null } | null;
+    let closed: unknown = null;
+    const water = { id: 'p-water', categoryId: null, name: 'Water 0.5 l', price: { amount: 6000, currency: 'MKD' }, trackStock: true, lowStockThreshold: 3, isActive: true };
+    const drawer = { id: 'd-1', locationId: 'loc-1', openedAt: '2026-12-18T07:00:00Z', openingCash: { amount: 100000, currency: 'MKD' }, cashSales: { amount: 12000, currency: 'MKD' },
+      cashRefunds: { amount: 0, currency: 'MKD' }, expectedCash: { amount: 112000, currency: 'MKD' }, closedAt: null, countedCash: null, difference: null, notes: null };
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+        HttpResponse.json({ gymId, gymUserId: 'gu-desk', roles: ['FrontDesk'], locationIds: ['loc-1'], permissions: ['Sales.Use'], gymReadOnly: false }),
+      ),
+      http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([location])),
+      http.get(api(`/api/v1/gyms/${gymId}/products`), () => HttpResponse.json([water])),
+      http.get(api(`/api/v1/gyms/${gymId}/sales`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/cash-drawers/current`), () => (closed ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(drawer))),
+      http.post(api(`/api/v1/gyms/${gymId}/sales`), async ({ request }) => {
+        sold = { body: await request.json(), key: request.headers.get('Idempotency-Key') };
+        return HttpResponse.json(
+          { id: 's-1', locationId: 'loc-1', gymUserId: null, method: 'Cash', total: { amount: 12000, currency: 'MKD' }, status: 'Completed', soldAt: '2026-12-18T09:00:00Z',
+            lines: [{ productId: 'p-water', name: 'Water 0.5 l', quantity: 2, unitPrice: water.price, lineTotal: { amount: 12000, currency: 'MKD' } }], fiscal: false },
+          { status: 201 },
+        );
+      }),
+      http.post(api(`/api/v1/gyms/${gymId}/cash-drawers/d-1/close`), async ({ request }) => {
+        closed = await request.json();
+        return HttpResponse.json({ ...drawer, closedAt: '2026-12-18T15:00:00Z', countedCash: { amount: 111000, currency: 'MKD' }, difference: { amount: -1000, currency: 'MKD' } });
+      }),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/sales');
+
+    await user.click(await screen.findByRole('button', { name: /Water 0.5 l/ }));
+    await user.click(screen.getByRole('button', { name: /Water 0.5 l/ }));
+    await user.click(screen.getByRole('button', { name: /Charge MKD\s120\.00/ }));
+    await waitFor(() => expect(sold?.body).toEqual({ locationId: 'loc-1', gymUserId: null, method: 'Cash', lines: [{ productId: 'p-water', quantity: 2 }] }));
+    expect(sold?.key).toBeTruthy();
+    expect(await screen.findByText('Не е фискална сметка / Not a fiscal receipt')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Cash drawer' }));
+    expect(await screen.findByText(/MKD\s1,120\.00/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Counted (denars)'), '1110');
+    await user.click(screen.getByRole('button', { name: 'Close the drawer' }));
+    await waitFor(() => expect(closed).toEqual({ countedCash: { amount: 111000, currency: 'MKD' }, notes: null }));
+    expect(await screen.findByText(/Difference: -MKD\s10\.00|Difference: MKD\s-10\.00/)).toBeInTheDocument();
   });
 });

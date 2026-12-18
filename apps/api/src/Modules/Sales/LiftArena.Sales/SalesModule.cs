@@ -21,6 +21,7 @@ public static class SalesModule
     {
         ArgumentNullException.ThrowIfNull(groups);
         ProductEndpoints.Map(groups.Gym);
+        SaleEndpoints.Map(groups.Gym);
         return groups;
     }
 }
