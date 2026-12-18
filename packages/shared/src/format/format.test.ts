@@ -31,7 +31,7 @@ describe('dates and times', () => {
     expect(formatDateTime('2026-03-30T06:00:00Z', 'en', 'Europe/Skopje')).toBe('30 Mar 2026, 08:00');
   });
 
-  it('converts minor units by the currency's own decimals, like the API', () => {
+  it("converts minor units by the currency's own decimals, like the API", () => {
     expect(toMajorUnits({ amount: 199000, currency: 'MKD' })).toBe(1990);
     expect(toMajorUnits({ amount: 1990, currency: 'JPY' })).toBe(1990);
     expect(toMajorUnits({ amount: 1990, currency: 'KWD' })).toBe(1.99);
