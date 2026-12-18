@@ -151,6 +151,32 @@ internal sealed class FakeStripe : IStripeGateway, IPlatformStripeGateway
         return Task.CompletedTask;
     }
 
+    /// <summary>Customers with a saved card (#204); a customer in <see cref="DecliningCustomers"/> gets a refused charge.</summary>
+    public ConcurrentDictionary<string, bool> CustomersWithCards { get; } = new();
+
+    public ConcurrentDictionary<string, bool> DecliningCustomers { get; } = new();
+
+    /// <summary>Off-session charges by idempotency key (Stripe answers the same key with the same charge).</summary>
+    public ConcurrentDictionary<string, (string Customer, long Amount, IReadOnlyDictionary<string, string> Metadata)> OffSessionCharges { get; } = new();
+
+    public Task<OffSessionCharge?> ChargeSavedCardAsync(
+        string accountRef, string customerRef, long amount, string currency, string description, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        if (!CustomersWithCards.ContainsKey(customerRef))
+        {
+            return Task.FromResult<OffSessionCharge?>(null);
+        }
+
+        if (DecliningCustomers.ContainsKey(customerRef))
+        {
+            return Task.FromResult<OffSessionCharge?>(new OffSessionCharge(false, $"pi_declined_{idempotencyKey}"));
+        }
+
+        OffSessionCharges.TryAdd(idempotencyKey, (customerRef, amount, new Dictionary<string, string>(metadata)));
+        return Task.FromResult<OffSessionCharge?>(new OffSessionCharge(true, $"pi_{idempotencyKey}"));
+    }
+
     public Task<string> RefundAsync(string accountRef, string? invoiceRef, string? intentRef, long amount, string idempotencyKey, CancellationToken cancellationToken)
     {
         Refunds.Enqueue((invoiceRef, intentRef, amount, idempotencyKey));

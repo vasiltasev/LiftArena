@@ -20,6 +20,7 @@ import { Segmented } from '@/components/Segmented';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Bars } from '@/training/Bars';
+import { WorkoutCalendar } from '@/training/WorkoutCalendar';
 import { inputClass, parseNumber } from '@/training/WorkoutLogger';
 import { useWorkout } from '@/training/logbook';
 
@@ -80,6 +81,7 @@ function History() {
           <Text className="text-center font-inter text-base text-muted-foreground">{t('mobile.workouts.emptyBody')}</Text>
         </View>
       )}
+      {items.length > 0 && <WorkoutCalendar />}
       {items.length > 0 && (
         <View className="overflow-hidden rounded-lg border border-border bg-surface">
           {items.map((w) => (

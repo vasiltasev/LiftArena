@@ -307,7 +307,7 @@ GET    /members/{id}/restrictions            booking blocks, newest first       
 POST   /restrictions/{id}/lift               { reason } (kept)                      🛎️🧑‍💼👑
 GET    /appointment-services                 bookable appointment services (with a bookable provider)  all
 GET    /services/{serviceId}/providers                                              all
-GET    /providers/{gymUserId}/slots?serviceId=&from=&to=   free slots, local dates, max 31 days (calculated)  all
+GET    /providers/{gymUserId}/slots?serviceId=&from=&to=&series=   free slots, local dates, max 31 days (calculated; series=true reaches as far as a weekly series)  all
 POST   /appointments                         { serviceId, providerGymUserId, startsAt, notes } request or book  🙋 (idempotent)
 GET    /me/appointments                      as member                              🙋
 GET    /appointments?providerGymUserId=&from=&to=   a provider's appointments       provider (own), 🛎️🧑‍💼👑
@@ -402,6 +402,7 @@ PATCH  /me/exercises/{id}                    rename (history kept)
 POST   /me/exercises/{id}/archive | /restore
 GET    /me/exercises/{id}/progress           personal records + chart data
 GET    /me/workouts?cursor=
+GET    /me/workouts/days?from=&to=           days with a workout (calendar, max 62 days)
 GET    /me/workouts/open                     204 when there is none
 POST   /me/workouts                          { gymId }: start, or get the open one
 GET    /me/workouts/{id}
@@ -472,7 +473,7 @@ PATCH  /products/{id}                                                           
 GET    /stock?locationId=                    current stock per product              staff
 POST   /stock-movements                      delivery, damaged, correction          👑🧑‍💼 (🛎️ deliveries)
 GET    /stock-movements?productId=&locationId=&cursor=                              👑🧑‍💼
-POST   /sales                                sell at the desk                       🛎️🧑‍💼👑 (idempotent)
+POST   /sales                                sell at the desk: Cash, Card (own terminal), CardOnFile (saved card)  🛎️🧑‍💼👑 (idempotent)
 GET    /sales?locationId=&from=&to=&page=                                           🛎️🧑‍💼👑
 GET    /sales/{id}                           receipt (non-fiscal)                   staff, buyer
 POST   /sales/{id}/refund                    stock returns automatically            👑🧑‍💼

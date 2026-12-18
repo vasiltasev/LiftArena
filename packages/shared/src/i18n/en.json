@@ -1139,7 +1139,14 @@
       "searchExercise": "Type an exercise",
       "create": "Create “{{name}}”",
       "createHint": "Saved to the member's own list.",
-      "noPresetLibrary": "No preset library: name exercises your way, once."
+      "noPresetLibrary": "No preset library: name exercises your way, once.",
+      "calendar": {
+        "previous": "Previous month",
+        "next": "Next month",
+        "workoutOn": "Workout on {{date}}",
+        "count_one": "{{count}} day with a workout this month",
+        "count_other": "{{count}} days with a workout this month"
+      }
     },
     "messages": {
       "open": "Messages",
@@ -1190,7 +1197,12 @@
       "repeat": "Repeat weekly",
       "approveAll": "Approve the series",
       "declineAll": "Decline the series",
-      "cancelRest": "Cancel the rest of the series"
+      "cancelRest": "Cancel the rest of the series",
+      "otherTime": "Other time",
+      "changeTime": "Change",
+      "movedTo": "Moved to {{time}}",
+      "moveTo": "Move to {{time}}",
+      "noOtherTime": "No other free time that day."
     }
   },
   "errors": {
@@ -1429,7 +1441,9 @@
       "audience_invalid": "Check the audience filters.",
       "announcement_text_required": "Write a title and a message in at least one language.",
       "schedule_invalid": "Schedule it within the next 90 days.",
-      "announcement_not_found": "This announcement can't be cancelled (any more)."
+      "announcement_not_found": "This announcement can't be cancelled (any more).",
+      "audience_not_found": "No such saved audience.",
+      "audience_name_taken": "An audience with this name is already saved."
     },
     "training": {
       "exercise_not_found": "This exercise isn't in the list (any more).",
@@ -1444,7 +1458,8 @@
       "measurement_not_found": "This entry doesn't exist (any more).",
       "reps_invalid": "Reps must be between 1 and 1000.",
       "weight_invalid": "Enter a weight in kilograms (up to 3 decimals).",
-      "body_fat_invalid": "Body fat must be between 1 and 75 %."
+      "body_fat_invalid": "Body fat must be between 1 and 75 %.",
+      "range_invalid": "Choose up to two months."
     },
     "messaging": {
       "conversation_not_found": "This conversation doesn't exist (any more).",
@@ -1466,7 +1481,11 @@
       "drawer_closed": "Open the cash drawer first.",
       "drawer_already_open": "The cash drawer here is already open.",
       "drawer_not_found": "This drawer isn't open (any more).",
-      "member_not_found": "This member isn't at this gym."
+      "member_not_found": "This member isn't at this gym.",
+      "member_required": "Choose the member whose saved card pays.",
+      "card_payments_unavailable": "This gym doesn't take card payments through LiftArena yet.",
+      "no_saved_card": "This member has no card saved with the gym. Use cash or the card terminal.",
+      "card_declined": "The saved card was declined. Use cash or the card terminal."
     },
     "analytics": {
       "full_tier_required": "This is part of the full analytics (Pro and Business plans)."
@@ -1980,7 +1999,11 @@
     "sentTo_other": "{{date}} · sent to {{count}} people",
     "cancelled": "Cancelled",
     "sentBadge": "Sent",
-    "scheduledBadge": "Scheduled"
+    "scheduledBadge": "Scheduled",
+    "savedAudiences": "Saved audiences",
+    "forgetAudience": "Forget {{name}}",
+    "audienceName": "Name this audience",
+    "saveAudience": "Save audience"
   },
   "sales": {
     "notAllowed": "Only the desk, managers and owners use sales.",
@@ -2027,7 +2050,8 @@
     "method": "Payment",
     "methods": {
       "Cash": "Cash",
-      "Card": "Card terminal"
+      "Card": "Card terminal",
+      "CardOnFile": "Saved card"
     },
     "openDrawerFirst": "Open the cash drawer first (Cash drawer tab).",
     "charge": "Charge {{total}}",
@@ -2048,7 +2072,11 @@
     "closedWith": "Drawer closed. Difference: {{difference}}.",
     "shifts": "Closed shifts",
     "closedAt": "Closed",
-    "difference": "Difference"
+    "difference": "Difference",
+    "chargedTo": "Charged to {{name}}'s saved card",
+    "changeMember": "Change",
+    "whoseCard": "Whose card?",
+    "searchMember": "Type a name or email"
   },
   "analytics": {
     "notAllowed": "Only owners and managers see the analytics.",

@@ -259,6 +259,10 @@ namespace LiftArena.Sales.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CardChargeRef")
+                        .HasColumnType("text")
+                        .HasColumnName("card_charge_ref");
+
                     b.Property<Guid?>("CashDrawerSessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("cash_drawer_session_id");

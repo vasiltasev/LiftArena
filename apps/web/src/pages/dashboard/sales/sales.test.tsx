@@ -91,4 +91,42 @@ describe('sales', () => {
     await waitFor(() => expect(closed).toEqual({ countedCash: { amount: 111000, currency: 'MKD' }, notes: null }));
     expect(await screen.findByText(/Difference: -MKD\s10\.00|Difference: MKD\s-10\.00/)).toBeInTheDocument();
   });
+
+  it("charges a member's saved card at the till after the desk picks the member, without needing the drawer", async () => {
+    const user = userEvent.setup();
+    let sold: unknown = null;
+    const water = { id: 'p-water', categoryId: null, name: 'Water 0.5 l', price: { amount: 6000, currency: 'MKD' }, trackStock: true, lowStockThreshold: 3, isActive: true };
+    const ana = { gymUserId: 'gu-ana', userId: 'u-ana', firstName: 'Ana', lastName: 'Petrovska', email: 'ana@example.com', phoneNumber: '+38970000000', status: 'Active', joinedAt: '2026-11-01T00:00:00Z' };
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+        HttpResponse.json({ gymId, gymUserId: 'gu-desk', roles: ['FrontDesk'], locationIds: ['loc-1'], permissions: ['Sales.Use', 'Members.Read'], gymReadOnly: false }),
+      ),
+      http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([location])),
+      http.get(api(`/api/v1/gyms/${gymId}/products`), () => HttpResponse.json([water])),
+      http.get(api(`/api/v1/gyms/${gymId}/sales`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/cash-drawers/current`), () => new HttpResponse(null, { status: 204 })),
+      http.get(api(`/api/v1/gyms/${gymId}/members`), () => HttpResponse.json({ items: [ana], page: 1, pageSize: 5, totalCount: 1 })),
+      http.post(api(`/api/v1/gyms/${gymId}/sales`), async ({ request }) => {
+        sold = await request.json();
+        return HttpResponse.json(
+          { id: 's-2', locationId: 'loc-1', gymUserId: 'gu-ana', method: 'CardOnFile', total: { amount: 6000, currency: 'MKD' }, status: 'Completed', soldAt: '2026-12-18T09:00:00Z',
+            lines: [{ productId: 'p-water', name: 'Water 0.5 l', quantity: 1, unitPrice: water.price, lineTotal: water.price }], fiscal: false },
+          { status: 201 },
+        );
+      }),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/sales');
+
+    await user.click(await screen.findByRole('button', { name: /Water 0.5 l/ }));
+    await user.click(screen.getByRole('radio', { name: 'Saved card' }));
+    const charge = screen.getByRole('button', { name: /Charge MKD\s60\.00/ });
+    expect(charge).toBeDisabled(); // no member yet
+    await user.type(screen.getByLabelText('Whose card?'), 'Ana');
+    await user.click(await screen.findByRole('button', { name: /Ana Petrovska/ }));
+    expect(screen.getByText("Charged to Ana Petrovska's saved card")).toBeInTheDocument();
+    await user.click(charge);
+    await waitFor(() => expect(sold).toEqual({ locationId: 'loc-1', gymUserId: 'gu-ana', method: 'CardOnFile', lines: [{ productId: 'p-water', quantity: 1 }] }));
+  });
 });

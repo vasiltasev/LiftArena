@@ -136,6 +136,49 @@ namespace LiftArena.Notifications.Persistence.Migrations
                     b.ToTable("announcement_recipients", "notifications");
                 });
 
+            modelBuilder.Entity("LiftArena.Notifications.Announcements.SavedAudience", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AudienceFilter")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("audience_filter");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("TenantGymId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_gym_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_saved_audiences");
+
+                    b.HasIndex("TenantGymId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_saved_audiences_tenant_gym_id_name");
+
+                    b.ToTable("saved_audiences", "notifications");
+                });
+
             modelBuilder.Entity("LiftArena.Notifications.Domain.EmailMessage", b =>
                 {
                     b.Property<Guid>("Id")

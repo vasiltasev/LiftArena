@@ -1,4 +1,5 @@
 using FluentValidation;
+using LiftArena.Billing.Contracts;
 using LiftArena.Sales.Domain;
 using LiftArena.Sales.Persistence;
 using LiftArena.SharedKernel.Auditing;
@@ -75,7 +76,7 @@ internal static class SaleEndpoints
 {
     public static void Map(RouteGroupBuilder gym)
     {
-        gym.MapPost("/sales", SellAsync).WithName("CreateSale").WithTags("Sales").WithSummary("Sell at the desk (Idempotency-Key)")
+        gym.MapPost("/sales", SellAsync).WithName("CreateSale").WithTags("Sales").WithSummary("Sell at the desk: cash, the gym's terminal or the member's saved card (Idempotency-Key)")
             .WithValidation<SaleRequest>().WithIdempotency<SalesDbContext>().RequirePermission(Permissions.SalesUse)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         gym.MapGet("/sales", ListAsync).WithName("GetSales").WithTags("Sales").WithSummary("Recent sales at a location, newest first")
@@ -103,9 +104,14 @@ internal static class SaleEndpoints
         db.Drawers.FirstOrDefaultAsync(d => d.LocationId == locationId && d.ClosedAt == null, ct);
 
     private static async Task<Results<Created<ProductSaleResponse>, ProblemHttpResult>> SellAsync(
-        SaleRequest request, ITenantContext tenant, SalesDbContext db, ITenancyApi tenancy, TimeProvider clock, CancellationToken cancellationToken)
+        SaleRequest request, ITenantContext tenant, SalesDbContext db, ITenancyApi tenancy, IBillingApi billing, TimeProvider clock, CancellationToken cancellationToken)
     {
         var gymId = tenant.GymId!.Value;
+        if (request.Method == SaleMethod.CardOnFile && request.GymUserId is null)
+        {
+            return SalesErrors.MemberRequired.ToProblem();
+        }
+
         if (!await LocationOkAsync(request.LocationId, tenant, tenancy, cancellationToken))
         {
             return SalesErrors.LocationNotFound.ToProblem();
@@ -144,6 +150,38 @@ internal static class SaleEndpoints
                 StockMovement.Record(gymId, line.ProductId, request.LocationId, -line.Quantity, StockReason.Sale, tenant.GymUserId, saleId: sale.Id), now, cancellationToken);
         }
 
+        if (request.Method == SaleMethod.CardOnFile)
+        {
+            // Charged last, once everything else is checked; Stripe's idempotency key is the sale, so a retry of this
+            // request (Idempotency-Key replays the answer) can't charge twice.
+            var charge = await billing.ChargeSavedCardAsync(
+                request.GymUserId!.Value, sale.Total.Amount, sale.Total.Currency, string.Join(", ", sale.Lines.Select(l => $"{l.Quantity} × {l.ProductName}")),
+                $"sale-{sale.Id}", cancellationToken);
+            if (charge.Outcome != CardChargeOutcome.Charged)
+            {
+                return (charge.Outcome switch
+                {
+                    CardChargeOutcome.CardPaymentsUnavailable => SalesErrors.CardPaymentsUnavailable,
+                    CardChargeOutcome.NoSavedCard => SalesErrors.NoSavedCard,
+                    _ => SalesErrors.CardDeclined,
+                }).ToProblem();
+            }
+
+            sale.PaidByCardOnFile(charge.ChargeRef!);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch
+            {
+                // The card was charged but the sale couldn't be saved: give the money back before failing.
+                await billing.RefundSavedCardChargeAsync(charge.ChargeRef!, sale.Total.Amount, $"sale-undo-{sale.Id}", CancellationToken.None);
+                throw;
+            }
+
+            return TypedResults.Created($"/api/v1/gyms/{gymId}/sales/{sale.Id}", ProductSaleResponse.From(sale));
+        }
+
         await db.SaveChangesAsync(cancellationToken); // sale, lines and stock movements: one transaction
         return TypedResults.Created($"/api/v1/gyms/{gymId}/sales/{sale.Id}", ProductSaleResponse.From(sale));
     }
@@ -167,7 +205,7 @@ internal static class SaleEndpoints
     }
 
     private static async Task<Results<Ok<ProductSaleResponse>, ProblemHttpResult>> RefundAsync(
-        Guid id, ITenantContext tenant, SalesDbContext db, IAuditLog audit, TimeProvider clock, CancellationToken cancellationToken)
+        Guid id, ITenantContext tenant, SalesDbContext db, IAuditLog audit, IBillingApi billing, TimeProvider clock, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM sales.sales WHERE id = {id} FOR UPDATE", cancellationToken); // two refunds at once: one wins
@@ -190,6 +228,12 @@ internal static class SaleEndpoints
             }
 
             drawer = open.Id;
+        }
+
+        if (sale.CardChargeRef is { } chargeRef)
+        {
+            // Back to the card, under the row lock; the key is the sale, so a retry after a failed commit refunds once.
+            await billing.RefundSavedCardChargeAsync(chargeRef, sale.Total.Amount, $"sale-refund-{sale.Id}", cancellationToken);
         }
 
         var now = clock.GetUtcNow();

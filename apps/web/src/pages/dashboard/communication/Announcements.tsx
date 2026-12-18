@@ -5,8 +5,11 @@ import { useTranslation } from 'react-i18next';
 import {
   cancelAnnouncement,
   createAnnouncement,
+  deleteSavedAudience,
   previewAnnouncementAudience,
+  saveAudience,
   useGetAnnouncements,
+  useGetSavedAudiences,
   useGetLocations,
   useGetPlans,
   type Audience,
@@ -39,7 +42,7 @@ const toggle = <T,>(list: readonly T[], item: T): T[] => (list.includes(item) ? 
 /**
  * Communication → Announcements (#187): pick the audience (every chosen filter must match) with a live count of who it
  * reaches, write it in Macedonian and / or English, optionally also by email, send now or schedule; below, what was
- * scheduled and sent.
+ * scheduled and sent. An audience can be saved under a name and picked again later (#204).
  */
 export function Announcements({ gymId }: { gymId: string }) {
   const { t, i18n } = useTranslation();
@@ -52,6 +55,11 @@ export function Announcements({ gymId }: { gymId: string }) {
   const [text, setText] = useState({ titleMk: '', bodyMk: '', titleEn: '', bodyEn: '' });
   const [sendEmail, setSendEmail] = useState(false);
   const [when, setWhen] = useState('');
+  const saved = useGetSavedAudiences(gymId);
+  const [audienceName, setAudienceName] = useState('');
+  const refreshSaved = () => void client.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).includes('/saved-audiences') });
+  const keep = useMutation({ mutationFn: () => saveAudience(gymId, { name: audienceName.trim(), audience }), onSuccess: () => (setAudienceName(''), refreshSaved()) });
+  const forget = useMutation({ mutationFn: (id: string) => deleteSavedAudience(gymId, id), onSuccess: refreshSaved });
   const settled = useSettled(audience);
   const count = useQuery({ queryKey: ['announcement-preview', gymId, settled], queryFn: () => previewAnnouncementAudience(gymId, settled) });
   const send = useMutation({
@@ -87,6 +95,23 @@ export function Announcements({ gymId }: { gymId: string }) {
           <CardTitle>{t('announcements.new')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {(saved.data?.length ?? 0) > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">{t('announcements.savedAudiences')}</p>
+              <div className="flex flex-wrap gap-2">
+                {saved.data!.map((a) => (
+                  <span key={a.id} className="inline-flex items-center rounded-full border">
+                    <button type="button" className="rounded-l-full px-3 py-1 text-sm hover:bg-muted" onClick={() => setAudience(a.audience)}>
+                      {a.name}
+                    </button>
+                    <button type="button" aria-label={t('announcements.forgetAudience', { name: a.name })} className="rounded-r-full border-l px-2 py-1 text-sm text-muted-foreground hover:bg-muted" onClick={() => forget.mutate(a.id)}>
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{t('announcements.who')}</legend>
             <div className="flex flex-wrap gap-3">
@@ -152,6 +177,15 @@ export function Announcements({ gymId }: { gymId: string }) {
             {reach === undefined ? t('announcements.counting') : t('announcements.reach', { count: reach })}
           </p>
           {count.isError && <ErrorMessage error={count.error} />}
+          <div className="flex flex-wrap items-end gap-2">
+            <Field id="audience-name" label={t('announcements.audienceName')} optional>
+              <Input id="audience-name" maxLength={80} value={audienceName} onChange={(e) => setAudienceName(e.target.value)} />
+            </Field>
+            <Button variant="secondary" disabled={!audienceName.trim() || keep.isPending} onClick={() => keep.mutate()}>
+              {t('announcements.saveAudience')}
+            </Button>
+          </div>
+          {keep.isError && <ErrorMessage error={keep.error} />}
 
           <div className="grid gap-4 md:grid-cols-2">
             {(['Mk', 'En'] as const).map((lang) => (

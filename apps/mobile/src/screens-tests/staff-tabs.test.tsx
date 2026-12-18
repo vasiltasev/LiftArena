@@ -40,14 +40,16 @@ describe('staff tabs', () => {
     expect(screen.queryByText('View')).toBeNull();
   });
 
-  it('My members puts people in the gym first', async () => {
+  it('My members puts people in the gym first and lists every assignment', async () => {
     fakeApi(
       on('GET', '/api/v1/gyms/g-1/locations', { status: 200, body: [location] }),
       on('GET', '/api/v1/gyms/g-1/trainers/me/members', {
         status: 200,
         body: [
-          { gymUserId: 'gu-bojan', firstName: 'Bojan', lastName: 'Trajkovski', photoUrl: null, type: 'SemiPersonal', planName: 'Monthly with trainer', inGymSince: later(-20) },
-          { gymUserId: 'gu-ana', firstName: 'Ana', lastName: 'Petrovska', photoUrl: null, type: 'Personal', planName: null, inGymSince: null },
+          { gymUserId: 'gu-bojan', firstName: 'Bojan', lastName: 'Trajkovski', photoUrl: null, type: 'SemiPersonal', planName: 'Monthly with trainer', inGymSince: later(-20),
+            assignments: [{ type: 'SemiPersonal', planName: 'Monthly with trainer' }] },
+          { gymUserId: 'gu-ana', firstName: 'Ana', lastName: 'Petrovska', photoUrl: null, type: 'Personal', planName: null, inGymSince: null,
+            assignments: [{ type: 'Personal', planName: null }, { type: 'SemiPersonal', planName: 'Monthly with trainer' }] },
         ],
       }),
     );
@@ -56,7 +58,7 @@ describe('staff tabs', () => {
     expect(await screen.findByText('In the gym now (1)')).toBeOnTheScreen();
     expect(screen.getByText('Semi-personal · Monthly with trainer')).toBeOnTheScreen();
     expect(screen.getByText('All your members')).toBeOnTheScreen();
-    expect(screen.getByText('Personal training')).toBeOnTheScreen();
+    expect(screen.getByText('Personal training + Semi-personal · Monthly with trainer')).toBeOnTheScreen(); // every current assignment
   });
 
   it("Today lists the classes I teach and today's appointments", async () => {

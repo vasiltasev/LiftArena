@@ -51,12 +51,20 @@ public class MyMembersTests(DatabaseFixture fixture)
 
         (await owner.PostAsJsonAsync($"/api/v1/gyms/{gym}/checkins/manual", new { gymUserId = bojan, locationId = location }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
+        // Ana also trains 1:1 with Marko (#129): one row, both assignments listed, newest first.
+        await TestData.ExecuteAsync(Admin,
+            "INSERT INTO billing.trainer_assignments (id, gym_id, trainer_gym_user_id, member_gym_user_id, type, starts_at, created_at, updated_at) VALUES (gen_random_uuid(), $1, $2, $3, 'Personal', now() - interval '1 hour', now(), now())",
+            gym, marko.GymUserId, ana);
+
         var trainer = fixture.Api.ClientFor(marko.UserId);
         var mine = await trainer.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/trainers/me/members", Ct);
         mine.EnumerateArray().Select(m => m.GetProperty("gymUserId").GetGuid()).ShouldBe([bojan, ana], "in the gym first; not others', ended or future ones");
         mine[0].GetProperty("inGymSince").ValueKind.ShouldBe(JsonValueKind.String);
         mine[1].GetProperty("inGymSince").ValueKind.ShouldBe(JsonValueKind.Null);
         mine[0].GetProperty("planName").GetString().ShouldBe("Monthly");
+        mine[1].GetProperty("assignments").EnumerateArray().Select(x => $"{x.GetProperty("type").GetString()} {x.GetProperty("planName").GetString()}")
+            .ShouldBe(["Personal ", "SemiPersonal Monthly"]);
+        mine[0].GetProperty("assignments").GetArrayLength().ShouldBe(1);
 
         var plans = await trainer.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/trainers/me/members/{ana}/plans", Ct);
         plans.GetArrayLength().ShouldBe(1);

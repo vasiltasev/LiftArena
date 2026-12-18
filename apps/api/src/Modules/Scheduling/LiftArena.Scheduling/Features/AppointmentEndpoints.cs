@@ -93,7 +93,7 @@ internal static class AppointmentEndpoints
 
     private static async Task<Results<Ok<List<SlotResponse>>, ProblemHttpResult>> SlotsAsync(
         Guid gymUserId, Guid serviceId, DateOnly from, DateOnly to, ITenantContext tenant, SchedulingDbContext db, ITenancyApi tenancy,
-        IBillingApi billing, TimeProvider clock, CancellationToken cancellationToken)
+        IBillingApi billing, TimeProvider clock, CancellationToken cancellationToken, bool series = false)
     {
         if (to < from || to.DayNumber - from.DayNumber > 30)
         {
@@ -105,7 +105,10 @@ internal static class AppointmentEndpoints
             return SchedulingErrors.ProviderNotFound.ToProblem();
         }
 
-        var slots = await FreeSlotsAsync(db, tenancy, tenant.GymId!.Value, gymUserId, service.DurationMinutes ?? 60, from, to, clock.GetUtcNow(), cancellationToken);
+        // series: another time for one week of a weekly series (#204), which may lie past the normal booking window.
+        var slots = await FreeSlotsAsync(
+            db, tenancy, tenant.GymId!.Value, gymUserId, service.DurationMinutes ?? 60, from, to, clock.GetUtcNow(), cancellationToken,
+            series ? AppointmentSeriesEndpoints.SeriesDaysAhead : null);
         return TypedResults.Ok(slots.Select(s => new SlotResponse(s.LocationId, s.StartsAt, s.EndsAt)).ToList());
     }
 

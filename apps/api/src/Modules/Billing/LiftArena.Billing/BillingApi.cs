@@ -1,18 +1,23 @@
 using LiftArena.Billing.Contracts;
 using LiftArena.Billing.Domain;
 using LiftArena.Billing.Payments;
+using LiftArena.Billing.Payments.Stripe;
 using LiftArena.Billing.Persistence;
 using LiftArena.SharedKernel.Tenancy;
 using LiftArena.Tenancy.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace LiftArena.Billing;
 
 internal sealed class BillingApi(
-    BillingDbContext db, ITenantContext tenant, ITenancyApi tenancy, PlatformSubscriptions platform, IServiceScopeFactory scopes, TimeProvider clock) : IBillingApi
+    BillingDbContext db, ITenantContext tenant, ITenancyApi tenancy, PlatformSubscriptions platform, IServiceScopeFactory scopes, TimeProvider clock, IServiceProvider services) : IBillingApi
 {
+    /// <summary>Resolved only when used: without Stripe settings the gateway can't be built (cash still works).</summary>
+    private readonly Lazy<IStripeGateway> gateway = new(services.GetRequiredService<IStripeGateway>);
+
     /// <summary>Called inside the gym's own request (the onboarding checklist), so row-level security already shows its rows.</summary>
     public Task<bool> HasActiveOffersAsync(Guid gymId, CancellationToken cancellationToken) =>
         db.Plans.IgnoreQueryFilters().AnyAsync(p => p.GymId == gymId && p.IsActive, cancellationToken);
@@ -165,6 +170,41 @@ internal sealed class BillingApi(
     }
 
     public Task<PlatformLimits> GetPlatformLimitsAsync(Guid gymId, CancellationToken cancellationToken) => platform.LimitsAsync(gymId, cancellationToken);
+
+    public async Task<CardChargeResult> ChargeSavedCardAsync(
+        Guid gymUserId, long amount, string currency, string description, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        var account = await db.PaymentAccounts.FirstOrDefaultAsync(cancellationToken);
+        if (!services.GetRequiredService<IOptions<StripeOptions>>().Value.IsConfigured || account is not { ChargesEnabled: true })
+        {
+            return new CardChargeResult(CardChargeOutcome.CardPaymentsUnavailable);
+        }
+
+        if (await db.StripeCustomers.FirstOrDefaultAsync(c => c.GymUserId == gymUserId, cancellationToken) is not { } customer)
+        {
+            return new CardChargeResult(CardChargeOutcome.NoSavedCard); // never paid by card here
+        }
+
+        var metadata = new Dictionary<string, string>
+        {
+            [StripeMetadata.GymId] = account.GymId.ToString(),
+            [StripeMetadata.GymUserId] = gymUserId.ToString(),
+            [StripeMetadata.Purchase] = "desk_sale", // not "one_time": payment_intent.succeeded leaves it to the sale
+        };
+        var charge = await gateway.Value.ChargeSavedCardAsync(account.StripeAccountRef, customer.CustomerRef, amount, currency, description, metadata, idempotencyKey, cancellationToken);
+        return charge switch
+        {
+            null => new CardChargeResult(CardChargeOutcome.NoSavedCard),
+            { Charged: true } => new CardChargeResult(CardChargeOutcome.Charged, charge.IntentRef),
+            _ => new CardChargeResult(CardChargeOutcome.Declined),
+        };
+    }
+
+    public async Task RefundSavedCardChargeAsync(string chargeRef, long amount, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        var account = await db.PaymentAccounts.FirstAsync(cancellationToken);
+        await gateway.Value.RefundAsync(account.StripeAccountRef, null, chargeRef, amount, idempotencyKey, cancellationToken);
+    }
 
     public async Task<BillingDayStats> GetDayStatsAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
     {

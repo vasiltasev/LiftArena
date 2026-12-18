@@ -170,12 +170,23 @@ public class AppointmentTests(DatabaseFixture fixture)
         var free = preview.GetProperty("dates").EnumerateArray().Where(d => d.GetProperty("free").GetBoolean()).Select(d => d.GetProperty("startsAt").GetDateTimeOffset()).ToList();
         free.Select(d => TimeZoneInfo.ConvertTime(d, TimeZoneInfo.FindSystemTimeZoneById("Europe/Skopje")).TimeOfDay).Distinct().Count().ShouldBe(1, "same local time every week");
 
+        // The taken week moves to another free time that day (#204); series slots may reach past the booking window.
+        var skopje = TimeZoneInfo.FindSystemTimeZoneById("Europe/Skopje");
+        string Day(DateTimeOffset d) => TimeZoneInfo.ConvertTime(d, skopje).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        async Task<List<DateTimeOffset>> Slots(DateTimeOffset day, bool series) =>
+            [.. (await ana.Client.GetFromJsonAsync<JsonElement>(w.Url($"providers/{w.ProviderId}/slots?serviceId={w.Pt}&from={Day(day)}&to={Day(day)}&series={series}"), Ct))
+                .EnumerateArray().Select(x => x.GetProperty("startsAt").GetDateTimeOffset())];
+        (await Slots(first.AddDays(70), series: false)).ShouldBeEmpty("past the normal booking window");
+        (await Slots(first.AddDays(70), series: true)).ShouldNotBeEmpty("a series may reach that far");
+        var moved = (await Slots(first, series: true)).First(x => x != first);
+        free.Insert(0, moved);
+
         var series = await SeriesAsync(ana, w, free);
-        series.GetProperty("appointments").EnumerateArray().Select(a => a.GetProperty("status").GetString()).ShouldBe(["Requested", "Requested", "Requested"]);
+        series.GetProperty("appointments").EnumerateArray().Select(a => a.GetProperty("status").GetString()).ShouldBe(["Requested", "Requested", "Requested", "Requested"]);
         series.GetProperty("skipped").GetArrayLength().ShouldBe(0);
         var seriesId = series.GetProperty("id").GetGuid();
         (await TestData.ScalarAsync<long>(Admin, "SELECT coalesce(sum(-u.delta), 0) FROM billing.entitlement_usages u JOIN scheduling.appointments a ON a.id = u.reference_id WHERE a.series_id = $1", seriesId))
-            .ShouldBe(3, "one use per appointment");
+            .ShouldBe(4, "one use per appointment");
 
         // Each date is an ordinary appointment: the database still refuses an overlapping copy for the provider.
         var overlap = await Should.ThrowAsync<Npgsql.PostgresException>(() => TestData.ExecuteAsync(Admin,

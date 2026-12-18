@@ -85,3 +85,29 @@ internal sealed class AnnouncementRecipient : Audited, INotTenantScoped
 
     public Guid GymUserId { get; private set; }
 }
+
+/// <summary>
+/// An audience kept under a name (#204, ERD SavedAudience), e.g. "Sauna regulars", to send to again. The filter is stored,
+/// not the people: every send finds who matches at that moment.
+/// </summary>
+internal sealed class SavedAudience : Entity, INotTenantScoped
+{
+    public const int MaxName = 80;
+
+    private SavedAudience(Guid tenantGymId, string name, string audienceFilter)
+    {
+        TenantGymId = tenantGymId;
+        Name = name;
+        AudienceFilter = audienceFilter;
+    }
+
+    /// <summary>The gym (like announcements: endpoints filter by the request's gym).</summary>
+    public Guid TenantGymId { get; private set; }
+
+    public string Name { get; private set; }
+
+    /// <summary>The audience as JSON (jsonb).</summary>
+    public string AudienceFilter { get; private set; }
+
+    public static SavedAudience Create(Guid gymId, string name, string audienceFilter) => new(gymId, name.Trim(), audienceFilter);
+}

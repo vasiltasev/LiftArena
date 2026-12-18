@@ -74,6 +74,8 @@ internal static class TrainingEndpoints
             .WithSummary("Personal records and the chart of one exercise").ProducesProblem(StatusCodes.Status404NotFound);
 
         mine.MapGet("/workouts", MyHistoryAsync).WithName("GetMyWorkouts").WithSummary("My workouts, newest first (cursor)");
+        mine.MapGet("/workouts/days", MyDaysAsync).WithName("GetMyWorkoutDays").WithSummary("Days with a workout between two dates (max 62 days), for the calendar")
+            .ProducesValidationProblem();
         mine.MapGet("/workouts/open", MyOpenAsync).WithName("GetMyOpenWorkout").WithSummary("My open workout (204 when there is none)");
         mine.MapPost("/workouts", StartMineAsync).WithName("StartMyWorkout").WithSummary("Start a workout at a gym, or get the open one")
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -244,6 +246,12 @@ internal static class TrainingEndpoints
 
     private static async Task<Ok<WorkoutPage>> MyHistoryAsync(Guid? cursor, int? limit, ICurrentUser user, Logbook book, CancellationToken cancellationToken) =>
         TypedResults.Ok(await book.HistoryAsync(Me(user).OwnerUserId, cursor, limit, cancellationToken));
+
+    private static async Task<Results<Ok<List<WorkoutDay>>, ProblemHttpResult>> MyDaysAsync(
+        DateOnly from, DateOnly to, ICurrentUser user, Logbook book, CancellationToken cancellationToken) =>
+        to < from || to.DayNumber - from.DayNumber > 61
+            ? ValidationProblems.Field("to", "training.range_invalid")
+            : TypedResults.Ok(await book.DaysAsync(Me(user).OwnerUserId, from, to, cancellationToken));
 
     private static async Task<Results<Ok<WorkoutResponse>, NoContent>> MyOpenAsync(ICurrentUser user, Logbook book, CancellationToken cancellationToken)
     {

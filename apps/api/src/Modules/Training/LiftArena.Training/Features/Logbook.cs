@@ -29,6 +29,9 @@ internal sealed record WorkoutSummary(
 
 internal sealed record WorkoutPage(IReadOnlyList<WorkoutSummary> Items, Guid? NextCursor);
 
+/// <summary>A day with a workout, for the calendar (#204).</summary>
+internal sealed record WorkoutDay(DateOnly Date, Guid WorkoutId);
+
 internal sealed record ProgressPoint(DateOnly Date, decimal HeaviestKg, decimal EstimatedOneRepMaxKg, decimal VolumeKg);
 
 /// <param name="HeaviestKg">Personal record: the heaviest weight lifted (any reps). Null before the first set.</param>
@@ -118,6 +121,11 @@ internal sealed class Logbook(TrainingDbContext db, IIdentityApi identity, TimeP
             [.. w.Exercises.OrderBy(e => e.Order).Select(e => names.GetValueOrDefault(e.ExerciseId, ""))])).ToList();
         return new WorkoutPage(items, rows.Count > take ? page[^1].Id : null);
     }
+
+    /// <summary>Workouts between two dates (both included), oldest first: the calendar marks those days.</summary>
+    public async Task<List<WorkoutDay>> DaysAsync(Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        await db.Workouts.AsNoTracking().Where(w => w.UserId == userId && w.Date >= from && w.Date <= to)
+            .OrderBy(w => w.Date).ThenBy(w => w.Id).Select(w => new WorkoutDay(w.Date, w.Id)).ToListAsync(cancellationToken);
 
     public Task<Workout?> OpenAsync(Guid userId, CancellationToken cancellationToken) =>
         Full().FirstOrDefaultAsync(w => w.UserId == userId && w.FinishedAt == null, cancellationToken);

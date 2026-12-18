@@ -48,6 +48,23 @@ internal sealed record AnnouncementRequest(
 
 internal sealed record AudienceCountResponse(int Count);
 
+internal sealed record SavedAudienceRequest(string Name, Audience Audience);
+
+internal sealed record SavedAudienceResponse(Guid Id, string Name, Audience Audience)
+{
+    public static SavedAudienceResponse From(SavedAudience a) =>
+        new(a.Id, a.Name, JsonSerializer.Deserialize<Audience>(a.AudienceFilter, JsonSerializerOptions.Web) ?? new Audience());
+}
+
+internal sealed class SavedAudienceValidator : AbstractValidator<SavedAudienceRequest>
+{
+    public SavedAudienceValidator()
+    {
+        RuleFor(r => r.Name).NotEmpty().WithErrorCode("common.required").MaximumLength(SavedAudience.MaxName).WithErrorCode("common.too_long");
+        RuleFor(r => r.Audience).NotNull().SetValidator(new AudienceValidator());
+    }
+}
+
 internal sealed record AnnouncementResponse(
     Guid Id, string? TitleMk, string? BodyMk, string? TitleEn, string? BodyEn, bool SendEmail, DateTimeOffset ScheduledFor, DateTimeOffset? SentAt,
     DateTimeOffset? CancelledAt, int? RecipientCount, DateTimeOffset CreatedAt)
@@ -195,6 +212,12 @@ internal static class AnnouncementErrors
 {
     public static readonly SharedKernel.Domain.Error NotFound =
         SharedKernel.Domain.Error.NotFound("notifications.announcement_not_found", "No such scheduled announcement.");
+
+    public static readonly SharedKernel.Domain.Error AudienceNotFound =
+        SharedKernel.Domain.Error.NotFound("notifications.audience_not_found", "No such saved audience.");
+
+    public static readonly SharedKernel.Domain.Error AudienceNameTaken =
+        SharedKernel.Domain.Error.Conflict("notifications.audience_name_taken", "An audience with this name is already saved.");
 }
 
 internal static class AnnouncementEndpoints
@@ -207,6 +230,13 @@ internal static class AnnouncementEndpoints
             .WithSummary("Scheduled and sent announcements, newest first").RequirePermission(Permissions.AnnouncementsSend);
         gym.MapPost("/announcements", CreateAsync).WithName("CreateAnnouncement").WithTags("Announcements")
             .WithSummary("Send an announcement now, or schedule it").WithValidation<AnnouncementRequest>().RequirePermission(Permissions.AnnouncementsSend);
+        gym.MapGet("/saved-audiences", SavedListAsync).WithName("GetSavedAudiences").WithTags("Announcements")
+            .WithSummary("Audiences kept under a name").RequirePermission(Permissions.AnnouncementsSend);
+        gym.MapPost("/saved-audiences", SaveAsync).WithName("SaveAudience").WithTags("Announcements")
+            .WithSummary("Keep an audience under a name").WithValidation<SavedAudienceRequest>().RequirePermission(Permissions.AnnouncementsSend)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        gym.MapDelete("/saved-audiences/{id:guid}", ForgetAsync).WithName("DeleteSavedAudience").WithTags("Announcements")
+            .WithSummary("Forget a saved audience").RequirePermission(Permissions.AnnouncementsSend).ProducesProblem(StatusCodes.Status404NotFound);
         gym.MapPost("/announcements/{id:guid}/cancel", CancelAsync).WithName("CancelAnnouncement").WithTags("Announcements")
             .WithSummary("Cancel a scheduled announcement").RequirePermission(Permissions.AnnouncementsSend).ProducesProblem(StatusCodes.Status404NotFound);
     }
@@ -238,6 +268,32 @@ internal static class AnnouncementEndpoints
         var saved = await db.Announcements.AsNoTracking().SingleAsync(a => a.Id == announcement.Id, cancellationToken);
         return TypedResults.Created($"/api/v1/gyms/{tenant.GymId}/announcements/{saved.Id}", AnnouncementResponse.From(saved));
     }
+
+    private static async Task<Ok<List<SavedAudienceResponse>>> SavedListAsync(ITenantContext tenant, NotificationsDbContext db, CancellationToken cancellationToken) =>
+        TypedResults.Ok((await db.SavedAudiences.AsNoTracking().Where(a => a.TenantGymId == tenant.GymId).OrderBy(a => a.Name).ToListAsync(cancellationToken))
+            .Select(SavedAudienceResponse.From).ToList());
+
+    private static async Task<Results<Created<SavedAudienceResponse>, ProblemHttpResult>> SaveAsync(
+        SavedAudienceRequest request, ITenantContext tenant, NotificationsDbContext db, CancellationToken cancellationToken)
+    {
+        var audience = SavedAudience.Create(tenant.GymId!.Value, request.Name, JsonSerializer.Serialize(request.Audience, JsonSerializerOptions.Web));
+        db.SavedAudiences.Add(audience);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            return AnnouncementErrors.AudienceNameTaken.ToProblem();
+        }
+
+        return TypedResults.Created($"/api/v1/gyms/{tenant.GymId}/saved-audiences/{audience.Id}", SavedAudienceResponse.From(audience));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> ForgetAsync(Guid id, ITenantContext tenant, NotificationsDbContext db, CancellationToken cancellationToken) =>
+        await db.SavedAudiences.Where(a => a.Id == id && a.TenantGymId == tenant.GymId).ExecuteDeleteAsync(cancellationToken) == 0
+            ? AnnouncementErrors.AudienceNotFound.ToProblem()
+            : TypedResults.NoContent();
 
     private static async Task<Results<Ok<AnnouncementResponse>, ProblemHttpResult>> CancelAsync(
         Guid id, ITenantContext tenant, NotificationsDbContext db, TimeProvider clock, CancellationToken cancellationToken)

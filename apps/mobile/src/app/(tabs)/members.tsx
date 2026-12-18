@@ -59,8 +59,9 @@ function Section({ title, members, zone }: { title: string; members: MyMemberRes
               <View className="flex-1">
                 <Text className="font-inter-semibold text-base text-foreground">{name}</Text>
                 <Text className="font-inter text-sm text-muted-foreground" numberOfLines={1}>
-                  {t(`mobile.members.types.${m.type}`)}
-                  {m.planName ? ` · ${m.planName}` : ''}
+                  {(m.assignments.length > 0 ? m.assignments : [{ type: m.type, planName: m.planName }])
+                    .map((x) => t(`mobile.members.types.${x.type}`) + (x.planName ? ` · ${x.planName}` : ''))
+                    .join(' + ')}
                 </Text>
               </View>
               {m.inGymSince && (
