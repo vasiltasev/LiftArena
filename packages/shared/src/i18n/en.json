@@ -2049,5 +2049,60 @@
     "shifts": "Closed shifts",
     "closedAt": "Closed",
     "difference": "Difference"
+  },
+  "analytics": {
+    "notAllowed": "Only owners and managers see the analytics.",
+    "period": "Period",
+    "lastDays_one": "Last {{count}} day",
+    "lastDays_other": "Last {{count}} days",
+    "location": "Location",
+    "allLocations": "All locations",
+    "csv": "Download CSV",
+    "kpis": {
+      "activeMembers": "Active members",
+      "newMembers": "New members",
+      "churn": "Churn",
+      "mrr": "MRR",
+      "revenue": "Revenue",
+      "productRevenue": "Product sales",
+      "checkIns": "Check-ins",
+      "fillRate": "Class fill rate",
+      "noShowRate": "No-show rate"
+    },
+    "basicNote": "Your plan shows these numbers for the last 30 days. Pro and Business add charts, full history and CSV export.",
+    "seePlans": "See plans",
+    "empty": "No numbers yet: they're calculated every hour.",
+    "mrrAndRevenue": "MRR and revenue",
+    "lineLegend": "Solid line: MRR · dashed line: revenue per day",
+    "heatmap": "Busy hours (check-ins)",
+    "byMode": "Revenue by training mode",
+    "byMethod": "Revenue by payment method",
+    "classFill": "Class fill (booked / places)",
+    "trainers": "Trainers",
+    "trainerLine": "{{classes}} classes · {{hours}} h appointments",
+    "noCheckIns": "No check-ins in this period.",
+    "nothingYet": "Nothing in this period.",
+    "modes": {
+      "Solo": "Solo",
+      "SemiPersonal": "Semi-personal",
+      "Personal": "Personal training"
+    },
+    "methods": {
+      "Cash": "Cash",
+      "Card": "Card",
+      "BankTransfer": "Bank transfer",
+      "CardOnFile": "Saved card"
+    },
+    "weekdays": {
+      "0": "Mon",
+      "1": "Tue",
+      "2": "Wed",
+      "3": "Thu",
+      "4": "Fri",
+      "5": "Sat",
+      "6": "Sun"
+    },
+    "cell_one": "{{hour}}:00 · {{count}} check-in",
+    "cell_other": "{{hour}}:00 · {{count}} check-ins"
   }
 }
