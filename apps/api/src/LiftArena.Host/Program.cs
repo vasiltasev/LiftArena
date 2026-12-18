@@ -12,6 +12,7 @@ using LiftArena.Audit;
 using LiftArena.Training;
 using LiftArena.Messaging;
 using LiftArena.Sales;
+using LiftArena.Analytics;
 using LiftArena.Scheduling;
 using LiftArena.Tenancy;
 using Serilog;
@@ -47,6 +48,7 @@ try
     builder.Services.AddTrainingModule();
     builder.Services.AddMessagingModule();
     builder.Services.AddSalesModule();
+    builder.Services.AddAnalyticsModule();
 
     var app = builder.Build();
 
@@ -76,7 +78,8 @@ try
         .MapAuditEndpoints()
         .MapTrainingEndpoints()
         .MapMessagingEndpoints()
-        .MapSalesEndpoints();
+        .MapSalesEndpoints()
+        .MapAnalyticsEndpoints();
 
     app.MapLiveHub();
     app.MapJobsDashboard();

@@ -14,6 +14,43 @@ namespace LiftArena.Scheduling;
 internal sealed partial class SchedulingApi(
     SchedulingDbContext db, IServiceScopeFactory scopes, ITenancyApi tenancy, IBillingApi billing, TimeProvider clock, ILogger<SchedulingApi> logger) : ISchedulingApi
 {
+    public async Task<SchedulingDayStats> GetDayStatsAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+    {
+        var sessions = await db.ClassSessions.AsNoTracking()
+            .Where(s => s.StartsAt >= start && s.StartsAt < end && s.Status != SessionStatus.Cancelled)
+            .Select(s => new { s.Id, s.LocationId, s.ClassTypeId, s.TrainerGymUserId, s.Capacity }).ToListAsync(cancellationToken);
+        var ids = sessions.Select(s => s.Id).ToList();
+        var bookings = await db.ClassBookings.AsNoTracking()
+            .Where(b => ids.Contains(b.ClassSessionId) && b.Status != BookingStatus.Cancelled)
+            .Select(b => new { b.ClassSessionId, b.Status }).ToListAsync(cancellationToken);
+        var appointments = await db.Appointments.AsNoTracking()
+            .Where(a => a.StartsAt >= start && a.StartsAt < end
+                && (a.Status == AppointmentStatus.Confirmed || a.Status == AppointmentStatus.Completed || a.Status == AppointmentStatus.NoShow))
+            .Select(a => new { a.LocationId, a.ProviderGymUserId, a.StartsAt, a.EndsAt }).ToListAsync(cancellationToken);
+        var typeNames = await db.ClassTypes.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken);
+        var sessionOf = sessions.ToDictionary(s => s.Id);
+
+        var locations = sessions.Select(s => s.LocationId).Concat(appointments.Select(a => a.LocationId)).Distinct()
+            .Select(location => new LocationClassStats(
+                location,
+                bookings.Count(b => sessionOf[b.ClassSessionId].LocationId == location),
+                sessions.Where(s => s.LocationId == location).Sum(s => s.Capacity),
+                bookings.Count(b => sessionOf[b.ClassSessionId].LocationId == location && b.Status == BookingStatus.NoShow),
+                appointments.Count(a => a.LocationId == location)))
+            .ToList();
+        var classTypes = sessions.GroupBy(s => s.ClassTypeId)
+            .Select(g => new ClassTypeStats(typeNames.GetValueOrDefault(g.Key, ""), bookings.Count(b => sessionOf[b.ClassSessionId].ClassTypeId == g.Key), g.Sum(s => s.Capacity)))
+            .ToList();
+        var trainers = sessions.Select(s => s.TrainerGymUserId)
+            .Concat(appointments.Select(a => a.ProviderGymUserId)).Distinct()
+            .Select(t => new TrainerStats(
+                t,
+                sessions.Count(s => s.TrainerGymUserId == t),
+                (int)appointments.Where(a => a.ProviderGymUserId == t).Sum(a => (a.EndsAt - a.StartsAt).TotalMinutes)))
+            .ToList();
+        return new SchedulingDayStats(locations, classTypes, trainers);
+    }
+
     public async Task<IReadOnlyList<Guid>> AttendedClassTypesAsync(
         IReadOnlyCollection<Guid> gymUserIds, IReadOnlyCollection<Guid> classTypeIds, DateTimeOffset since, CancellationToken cancellationToken)
     {

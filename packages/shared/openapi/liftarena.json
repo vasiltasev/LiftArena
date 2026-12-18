@@ -11117,6 +11117,260 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/analytics/overview": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "KPI cards and daily numbers (format=csv on the full tier)",
+        "operationId": "GetAnalyticsOverview",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/analytics/heatmap": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Check-ins by weekday and hour (full tier)",
+        "operationId": "GetAnalyticsHeatmap",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HeatCell"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/analytics/breakdown": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Revenue by Offer / Method / Mode, fill by ClassType, Trainer utilization (full tier)",
+        "operationId": "GetAnalyticsBreakdown",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BreakdownRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/analytics/rebuild": {
+      "post": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Recalculate the last N days (backfill; the hourly job keeps today and yesterday fresh)",
+        "operationId": "RebuildAnalytics",
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gyms/{gymId}/staff": {
       "get": {
         "tags": [
@@ -16939,6 +17193,27 @@
           }
         }
       },
+      "BreakdownRow": {
+        "required": [
+          "label",
+          "value",
+          "extra"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "extra": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "CancelPlanRequest": {
         "required": [
           "reason"
@@ -18040,6 +18315,40 @@
           "Saturday"
         ]
       },
+      "DayPoint": {
+        "required": [
+          "date",
+          "activeMembers",
+          "mrr",
+          "revenue",
+          "productRevenue",
+          "checkIns"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "activeMembers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mrr": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "productRevenue": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "checkIns": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "DeleteMeRequest": {
         "required": [
           "password"
@@ -18895,6 +19204,28 @@
           }
         }
       },
+      "HeatCell": {
+        "required": [
+          "weekday",
+          "hour",
+          "checkIns"
+        ],
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "checkIns": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -19187,6 +19518,74 @@
         "properties": {
           "code": {
             "type": "string"
+          }
+        }
+      },
+      "Kpis": {
+        "required": [
+          "activeMembers",
+          "newMembers",
+          "cancellations",
+          "churnPercent",
+          "mrr",
+          "revenue",
+          "productRevenue",
+          "checkIns",
+          "fillRatePercent",
+          "noShowRatePercent",
+          "appointments"
+        ],
+        "type": "object",
+        "properties": {
+          "activeMembers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "newMembers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancellations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "churnPercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "mrr": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "productRevenue": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "checkIns": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fillRatePercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "noShowRatePercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "appointments": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -20333,6 +20732,38 @@
         "properties": {
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "OverviewResponse": {
+        "required": [
+          "level",
+          "from",
+          "to",
+          "kpis",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/Kpis"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayPoint"
+            }
           }
         }
       },
@@ -23913,6 +24344,9 @@
     },
     {
       "name": "Sales"
+    },
+    {
+      "name": "Analytics"
     },
     {
       "name": "Staff"

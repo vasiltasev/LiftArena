@@ -3,6 +3,9 @@ namespace LiftArena.Scheduling.Contracts;
 /// <summary>What other modules may ask Scheduling. They never read Scheduling's tables directly.</summary>
 public interface ISchedulingApi
 {
+    /// <summary>Analytics (#189): classes and appointments that started in [start, end), per location, class type and trainer.</summary>
+    Task<SchedulingDayStats> GetDayStatsAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken);
+
     /// <summary>Announcements (#187): which of these people came to a class of one of these types since then.</summary>
     Task<IReadOnlyList<Guid>> AttendedClassTypesAsync(IReadOnlyCollection<Guid> gymUserIds, IReadOnlyCollection<Guid> classTypeIds, DateTimeOffset since, CancellationToken cancellationToken);
 
@@ -64,3 +67,13 @@ public interface ISchedulingApi
 public sealed record DeliveredWork(int Classes, int Appointments);
 
 public sealed record ActivitySummary(string Name, DateTimeOffset StartsAt, Guid LocationId);
+
+/// <param name="Bookings">Bookings that weren't cancelled (attended, no-show or still booked).</param>
+public sealed record LocationClassStats(Guid LocationId, int Bookings, int Capacity, int NoShows, int Appointments);
+
+public sealed record ClassTypeStats(string Name, int Bookings, int Capacity);
+
+/// <param name="AppointmentMinutes">Minutes of held or booked appointments (trainer utilization).</param>
+public sealed record TrainerStats(Guid TrainerGymUserId, int Classes, int AppointmentMinutes);
+
+public sealed record SchedulingDayStats(IReadOnlyList<LocationClassStats> Locations, IReadOnlyList<ClassTypeStats> ClassTypes, IReadOnlyList<TrainerStats> Trainers);

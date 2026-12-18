@@ -13,6 +13,9 @@ public interface ICheckInApi
     /// <summary>Announcements (#187): which of these people were let in for one of these services (gym entry, a facility door) since then.</summary>
     Task<IReadOnlyList<Guid>> CheckedInForSinceAsync(IReadOnlyCollection<Guid> gymUserIds, IReadOnlyCollection<Guid> serviceIds, DateTimeOffset since, CancellationToken cancellationToken);
 
+    /// <summary>Analytics (#189): entries let in per location and local hour (0–23) in [start, end), gym entries only.</summary>
+    Task<IReadOnlyList<HourlyCheckIns>> GetHourlyCheckInsAsync(DateTimeOffset start, DateTimeOffset end, string timeZone, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Guid>> NotCheckedInSinceAsync(IReadOnlyCollection<Guid> gymUserIds, DateTimeOffset since, CancellationToken cancellationToken);
 
     /// <summary>A kiosk's device token (#169: kiosks join their location's live front desk feed): its gym and location, or null.</summary>
@@ -20,3 +23,5 @@ public interface ICheckInApi
 }
 
 public sealed record KioskIdentity(Guid GymId, Guid LocationId);
+
+public sealed record HourlyCheckIns(Guid LocationId, int Hour, int Count);

@@ -13,6 +13,7 @@ public static class SalesModule
     public static IServiceCollection AddSalesModule(this IServiceCollection services)
     {
         services.AddModuleDbContext<SalesDbContext>(SalesDbContext.SchemaName);
+        services.AddScoped<Contracts.ISalesApi, SalesApi>();
         services.AddValidatorsFromAssembly(typeof(SalesModule).Assembly, includeInternalTypes: true);
         return services;
     }

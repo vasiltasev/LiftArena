@@ -67,6 +67,9 @@ public interface ITenancyApi
     /// </summary>
     Task<IReadOnlyList<Guid>> GetAudienceAsync(TenancyAudience filter, CancellationToken cancellationToken);
 
+    /// <summary>Analytics (#189): members who joined the gym in [start, end). Call inside the gym's request or job scope.</summary>
+    Task<int> CountNewMembersAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken);
+
     /// <summary>
     /// Where an active staff member works (#121): their assigned open locations, or every open location for an Owner.
     /// Null when the person isn't active staff at this gym.

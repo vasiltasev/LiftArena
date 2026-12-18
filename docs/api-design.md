@@ -452,11 +452,10 @@ GET    /signed-waivers/{id}/pdf                                                 
 ### Analytics and audit
 
 ```
-GET    /analytics/overview?from=&to=&locationId=                                    👑🧑‍💼
-GET    /analytics/attendance-heatmap?from=&to=&locationId=                          👑🧑‍💼
-GET    /analytics/classes?from=&to=&locationId=&format=csv                          👑🧑‍💼 (Full tier)
-GET    /analytics/trainers?from=&to=&locationId=&format=csv                         👑🧑‍💼 (Full tier)
-GET    /analytics/revenue?from=&to=&locationId=&format=csv                          👑🧑‍💼 (Full tier)
+GET    /analytics/overview?from=&to=&locationId=&format=csv                         👑🧑‍💼 (CSV: Full tier)
+GET    /analytics/heatmap?from=&to=&locationId=                                     👑🧑‍💼 (Full tier)
+GET    /analytics/breakdown?kind=Offer|Method|Mode|ClassType|Trainer&from=&to=       👑🧑‍💼 (Full tier)
+POST   /analytics/rebuild?days=              backfill the read model                👑🧑‍💼
 GET    /audit-log?from=&to=&action=&actorId=&cursor=                                👑; 🧑‍💼 own locations
 ```
 
