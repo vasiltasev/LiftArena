@@ -10594,7 +10594,7 @@
         "tags": [
           "Sales"
         ],
-        "summary": "Sell at the desk (Idempotency-Key)",
+        "summary": "Sell at the desk: cash, the gym's terminal or the member's saved card (Idempotency-Key)",
         "operationId": "CreateSale",
         "parameters": [
           {
@@ -20372,6 +20372,24 @@
           }
         }
       },
+      "MyMemberAssignment": {
+        "required": [
+          "type",
+          "planName"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TrainerAssignmentType"
+          },
+          "planName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "MyMemberResponse": {
         "required": [
           "gymUserId",
@@ -20380,7 +20398,8 @@
           "photoUrl",
           "type",
           "planName",
-          "inGymSince"
+          "inGymSince",
+          "assignments"
         ],
         "type": "object",
         "properties": {
@@ -20416,6 +20435,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyMemberAssignment"
+            }
           }
         }
       },
@@ -22395,7 +22420,8 @@
       "SaleMethod": {
         "enum": [
           "Cash",
-          "Card"
+          "Card",
+          "CardOnFile"
         ]
       },
       "SaleRequest": {

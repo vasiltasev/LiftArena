@@ -10,7 +10,9 @@ import {
   useGetCurrentDrawer,
   useGetDrawerReport,
   useGetProducts,
+  useGetMembers,
   useGetSales,
+  type MemberListItem,
   type SaleMethod,
   type DrawerResponse,
   type ProductSaleResponse,
@@ -29,7 +31,8 @@ const refresh = (client: ReturnType<typeof useQueryClient>) =>
   void client.invalidateQueries({ predicate: (q) => /\/(sales|stock|cash-drawers)/.test(String(q.queryKey[0])) });
 
 /**
- * The till (#51, flow 11): tap products, choose cash or the gym's own card terminal, charge. Cash needs the open drawer.
+ * The till (#51, flow 11): tap products, choose cash, the gym's own card terminal or the member's saved card (#204),
+ * charge. Cash needs the open drawer; a saved card needs the member, found by name.
  * The receipt says it isn't a fiscal receipt. Below, today's sales; Owners and Managers can refund one.
  */
 export function Till({ gymId, locationId, canRefund }: { gymId: string; locationId: string; canRefund: boolean }) {
@@ -43,17 +46,22 @@ export function Till({ gymId, locationId, canRefund }: { gymId: string; location
   const [method, setMethod] = useState<SaleMethod>('Cash');
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [receipt, setReceipt] = useState<ProductSaleResponse | null>(null);
+  const [member, setMember] = useState<MemberListItem | null>(null);
+  const [query, setQuery] = useState('');
+  const found = useGetMembers(gymId, { search: query, pageSize: 5 }, { query: { enabled: method === 'CardOnFile' && !member && query.trim().length >= 2 } });
   const lines = Object.entries(cart).filter(([, q]) => q > 0);
   const priceOf = (id: string) => products.data?.find((p) => p.id === id)?.price.amount ?? 0;
   const total = lines.reduce((sum, [id, q]) => sum + priceOf(id) * q, 0);
   const drawerOpen = Boolean(drawer.data);
   const sell = useMutation({
     mutationFn: () =>
-      createSale(gymId, { locationId, gymUserId: null, method, lines: lines.map(([productId, quantity]) => ({ productId, quantity })) }, { headers: { 'Idempotency-Key': key } }),
+      createSale(gymId, { locationId, gymUserId: method === 'CardOnFile' ? (member?.gymUserId ?? null) : null, method, lines: lines.map(([productId, quantity]) => ({ productId, quantity })) }, { headers: { 'Idempotency-Key': key } }),
     onSuccess: (sale) => {
       setReceipt(sale);
       setCart({});
       setKey(crypto.randomUUID()); // the next sale is a new one
+      setMember(null);
+      setQuery('');
       refresh(client);
     },
   });
@@ -95,15 +103,35 @@ export function Till({ gymId, locationId, canRefund }: { gymId: string; location
               <span>{formatMoney({ amount: total, currency: 'MKD' }, language)}</span>
             </div>
             <div className="flex gap-2" role="radiogroup" aria-label={t('sales.method')}>
-              {(['Cash', 'Card'] as const).map((m) => (
+              {(['Cash', 'Card', 'CardOnFile'] as const).map((m) => (
                 <Button key={m} role="radio" aria-checked={method === m} variant={method === m ? 'default' : 'secondary'} onClick={() => setMethod(m)}>
                   {t(`sales.methods.${m}`)}
                 </Button>
               ))}
             </div>
             {method === 'Cash' && drawer.isSuccess && !drawerOpen && <p className="text-sm text-warning-text">{t('sales.openDrawerFirst')}</p>}
+            {method === 'CardOnFile' &&
+              (member ? (
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span>{t('sales.chargedTo', { name: `${member.firstName} ${member.lastName}` })}</span>
+                  <Button size="sm" variant="ghost" onClick={() => setMember(null)}>
+                    {t('sales.changeMember')}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <Field id="till-member" label={t('sales.whoseCard')}>
+                    <Input id="till-member" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('sales.searchMember')} autoComplete="off" />
+                  </Field>
+                  {(found.data?.items ?? []).map((m) => (
+                    <button key={m.gymUserId} type="button" className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => setMember(m)}>
+                      {m.firstName} {m.lastName} <span className="text-muted-foreground">{m.email}</span>
+                    </button>
+                  ))}
+                </div>
+              ))}
             {sell.isError && <ErrorMessage error={sell.error} />}
-            <Button className="w-full" disabled={lines.length === 0 || sell.isPending || (method === 'Cash' && !drawerOpen)} onClick={() => sell.mutate()}>
+            <Button className="w-full" disabled={lines.length === 0 || sell.isPending || (method === 'Cash' && !drawerOpen) || (method === 'CardOnFile' && !member)} onClick={() => sell.mutate()}>
               {t('sales.charge', { total: formatMoney({ amount: total, currency: 'MKD' }, language) })}
             </Button>
           </CardContent>

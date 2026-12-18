@@ -40,6 +40,9 @@ internal sealed record PaidIntent(string IntentRef, bool Succeeded, long Amount,
 internal sealed record SubscriptionState(string SubscriptionRef, string Status, IReadOnlyDictionary<string, string> Metadata);
 
 /// <summary>A card saved through a SetupIntent (update card, #36).</summary>
+/// <param name="IntentRef">The payment intent (also kept for a refused attempt, for the gym's Stripe dashboard).</param>
+internal sealed record OffSessionCharge(bool Charged, string IntentRef);
+
 internal sealed record SavedCard(string SetupIntentRef, bool Succeeded, string? CustomerRef, string? PaymentMethodRef, IReadOnlyDictionary<string, string> Metadata);
 
 /// <summary>
@@ -107,7 +110,16 @@ internal interface IStripeGateway
     /// </summary>
     Task UseCardAsync(string accountRef, string customerRef, string paymentMethodRef, IReadOnlyList<string> subscriptionRefs, CancellationToken cancellationToken);
 
-    /// <summary>Refunds part or all of a card payment (an invoice's payment or a one-time payment intent); returns Stripe's refund.</summary>
+    /// <summary>
+    /// Charges the customer's saved card without them confirming it (a desk sale, #204): the default card, else the newest
+    /// saved card. Null when the customer has no card; a declined card (or one needing 3-D Secure) gives a result that isn't
+    /// <see cref="OffSessionCharge.Charged"/>.
+    /// </summary>
+    Task<OffSessionCharge?> ChargeSavedCardAsync(
+        string accountRef, string customerRef, long amount, string currency, string description, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
+        CancellationToken cancellationToken);
+
+        /// <summary>Refunds part or all of a card payment (an invoice's payment or a one-time payment intent); returns Stripe's refund.</summary>
     Task<string> RefundAsync(string accountRef, string? invoiceRef, string? intentRef, long amount, string idempotencyKey, CancellationToken cancellationToken);
 }
 
@@ -367,7 +379,50 @@ internal sealed class StripeGateway(IOptions<StripeOptions> options) : IStripeGa
         }
     }
 
-    public async Task<string> RefundAsync(string accountRef, string? invoiceRef, string? intentRef, long amount, string idempotencyKey, CancellationToken cancellationToken)
+    public async Task<OffSessionCharge?> ChargeSavedCardAsync(
+        string accountRef, string customerRef, long amount, string currency, string description, IReadOnlyDictionary<string, string> metadata, string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        var customer = await new CustomerService(_client).GetAsync(customerRef, null, On(accountRef), cancellationToken);
+        var card = customer.InvoiceSettings?.DefaultPaymentMethodId;
+        if (card is null)
+        {
+            var cards = await new PaymentMethodService(_client).ListAsync(
+                new PaymentMethodListOptions { Customer = customerRef, Type = "card", Limit = 1 }, On(accountRef), cancellationToken);
+            card = cards.Data.FirstOrDefault()?.Id;
+        }
+
+        if (card is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var intent = await new PaymentIntentService(_client).CreateAsync(
+                new PaymentIntentCreateOptions
+                {
+                    Customer = customerRef,
+                    PaymentMethod = card,
+                    Amount = amount,
+                    Currency = currency.ToLowerInvariant(),
+                    Description = description,
+                    OffSession = true,
+                    Confirm = true,
+                    Metadata = new Dictionary<string, string>(metadata),
+                },
+                On(accountRef, idempotencyKey),
+                cancellationToken);
+            return new OffSessionCharge(intent.Status == "succeeded", intent.Id);
+        }
+        catch (StripeException ex) when (ex.StripeError?.Type == "card_error")
+        {
+            // Declined, or authentication_required (the member would have to confirm in their bank's app).
+            return new OffSessionCharge(false, ex.StripeError.PaymentIntent?.Id ?? "");
+        }
+    }
+
+        public async Task<string> RefundAsync(string accountRef, string? invoiceRef, string? intentRef, long amount, string idempotencyKey, CancellationToken cancellationToken)
     {
         if (intentRef is null && invoiceRef is not null)
         {

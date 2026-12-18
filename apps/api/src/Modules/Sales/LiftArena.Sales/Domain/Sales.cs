@@ -3,11 +3,15 @@ using LiftArena.SharedKernel.Tenancy;
 
 namespace LiftArena.Sales.Domain;
 
-/// <summary>Cash into the drawer, or the gym's own card terminal (recorded only: LiftArena doesn't touch the money).</summary>
+/// <summary>
+/// Cash into the drawer, the gym's own card terminal (recorded only: LiftArena doesn't touch the money), or the member's
+/// card saved with the gym in Stripe, charged by Billing while they stand at the desk (#204).
+/// </summary>
 internal enum SaleMethod
 {
     Cash,
     Card,
+    CardOnFile,
 }
 
 internal enum SaleStatus
@@ -38,6 +42,9 @@ internal sealed class Sale : Entity, ITenantScoped
 
     public Guid? CashDrawerSessionId { get; private set; }
 
+    /// <summary>Stripe's payment intent of a <see cref="SaleMethod.CardOnFile"/> sale (to refund it).</summary>
+    public string? CardChargeRef { get; private set; }
+
     public SaleMethod Method { get; private set; }
 
     public Money Total { get; private set; }
@@ -64,6 +71,8 @@ internal sealed class Sale : Entity, ITenantScoped
         sale.Total = new Money(sale._lines.Sum(l => l.LineTotal.Amount), currency);
         return sale;
     }
+
+    public void PaidByCardOnFile(string chargeRef) => CardChargeRef = chargeRef;
 
     public void Refund(Guid? drawer, DateTimeOffset now)
     {

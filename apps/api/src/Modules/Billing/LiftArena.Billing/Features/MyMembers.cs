@@ -14,9 +14,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LiftArena.Billing.Features;
 
+internal sealed record MyMemberAssignment(TrainerAssignmentType Type, string? PlanName);
+
+/// <param name="Type">The newest assignment's type (kept for older apps); <paramref name="Assignments"/> has every current one.</param>
 /// <param name="InGymSince">Their latest entry when they're in the gym now (counted for AutoCheckoutMinutes); else null.</param>
+/// <param name="Assignments">Every current assignment to me, newest first: e.g. semi-personal from a plan and personal training.</param>
 internal sealed record MyMemberResponse(
-    Guid GymUserId, string FirstName, string LastName, Uri? PhotoUrl, TrainerAssignmentType Type, string? PlanName, DateTimeOffset? InGymSince);
+    Guid GymUserId, string FirstName, string LastName, Uri? PhotoUrl, TrainerAssignmentType Type, string? PlanName, DateTimeOffset? InGymSince,
+    IReadOnlyList<MyMemberAssignment> Assignments);
 
 /// <summary>
 /// A trainer's "My members" (#128, design/screens.md): the members assigned to them now (semi-personal from the plan
@@ -45,8 +50,9 @@ internal static class MyMembersEndpoints
         var running = (await db.MemberPlans.AsNoTracking().Where(m => linked.Contains(m.Id)).ToListAsync(cancellationToken))
             .Where(m => m.IsRunning(now)).Select(m => m.Id).ToHashSet();
         assignments = [.. assignments.Where(a => a.MemberPlanId is not { } plan || running.Contains(plan))]; // a plan that ran out (not renewed) ends it
-        var latest = assignments.GroupBy(a => a.MemberGymUserId).Select(g => g.OrderByDescending(a => a.StartsAt).First()).ToList();
-        var planIds = latest.Where(a => a.MemberPlanId is not null).Select(a => a.MemberPlanId!.Value).ToList();
+        var byMember = assignments.GroupBy(a => a.MemberGymUserId).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.StartsAt).ToList());
+        var latest = byMember.Values.Select(g => g[0]).ToList();
+        var planIds = assignments.Where(a => a.MemberPlanId is not null).Select(a => a.MemberPlanId!.Value).ToList();
         var planNames = await (
             from mp in db.MemberPlans.AsNoTracking()
             join p in db.Plans.AsNoTracking() on mp.PlanId equals p.Id
@@ -62,7 +68,8 @@ internal static class MyMembersEndpoints
             var profile = people.TryGetValue(a.MemberGymUserId, out var userId) ? await identity.GetProfileAsync(userId, cancellationToken) : null;
             members.Add(new MyMemberResponse(
                 a.MemberGymUserId, profile?.FirstName ?? "", profile?.LastName ?? "", profile?.PhotoUrl, a.Type,
-                a.MemberPlanId is { } plan ? planNames.GetValueOrDefault(plan) : null, inGym.TryGetValue(a.MemberGymUserId, out var since) ? since : null));
+                a.MemberPlanId is { } plan ? planNames.GetValueOrDefault(plan) : null, inGym.TryGetValue(a.MemberGymUserId, out var since) ? since : null,
+                [.. byMember[a.MemberGymUserId].Select(x => new MyMemberAssignment(x.Type, x.MemberPlanId is { } p ? planNames.GetValueOrDefault(p) : null))]));
         }
 
         return TypedResults.Ok(members

@@ -68,7 +68,34 @@ public interface IBillingApi
     /// that local day. Called by the hourly analytics job with the gym selected.
     /// </summary>
     Task<BillingDayStats> GetDayStatsAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Card on file at the till (#204): charges the member's saved card on the gym's connected account while the member is
+    /// at the desk (off-session). The same <paramref name="idempotencyKey"/> never charges twice. Call inside the gym's
+    /// request.
+    /// </summary>
+    Task<CardChargeResult> ChargeSavedCardAsync(Guid gymUserId, long amount, string currency, string description, string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>Gives back part or all of a <see cref="ChargeSavedCardAsync"/> charge (a till refund).</summary>
+    Task RefundSavedCardChargeAsync(string chargeRef, long amount, string idempotencyKey, CancellationToken cancellationToken);
 }
+
+public enum CardChargeOutcome
+{
+    Charged,
+
+    /// <summary>The gym doesn't take card payments (no Stripe, or the connected account can't charge yet).</summary>
+    CardPaymentsUnavailable,
+
+    /// <summary>The member never saved a card at this gym.</summary>
+    NoSavedCard,
+
+    /// <summary>The bank refused, or the card needs the member to confirm (3-D Secure), which a desk charge can't do.</summary>
+    Declined,
+}
+
+/// <param name="ChargeRef">Stripe's payment intent when charged.</param>
+public sealed record CardChargeResult(CardChargeOutcome Outcome, string? ChargeRef = null);
 
 /// <param name="PlanCode">"starter", "pro" or "business".</param>
 /// <param name="AnalyticsLevel">"Basic" or "Full" (stored now, used by analytics in Phase 4).</param>

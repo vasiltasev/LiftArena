@@ -141,4 +141,13 @@ internal static class SalesErrors
     public static readonly Error DrawerNotFound = Error.NotFound("sales.drawer_not_found", "No open cash drawer like that.");
 
     public static readonly Error MemberNotFound = Error.NotFound("sales.member_not_found", "No such member at this gym.");
+
+    /// <summary>A saved card belongs to a member; a walk-in pays cash or with the gym's terminal.</summary>
+    public static readonly Error MemberRequired = Error.Validation("sales.member_required", "Choose the member whose saved card pays.");
+
+    public static readonly Error CardPaymentsUnavailable = Error.Conflict("sales.card_payments_unavailable", "This gym doesn't take card payments through LiftArena yet.");
+
+    public static readonly Error NoSavedCard = Error.Conflict("sales.no_saved_card", "This member has no card saved with the gym. Use cash or the card terminal.");
+
+    public static readonly Error CardDeclined = Error.Conflict("sales.card_declined", "The saved card was declined. Use cash or the card terminal.");
 }

@@ -1466,7 +1466,11 @@
       "drawer_closed": "Open the cash drawer first.",
       "drawer_already_open": "The cash drawer here is already open.",
       "drawer_not_found": "This drawer isn't open (any more).",
-      "member_not_found": "This member isn't at this gym."
+      "member_not_found": "This member isn't at this gym.",
+      "member_required": "Choose the member whose saved card pays.",
+      "card_payments_unavailable": "This gym doesn't take card payments through LiftArena yet.",
+      "no_saved_card": "This member has no card saved with the gym. Use cash or the card terminal.",
+      "card_declined": "The saved card was declined. Use cash or the card terminal."
     },
     "analytics": {
       "full_tier_required": "This is part of the full analytics (Pro and Business plans)."
@@ -2027,7 +2031,8 @@
     "method": "Payment",
     "methods": {
       "Cash": "Cash",
-      "Card": "Card terminal"
+      "Card": "Card terminal",
+      "CardOnFile": "Saved card"
     },
     "openDrawerFirst": "Open the cash drawer first (Cash drawer tab).",
     "charge": "Charge {{total}}",
@@ -2048,7 +2053,11 @@
     "closedWith": "Drawer closed. Difference: {{difference}}.",
     "shifts": "Closed shifts",
     "closedAt": "Closed",
-    "difference": "Difference"
+    "difference": "Difference",
+    "chargedTo": "Charged to {{name}}'s saved card",
+    "changeMember": "Change",
+    "whoseCard": "Whose card?",
+    "searchMember": "Type a name or email"
   },
   "analytics": {
     "notAllowed": "Only owners and managers see the analytics.",
