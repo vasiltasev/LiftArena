@@ -16200,6 +16200,69 @@
         }
       }
     },
+    "/api/v1/admin/jobs-link": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "A 2-minute link that opens the background jobs dashboard in a browser (platform admin)",
+        "operationId": "CreateJobsDashboardLink",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsLink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/messaging/failed": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Outbox and inbox messages that gave up, per module",
+        "operationId": "AdminGetFailedMessages",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailedMessages"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/messaging/retry-failed": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Give every failed outbox and inbox message a new set of attempts",
+        "operationId": "AdminRetryFailedMessages",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetriedMessages"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/invitations/preview": {
       "post": {
         "tags": [
@@ -19002,6 +19065,26 @@
           }
         }
       },
+      "FailedMessages": {
+        "required": [
+          "perModule",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "perModule": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "FinishAppointmentRequest": {
         "required": [
           "attended"
@@ -19624,6 +19707,23 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "JobsLink": {
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -22594,6 +22694,18 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RetriedMessages": {
+        "required": [
+          "retried"
+        ],
+        "type": "object",
+        "properties": {
+          "retried": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
