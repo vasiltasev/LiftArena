@@ -36,13 +36,13 @@ describe('sign in', () => {
     expect(body).toMatchObject({ email: 'ana@example.com', deviceName: expect.any(String) });
   });
 
-  it('takes members (no desk role) to their account page', async () => {
+  it('takes members (no desk role) to their member portal', async () => {
     server.use(http.post(api('/api/v1/auth/login'), () => HttpResponse.json(tokens)), ...accountApi({ gyms: [zenFlow] }));
     const { router } = await renderRoute('/sign-in');
 
     await fillSignIn();
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard/account'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/me'));
   });
 
   it('returns to the page that asked for sign-in, but never to another website', async () => {

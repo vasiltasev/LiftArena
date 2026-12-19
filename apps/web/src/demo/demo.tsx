@@ -11,8 +11,8 @@ import { Card, CardContent } from '@/components/ui/card';
 
 const icons: Record<string, typeof User> = { Owner: Building2, FrontDesk: ScanLine, Trainer: Dumbbell, Member: User };
 
-/** Where each role starts: the dashboard for the gym's staff, the account page (pointing to the app) for the others. */
-const landing = (role: string) => (role === 'Owner' || role === 'FrontDesk' ? '/dashboard' : '/dashboard/account');
+/** Where each role starts: the dashboard for the gym's staff, the portal for members, the account page (pointing to the app) for trainers. */
+const landing = (role: string) => (role === 'Owner' || role === 'FrontDesk' ? '/dashboard' : role === 'Member' ? '/me' : '/dashboard/account');
 
 /**
  * "Log in as …" (#207): signs in as the demo person of that role (no password), forgets whatever the last role had
