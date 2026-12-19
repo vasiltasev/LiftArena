@@ -178,7 +178,8 @@ public class AppointmentTests(DatabaseFixture fixture)
                 .EnumerateArray().Select(x => x.GetProperty("startsAt").GetDateTimeOffset())];
         (await Slots(first.AddDays(70), series: false)).ShouldBeEmpty("past the normal booking window");
         (await Slots(first.AddDays(70), series: true)).ShouldNotBeEmpty("a series may reach that far");
-        var moved = (await Slots(first, series: true)).First(x => x != first);
+        // The latest other time that day: like `first`, always outside the 12-hour free-cancellation limit whenever this runs.
+        var moved = (await Slots(first, series: true)).Where(x => x < first).Max();
         free.Insert(0, moved);
 
         var series = await SeriesAsync(ana, w, free);

@@ -222,11 +222,11 @@ internal sealed class DemoGymBuilder(DemoWriter db, DemoGymSpec gym, IReadOnlyDi
                 }
 
                 periodEnd = periodStart.AddMonths(1);
-                if (state == "expired")
+                if (state is "expired" or "cancelled")
                 {
-                    periodEnd = now.AddDays(-12);
+                    periodEnd = now.AddDays(state == "expired" ? -12 : -5);
                     periodStart = periodEnd.AddMonths(-1);
-                    status = "Expired";
+                    status = state == "expired" ? "Expired" : "Cancelled";
                 }
             }
             else
@@ -250,7 +250,9 @@ internal sealed class DemoGymBuilder(DemoWriter db, DemoGymSpec gym, IReadOnlyDi
             {
                 Id = memberPlan, GymId = gym.Id, GymUserId = gymUser, PlanId = offerId, Provider = overdue ? "Stripe" : "Manual",
                 Status = overdue ? "PastDue" : status, StartedAt = started, CurrentPeriodStart = periodStart, CurrentPeriodEnd = periodEnd,
-                PastDueSince = overdue ? now.AddDays(-2) : (DateTimeOffset?)null, CancelAtPeriodEnd = false, Price = Mkd(offer.Denars),
+                PastDueSince = overdue ? now.AddDays(-2) : (DateTimeOffset?)null, CancelAtPeriodEnd = state is "ending" or "cancelled", Price = Mkd(offer.Denars),
+                CancelledAt = state == "cancelled" ? periodEnd : (DateTimeOffset?)null,
+                CancellationReason = state is "ending" or "cancelled" ? T("Се селам во друг град", "Moving to another city") : null,
                 FirstJoiningFee = Mkd(offer.Recurring ? 500 : 0), StripeSubscriptionRef = overdue ? $"sub_demo_{gymUser:N}" : null,
                 FrozenFrom = frozenFrom is { } ff ? At(ff, 0) : (DateTimeOffset?)null, FrozenUntil = frozenUntil is { } fu ? At(fu, 0) : (DateTimeOffset?)null,
                 TrainerGymUserId = trainer, CreatedAt = started,
@@ -289,10 +291,21 @@ internal sealed class DemoGymBuilder(DemoWriter db, DemoGymSpec gym, IReadOnlyDi
             }
         }
 
-        // A refund the owner made (audited).
-        var refunded = _plans.First();
-        Audit("Payment.Refunded", "Payment", refunded.Value.Id, Staff("Owner").Email, _gymUsers[refunded.Key], now.AddDays(-20),
-            after: new { amount = Mkd(300), reason = T("Двапати наплатено", "Charged twice") }, ownerOnly: true);
+        // A payment taken twice by mistake, refunded by the owner (audited).
+        var (refundEmail, refundPlan) = _plans.First(p => p.Value.Offer.Recurring && p.Value.Start < now.AddDays(-40));
+        var paidAt = now.AddDays(-21);
+        var payment = Id(paidAt);
+        var refundedAt = paidAt.AddHours(2);
+        db.Add("billing.payments", new
+        {
+            Id = payment, GymId = gym.Id, GymUserId = _gymUsers[refundEmail], MemberPlanId = refundPlan.Id, ReceiptId = Id(paidAt.AddMilliseconds(1)), Kind = "Plan",
+            Method = "Cash", Status = "Refunded", RecordedByGymUserId = _gymUsers[desk], Description = refundPlan.Offer.Name, PaidAt = paidAt,
+            Amount = Mkd(refundPlan.Offer.Denars), RefundedAmount = Mkd(refundPlan.Offer.Denars), CreatedAt = paidAt,
+        });
+        var reason = T("Двапати наплатено", "Charged twice");
+        db.Add("billing.payment_refunds", new { Id = Id(refundedAt), GymId = gym.Id, PaymentId = payment, Reason = reason, RefundedByGymUserId = _gymUsers[Staff("Owner").Email], RefundedAt = refundedAt, Amount = Mkd(refundPlan.Offer.Denars), CreatedAt = refundedAt });
+        Audit("Payment.Refunded", "Payment", payment, Staff("Owner").Email, _gymUsers[refundEmail], refundedAt,
+            after: new { amount = Mkd(refundPlan.Offer.Denars), reason }, ownerOnly: true);
     }
 
     private void Payment(Guid gymUser, Guid memberPlan, string kind, string method, string description, DateTimeOffset at, long denars, string desk)

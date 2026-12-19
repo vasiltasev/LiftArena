@@ -11,6 +11,7 @@ dotnet build                                   # warnings are errors
 dotnet test                                    # Microsoft.Testing.Platform runner (set in /global.json)
 dotnet test --coverage --coverage-output-format cobertura --results-directory TestResults   # + coverage, as CI does
 dotnet run --project src/LiftArena.Host -- --mode migrate   # create/update the database (+ demo gyms in Development)
+dotnet run --project src/LiftArena.Host -- --mode demo      # replace the demo gyms with three months of sample data
 dotnet run --project src/LiftArena.Host        # API on http://localhost:5080
 dotnet run --project src/LiftArena.Host --launch-profile worker   # worker mode: run due work, exit
 ```
@@ -31,7 +32,7 @@ LiftArena.slnx
 Directory.Build.props          net10.0, nullable, warnings as errors, analyzers (all projects)
 Directory.Packages.props       every NuGet version, in one place (Central Package Management)
 src/
-  LiftArena.Host/              Program.cs, --mode api|worker|migrate
+  LiftArena.Host/              Program.cs, --mode api|worker|migrate|demo
     Persistence/               shared NpgsqlDataSource, database health check, MigrationRunner
     Platform/                  JSON, ProblemDetails, OpenAPI, health checks, route groups, Serilog, OpenTelemetry
     Worker/                    worker mode
@@ -75,6 +76,21 @@ dotnet run --project src/LiftArena.Host -- --mode migrate
 The API never changes the schema on startup. `--mode migrate` applies each module's migrations in registration
 order using `ConnectionStrings:Migrations`; the API and worker use `ConnectionStrings:Database`. If a model change
 has no migration, EF refuses to migrate and an integration test fails.
+
+## Demo data (#206)
+
+`--mode demo` replaces the two demo gyms (Iron Peak: Macedonian, two locations, Pro; Zen Flow: English, Starter) with
+about three months of history relative to today: ~50 people, plans in every state (active, frozen, overdue, ending,
+cancelled, expired, none), classes with bookings and no-shows, appointments incl. a weekly series, sauna slots,
+check-ins with busy hours, staff hours, desk sales with daily cash drawers, workouts, messages and an announcement,
+then rebuilds the analytics. It runs again safely (the nightly reset): the demo gyms' rows and the demo people's own
+rows are deleted first; accounts are kept. Every demo account's password is `LiftArena-demo-1`, e.g.
+`owner@ironpeak.local`, `marija.ilievska@ironpeak.local` (front desk), `marko.trajkovski@ironpeak.local` (trainer),
+`elena.stojanovska@ironpeak.local` (member), `owner@zenflow.local`.
+
+Accounts go through Identity's contract (real password hashing); the rest is written as fixture rows by
+`Demo/DemoWriter.cs` in one transaction, with derived counts kept consistent. `DemoDataTests` runs it against the real
+schema and reads the result through the API, so a migration that breaks it fails the tests.
 
 ## Multi-tenancy (ADR 0002)
 

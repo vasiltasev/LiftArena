@@ -29,6 +29,8 @@ public class DemoDataTests(DatabaseFixture fixture)
 
         var gym = DemoSeeder.IronPeakId;
         (await Scalar("SELECT count(*) FROM tenancy.gym_user_roles WHERE gym_id = $1 AND role = 'Member'", gym)).ShouldBeGreaterThanOrEqualTo(30);
+        (await Scalar("SELECT count(*) FROM billing.payment_refunds WHERE gym_id = $1", gym)).ShouldBe(1);
+        (await Scalar("SELECT count(DISTINCT status) FROM billing.member_plans WHERE gym_id = $1", gym)).ShouldBeGreaterThanOrEqualTo(4, "active, past due, cancelled, expired");
 
         // Derived counts agree with the rows they summarize.
         (await Scalar("""

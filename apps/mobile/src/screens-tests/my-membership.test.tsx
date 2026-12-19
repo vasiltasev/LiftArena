@@ -119,7 +119,7 @@ describe('my membership', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Change trainer at renewal' }));
     expect(await screen.findByText(/You stay with Marko Ilievski until your membership renews on 10 Jan 2027/)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: /Sara Full/ })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: /Sara Full/ })).toBeDisabled(); // the trainer list loads after the text
     expect(requests.find((r) => r.url.includes('/trainers'))?.url).toContain('availableOn=2027-01-10');
     await fireEvent.press(screen.getByRole('button', { name: /Elena Stojanova/ }));
 

@@ -2107,7 +2107,7 @@
     "seePlans": "See plans",
     "empty": "No numbers yet: they're calculated every hour.",
     "mrrAndRevenue": "MRR and revenue",
-    "lineLegend": "Solid line: MRR · dashed line: revenue per day",
+    "lineLegend": "Solid line: MRR (left axis) · dashed line: revenue per day (right axis)",
     "heatmap": "Busy hours (check-ins)",
     "byMode": "Revenue by training mode",
     "byMethod": "Revenue by payment method",

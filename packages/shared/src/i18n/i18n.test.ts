@@ -27,7 +27,8 @@ describe('translations', () => {
 
     const codes = new Set<string>();
     for (const file of readdirSync(apiSource, { recursive: true, encoding: 'utf8' })) {
-      if (file.endsWith('.cs') && !file.includes('Migrations')) {
+      // Migrations and the demo data writer (#206) name tables as "schema.table", which looks like a code.
+      if (file.endsWith('.cs') && !file.includes('Migrations') && !file.includes('Demo')) {
         const code = readFileSync(join(apiSource, file), 'utf8')
           .split('\n')
           .filter((line) => !line.trimStart().startsWith('//')) // skip comments and XML docs
