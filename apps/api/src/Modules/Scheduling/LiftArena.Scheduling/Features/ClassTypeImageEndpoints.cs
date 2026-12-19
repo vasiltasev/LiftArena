@@ -40,7 +40,7 @@ internal static class ClassTypeImageEndpoints
 
     public static void Map(RouteGroupBuilder gym)
     {
-        gym.MapPost("/class-types/upload-url", CreateUploadUrlAsync).WithName("CreateClassTypeUploadUrl").WithTags("Scheduling")
+        gym.MapPost("/class-types/upload-url", CreateUploadUrlAsync).WithName("CreateClassTypeUploadUrl").RefuseInDemo().WithTags("Scheduling")
             .WithSummary("A short-lived link to upload a class type's picture to").RequirePermission(Permissions.ScheduleManage)
             .RequireRateLimiting(RateLimitPolicies.Uploads);
 

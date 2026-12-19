@@ -9,6 +9,9 @@ public static class RateLimitPolicies
     /// <summary>Login: 5 per minute per IP (slows password guessing; LoginThrottle adds a backoff per email on top).</summary>
     public const string Login = "auth-login";
 
+    /// <summary>Demo login (#207): 20 per minute per IP, room for switching roles, not for scripting sessions.</summary>
+    public const string Demo = "auth-demo";
+
     /// <summary>Register: 3 per hour per IP.</summary>
     public const string Register = "auth-register";
 

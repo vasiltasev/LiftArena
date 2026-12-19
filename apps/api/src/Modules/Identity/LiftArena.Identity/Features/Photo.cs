@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Authorization;
 using FluentValidation;
 using LiftArena.Identity.Domain;
 using LiftArena.Identity.Persistence;
@@ -42,13 +43,13 @@ internal static class PhotoEndpoints
     public static void Map(RouteGroupBuilder me)
     {
         me.MapPost("/photo/upload-url", CreateUploadUrlAsync)
-            .WithName("CreatePhotoUploadUrl")
+            .WithName("CreatePhotoUploadUrl").RefuseInDemo()
             .WithSummary("A short-lived link to upload a new profile photo to")
             .RequireAuthorization()
             .RequireRateLimiting(RateLimitPolicies.Uploads);
 
         me.MapPost("/photo", SetAsync)
-            .WithName("SetMyPhoto")
+            .WithName("SetMyPhoto").RefuseInDemo()
             .WithSummary("Use the uploaded file as my profile photo")
             .WithValidation<SetPhotoRequest>()
             .RequireAuthorization();

@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Authorization;
 using FluentValidation;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Tenancy;
@@ -51,7 +52,7 @@ internal static class CreateGymEndpoints
 {
     public static void Map(RouteGroupBuilder gyms)
     {
-        gyms.MapPost("/", CreateAsync).WithName("CreateGym").WithSummary("Create a gym (starts a 14-day trial, you become its Owner)")
+        gyms.MapPost("/", CreateAsync).WithName("CreateGym").RefuseInDemo().WithSummary("Create a gym (starts a 14-day trial, you become its Owner)")
             .WithValidation<CreateGymRequest>().RequireRateLimiting(RateLimitPolicies.CreateGym)
             .ProducesProblem(StatusCodes.Status409Conflict);
 

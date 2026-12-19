@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useGetBranding } from '@liftarena/shared/api';
 import { useSignOut } from '@/auth/useAuth';
+import { DemoBanner } from '@/demo/demo';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
@@ -83,6 +84,7 @@ export default function DashboardLayout() {
           </div>
         )}
         <main className="flex-1 p-4 sm:p-6">
+          <DemoBanner />
           {access.readOnly && (
             <div role="status" className="mb-4 flex gap-3 rounded-lg border border-warning bg-warning-subtle p-4 text-warning-text">
               <Lock aria-hidden className="mt-0.5 size-5 shrink-0" />

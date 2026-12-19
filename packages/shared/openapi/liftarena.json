@@ -110,6 +110,76 @@
         }
       }
     },
+    "/api/v1/auth/demo": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Whether the public demo is on, and its roles",
+        "operationId": "GetDemoInfo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoInfoResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in as a demo person by role (only when the demo is on)",
+        "operationId": "DemoLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -18654,6 +18724,42 @@
           }
         }
       },
+      "DemoInfoResponse": {
+        "required": [
+          "enabled",
+          "roles"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DemoLoginRequest": {
+        "required": [
+          "role",
+          "deviceName"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DenialReason": {
         "enum": [
           "InvalidCode",
@@ -20402,7 +20508,8 @@
           "emergencyContactPhone",
           "preferredLanguage",
           "photoUrl",
-          "isPlatformAdmin"
+          "isPlatformAdmin",
+          "isDemo"
         ],
         "type": "object",
         "properties": {
@@ -20455,6 +20562,9 @@
             "format": "uri"
           },
           "isPlatformAdmin": {
+            "type": "boolean"
+          },
+          "isDemo": {
             "type": "boolean"
           }
         }

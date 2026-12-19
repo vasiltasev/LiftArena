@@ -141,6 +141,8 @@ endpoint declares none. Members of the gym without the permission get **403** `c
 ```
 POST   /auth/register
 POST   /auth/login
+GET    /auth/demo                            is the public demo on, and its roles (#207)          public
+POST   /auth/demo                            { role }: sign in as that demo person (Demo:Enabled; 20/min/IP)  public
 POST   /auth/refresh
 POST   /auth/logout
 POST   /auth/logout-all

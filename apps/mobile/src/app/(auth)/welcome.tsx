@@ -6,10 +6,11 @@ import { languages, type Language } from '@liftarena/shared/i18n';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
+import { DemoButtons } from '@/demo/demo';
 import { setLanguage } from '@/lib/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 
-/** First screen (design/screens.md): language, sign in, register. In LiftArena's neutral brand: no gym chosen yet. */
+/** First screen (design/screens.md): language, sign in, register, and "Try the demo" when it's on (#207). In LiftArena's neutral brand: no gym chosen yet. */
 export default function Welcome() {
   const { t, i18n } = useTranslation();
   const { palette } = useTheme();
@@ -37,6 +38,7 @@ export default function Welcome() {
       <Button variant="outline" onPress={() => router.push('/register')}>
         {t('auth.createAccount')}
       </Button>
+      <DemoButtons />
     </Screen>
   );
 }

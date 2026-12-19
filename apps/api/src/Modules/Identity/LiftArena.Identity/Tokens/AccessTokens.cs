@@ -36,6 +36,11 @@ internal sealed class AccessTokens(IOptions<AuthOptions> options, TimeProvider c
             claims.Add(new Claim(PlatformAdminClaim, "true"));
         }
 
+        if (LiftArena.SharedKernel.Authorization.DemoAccounts.IsDemoEmail(user.Email))
+        {
+            claims.Add(new Claim(LiftArena.SharedKernel.Authorization.DemoAccounts.Claim, "true")); // a shared demo account (#207)
+        }
+
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = settings.Issuer,

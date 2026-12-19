@@ -49,11 +49,11 @@ internal static class InvitationEndpoints
         invitations.MapGet("/", ListAsync).WithName("GetStaffInvitations").WithSummary("Invitations not accepted yet")
             .RequirePermission(Permissions.StaffRead);
 
-        invitations.MapPost("/", InviteAsync).WithName("InviteStaff").WithSummary("Invite someone by email (replaces an open invitation to the same address)")
+        invitations.MapPost("/", InviteAsync).WithName("InviteStaff").RefuseInDemo().WithSummary("Invite someone by email (replaces an open invitation to the same address)")
             .WithValidation<InviteStaffRequest>().RequirePermission(Permissions.StaffInvite)
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
 
-        invitations.MapPost("/{id:guid}/resend", ResendAsync).WithName("ResendStaffInvitation")
+        invitations.MapPost("/{id:guid}/resend", ResendAsync).WithName("ResendStaffInvitation").RefuseInDemo()
             .WithSummary("Send a new link (valid 7 days); the old link stops working").RequirePermission(Permissions.StaffInvite)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
