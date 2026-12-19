@@ -62,7 +62,10 @@ describe('staff tabs', () => {
   });
 
   it("Today lists the classes I teach and today's appointments", async () => {
-    const soon = later(60);
+    // Within today whenever the test runs (an hour from now is tomorrow after 23:00).
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const soon = later(Math.max(1, Math.min(60, Math.floor((midnight.getTime() - Date.now()) / 60_000) - 3)));
     fakeApi(
       access(['Trainer']),
       on('GET', '/api/v1/gyms/g-1/locations', { status: 200, body: [location] }),

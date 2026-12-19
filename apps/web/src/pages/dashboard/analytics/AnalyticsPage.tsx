@@ -89,6 +89,10 @@ export default function AnalyticsPage() {
     : [];
   const series = (data?.days ?? []).map((d) => ({ date: d.date, mrr: toMajorUnits(d.mrr), revenue: toMajorUnits(d.revenue), checkIns: d.checkIns }));
   const shortDate = (date: string) => formatDate(date, language);
+  // Axis numbers short ("66K" / "66 илј."), tooltips exact (denars, grouped).
+  const locale = language === 'mk' ? 'mk-MK' : 'en-GB';
+  const compact = (n: number) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  const whole = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n);
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -171,13 +175,15 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent className="h-64" aria-label={t('analytics.mrrAndRevenue')}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={series}>
+              {/* MRR (a month) and revenue (a day) differ ~30×: each gets its own axis, or the daily line would lie flat. */}
+              <LineChart data={series} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
                 <CartesianGrid stroke={MUTED} strokeOpacity={0.2} />
-                <XAxis dataKey="date" tickFormatter={shortDate} stroke={MUTED} fontSize={12} />
-                <YAxis stroke={MUTED} fontSize={12} />
-                <Tooltip labelFormatter={(d) => shortDate(String(d))} />
-                <Line type="monotone" dataKey="mrr" name={t('analytics.kpis.mrr')} stroke={DATA} strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="revenue" name={t('analytics.kpis.revenue')} stroke={DATA} strokeDasharray="4 4" strokeWidth={2} dot={false} />
+                <XAxis dataKey="date" tickFormatter={shortDate} stroke={MUTED} fontSize={12} minTickGap={24} />
+                <YAxis yAxisId="mrr" stroke={MUTED} fontSize={12} tickFormatter={compact} width={56} />
+                <YAxis yAxisId="revenue" orientation="right" stroke={MUTED} fontSize={12} tickFormatter={compact} width={56} />
+                <Tooltip labelFormatter={(d) => shortDate(String(d))} formatter={(v) => whole(Number(v))} />
+                <Line yAxisId="mrr" type="monotone" dataKey="mrr" name={t('analytics.kpis.mrr')} stroke={DATA} strokeWidth={2} dot={false} />
+                <Line yAxisId="revenue" type="monotone" dataKey="revenue" name={t('analytics.kpis.revenue')} stroke={DATA} strokeDasharray="4 4" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
             <p className="text-xs text-muted-foreground">{t('analytics.lineLegend')}</p>
@@ -202,7 +208,7 @@ export default function AnalyticsPage() {
             <CardContent className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={(modes.data ?? []).map((m) => ({ label: t(`analytics.modes.${m.label}`, { defaultValue: m.label }), value: m.value / 100 }))} layout="vertical">
-                  <XAxis type="number" stroke={MUTED} fontSize={12} />
+                  <XAxis type="number" stroke={MUTED} fontSize={12} tickFormatter={compact} />
                   <YAxis type="category" dataKey="label" width={120} stroke={MUTED} fontSize={12} />
                   <Tooltip />
                   <Bar dataKey="value" fill={DATA} />

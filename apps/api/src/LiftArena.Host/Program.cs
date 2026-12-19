@@ -65,6 +65,11 @@ try
         return await app.Services.GetRequiredService<MigrationRunner>().RunAsync(app.Lifetime.ApplicationStopping);
     }
 
+    if (mode == HostMode.Demo)
+    {
+        return await app.Services.GetRequiredService<LiftArena.Host.Demo.DemoSeeder>().RunAsync(app.Lifetime.ApplicationStopping);
+    }
+
     app.UseApiPlatform();
 
     // Modules: each adds its endpoints to the shared route groups.

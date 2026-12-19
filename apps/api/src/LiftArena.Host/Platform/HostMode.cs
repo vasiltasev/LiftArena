@@ -14,6 +14,12 @@ public enum HostMode
     /// the schema (the API's own role can't). In Development it also seeds demo data.
     /// </summary>
     Migrate,
+
+    /// <summary>
+    /// Replaces the demo gyms with fresh sample data (three months of history) and exits (#206); run after migrate, and
+    /// nightly to reset the public demo (#207). Uses the migrations role, like migrate.
+    /// </summary>
+    Demo,
 }
 
 public static class HostModes
@@ -21,7 +27,7 @@ public static class HostModes
     /// <summary>See <see cref="LiftArena.SharedKernel.Hosting.BuildTime.IsGeneratingOpenApiDocument"/>.</summary>
     public static bool IsGeneratingOpenApiDocument => LiftArena.SharedKernel.Hosting.BuildTime.IsGeneratingOpenApiDocument;
 
-    /// <summary>Reads <c>--mode api|worker|migrate</c> from the command line (or the <c>MODE</c> setting). Default: api.</summary>
+    /// <summary>Reads <c>--mode api|worker|migrate|demo</c> from the command line (or the <c>MODE</c> setting). Default: api.</summary>
     public static HostMode Read(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -34,6 +40,6 @@ public static class HostModes
 
         return Enum.TryParse<HostMode>(value, ignoreCase: true, out var mode) && Enum.IsDefined(mode)
             ? mode
-            : throw new InvalidOperationException($"Unknown --mode '{value}'. Use 'api', 'worker' or 'migrate'.");
+            : throw new InvalidOperationException($"Unknown --mode '{value}'. Use 'api', 'worker', 'migrate' or 'demo'.");
     }
 }

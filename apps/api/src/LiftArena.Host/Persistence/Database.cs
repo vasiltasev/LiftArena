@@ -14,7 +14,7 @@ public static class Database
     /// </summary>
     public static IServiceCollection AddDatabase(this IServiceCollection services, HostMode mode)
     {
-        var name = mode == HostMode.Migrate ? "Migrations" : "Database";
+        var name = mode is HostMode.Migrate or HostMode.Demo ? "Migrations" : "Database";
 
         services.AddSingleton(sp =>
         {
@@ -27,6 +27,7 @@ public static class Database
         });
 
         services.AddSingleton<MigrationRunner>();
+        services.AddSingleton<Demo.DemoSeeder>();
         services.AddScoped<IDevelopmentSeeder, DevelopmentAppRoleLogin>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
         return services;
