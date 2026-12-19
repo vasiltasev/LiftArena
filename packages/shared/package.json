@@ -10,7 +10,8 @@
     "./i18n": "./src/i18n/index.ts",
     "./format": "./src/format/index.ts",
     "./theme": "./src/theme/index.ts",
-    "./live": "./src/live/index.ts"
+    "./live": "./src/live/index.ts",
+    "./checkin": "./src/checkin/index.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

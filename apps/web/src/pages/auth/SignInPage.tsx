@@ -53,8 +53,10 @@ export default function SignInPage() {
       return;
     }
     const gyms = await queryClient.fetchQuery(getGetMyGymsQueryOptions()).catch(() => []);
-    // Desk staff → dashboard; nobody's gym yet → create one (the page also points members to the app); others → account.
-    void navigate(gyms.some(worksAtDesk) ? '/dashboard' : gyms.length === 0 ? '/setup/new' : '/dashboard/account', { replace: true });
+    // Desk staff → dashboard; members → their portal (#208); nobody's gym yet → create one; others (trainers,
+    // specialists, who work in the app) → account.
+    const member = gyms.some((g) => g.roles.includes('Member'));
+    void navigate(gyms.some(worksAtDesk) ? '/dashboard' : member ? '/me' : gyms.length === 0 ? '/setup/new' : '/dashboard/account', { replace: true });
   });
 
   const notConfirmed = failure instanceof ApiError && failure.code === 'identity.email_not_confirmed';

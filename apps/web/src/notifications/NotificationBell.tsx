@@ -7,7 +7,7 @@ import { NotificationList } from './NotificationList';
 import { useInbox, useMarkRead, useUnreadCount } from './useInbox';
 
 /** 🔔 in the top bar (#171): live unread badge, the latest five in a dropdown, a link to the inbox page. */
-export function NotificationBell({ gymId }: { gymId: string | undefined }) {
+export function NotificationBell({ gymId, allHref = '/dashboard/notifications' }: { gymId: string | undefined; allHref?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const unread = useUnreadCount(gymId);
@@ -60,7 +60,7 @@ export function NotificationBell({ gymId }: { gymId: string | undefined }) {
               setOpen(false);
             }}
           />
-          <Link to="/dashboard/notifications" className="block border-t px-3 py-2 text-sm font-medium underline" onClick={() => setOpen(false)}>
+          <Link to={allHref} className="block border-t px-3 py-2 text-sm font-medium underline" onClick={() => setOpen(false)}>
             {t('notifications.seeAll')}
           </Link>
         </div>

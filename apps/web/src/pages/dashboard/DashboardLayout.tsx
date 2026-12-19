@@ -2,7 +2,7 @@ import { Dumbbell, Lock, LogOut, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { useGetBranding } from '@liftarena/shared/api';
+import { useGetBranding, useGetMyGyms } from '@liftarena/shared/api';
 import { useSignOut } from '@/auth/useAuth';
 import { DemoBanner } from '@/demo/demo';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
@@ -27,6 +27,8 @@ export default function DashboardLayout() {
   useGymBranding(access.gym?.gymId);
   const logo = useGetBranding(access.gym?.gymId ?? '', { query: { enabled: Boolean(access.gym) } }).data?.logoUrl;
   const [menuOpen, setMenuOpen] = useState(false);
+  // Staff who also train somewhere get a way to their own member portal (#208).
+  const memberSomewhere = (useGetMyGyms().data ?? []).some((g) => g.myStatus === 'Active' && g.roles.includes('Member'));
   const visibleItems = navItems.filter((item) => !item.permission || access.can(item.permission));
 
   return (
@@ -63,6 +65,11 @@ export default function DashboardLayout() {
             <GymSwitcher />
           </div>
           <div className="flex items-center gap-2">
+            {memberSomewhere && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/me">{t('portal.myMembership')}</Link>
+              </Button>
+            )}
             <NotificationBell gymId={access.gym?.gymId} />
             <LanguageSwitcher />
             <ThemeToggle />

@@ -53,6 +53,21 @@ export const routes: RouteObject[] = [
               { path: ':gymId/:step?', lazy: page(() => import('@/pages/setup/SetupWizard')) },
             ],
           },
+          // The member web portal (#208): a member's own space, with a top navigation instead of the staff sidebar.
+          {
+            path: 'me',
+            lazy: page(() => import('@/pages/portal/PortalLayout')),
+            children: [
+              { index: true, lazy: page(() => import('@/pages/portal/PortalHome')) },
+              { path: 'schedule', lazy: page(() => import('@/pages/portal/PortalSchedule')) },
+              { path: 'membership', lazy: page(() => import('@/pages/portal/PortalMembership')) },
+              { path: 'check-in', lazy: page(() => import('@/pages/portal/PortalCheckIn')) },
+              { path: 'workouts', lazy: page(() => import('@/pages/portal/PortalWorkouts')) },
+              { path: 'messages', lazy: page(() => import('@/pages/portal/PortalMessages')) },
+              { path: 'notifications', lazy: page(() => import('@/pages/dashboard/notifications/NotificationsPage')) },
+              { path: 'account', lazy: page(() => import('@/pages/dashboard/account/AccountPage')) },
+            ],
+          },
           // LiftArena's own staff (#38, minimal): gyms and bank transfers. No gym frame around it.
           { path: 'admin', lazy: page(() => import('@/pages/admin/AdminPage')) },
           {
