@@ -9,7 +9,7 @@ says why, so the trade-off can be revisited when the situation changes (for exam
 |---|---|
 | Tenant isolation | EF Core query filter on every tenant table + Postgres row-level security as the backstop (ADR 0002); 404 for other gyms' data |
 | Sessions | 15-minute JWT, refresh tokens hashed and rotated with reuse detection, every request checks the session (logout works at once), login backoff instead of lockout |
-| Browser | Strict Content Security Policy from `apps/web/security-headers.ts` (scripts only from the app, network only to the API, its hub and storage, no `eval`), `nosniff`, no framing, camera only for the app itself |
+| Browser | Strict Content Security Policy from `apps/web/security-headers.ts` (scripts only from the app and Stripe.js, network only to the API, its hub, storage and Stripe, frames only Stripe's card fields, no `eval`), `nosniff`, no framing, camera only for the app itself |
 | Uploads | Write-only links to a staging container, type checked by magic bytes, copied to a name the client never had access to, unconfirmed uploads deleted hourly |
 | Payments | Stripe webhooks are the source of truth, signed and stored in an inbox; idempotency keys on every purchase |
 | Check-in | Rotating HMAC QR codes (ADR 0006); the secret is derived, never stored |

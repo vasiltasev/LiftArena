@@ -3,8 +3,12 @@
  * the build writes from this file; `vite preview` sends the same headers, so the policy can be checked locally.
  *
  * Why a strict CSP matters here: the web keeps its refresh token in localStorage (ADR 0007), so an injected script could
- * take over an account. The policy allows scripts only from the app's own origin (the app has no inline scripts), and
- * network calls only to the API, its SignalR hub and file storage.
+ * take over an account. The policy allows scripts only from the app's own origin (the app has no inline scripts) and
+ * Stripe.js, and network calls only to the API, its SignalR hub, file storage and Stripe.
+ *
+ * Stripe (#208, card payments in the member portal) needs exactly what its docs list: its script from js.stripe.com,
+ * its iframes (the card fields, 3-D Secure) from js.stripe.com and hooks.stripe.com, and calls to api.stripe.com. The
+ * card number is typed inside Stripe's iframe, which our page can't read.
  */
 
 /** Origin of a URL ("https://api.example.com/x" → "https://api.example.com"); empty for none. */
@@ -26,13 +30,14 @@ export function contentSecurityPolicy({ apiUrl, storageUrl }: { apiUrl?: string;
 
   return [
     `default-src 'self'`,
-    `script-src 'self'`,
+    `script-src 'self' https://js.stripe.com`,
     // React sets style attributes (gym brand colours as CSS variables, chart sizes); heading fonts come from Google Fonts.
     `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
     `font-src 'self' https://fonts.gstatic.com`,
     // Logos, photos and class pictures from storage; QR codes are drawn as data: images; photo previews are blob: URLs.
     `img-src ${own('data:', 'blob:', storage)}`,
-    `connect-src ${own(api, hub, storage)}`,
+    `connect-src ${own(api, hub, storage, 'https://api.stripe.com')}`,
+    `frame-src https://js.stripe.com https://hooks.stripe.com`,
     // qr-scanner decodes in a worker.
     `worker-src 'self' blob:`,
     `media-src 'self' blob:`,
