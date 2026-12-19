@@ -18,6 +18,7 @@ import { Field } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CardCheckout } from '@/portal/CardCheckout';
 import { usePortalGym } from '@/portal/usePortalGym';
 import { Section } from './common';
 
@@ -25,8 +26,7 @@ const refresh = (client: ReturnType<typeof useQueryClient>) => void client.inval
 
 /**
  * Membership (#208): the member's plans with what's left, cancel at the end of the period (or keep it), freezes, the
- * gym's offers, and what they paid. Buying by card on the web needs Stripe's browser library (not installed yet), so
- * offers say where to buy: in the app or at the reception.
+ * gym's offers (by card here with Stripe, or in the app or at the reception), and what they paid.
  */
 export default function PortalMembership() {
   const { t, i18n } = useTranslation();
@@ -36,6 +36,7 @@ export default function PortalMembership() {
   const plans = useGetMyPlans(gymId, on);
   const offers = useGetPublicOffers(gym?.slug ?? '', { query: { enabled: Boolean(gym) } });
   const payments = useGetMyPayments(gymId, on);
+  const [buying, setBuying] = useState<string | null>(null);
   const purchases = useGetMyPurchases(gymId, on);
   const history = [
     ...(payments.data?.items ?? []).map((p) => ({ id: p.id, at: p.paidAt, what: p.description, amount: p.amount, method: p.method })),
@@ -55,15 +56,25 @@ export default function PortalMembership() {
       <Section title={t('portal.offers')}>
         <p className="text-sm text-muted-foreground">{t('portal.buyWhere')}</p>
         {(offers.data ?? []).map((o) => (
-          <div key={o.id} className="flex flex-wrap items-baseline justify-between gap-2 border-t pt-2 first:border-t-0 first:pt-0">
-            <div>
-              <p className="font-medium">{o.name}</p>
-              {o.description && <p className="text-sm text-muted-foreground">{o.description}</p>}
+          <div key={o.id} className="space-y-2 border-t pt-2 first:border-t-0 first:pt-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-medium">{o.name}</p>
+                {o.description && <p className="text-sm text-muted-foreground">{o.description}</p>}
+              </div>
+              <div className="flex items-center gap-3">
+                <p className="font-semibold">
+                  {formatMoney(o.price, language)}
+                  {o.interval && <span className="font-normal text-muted-foreground"> {t(`portal.per.${o.interval}`)}</span>}
+                </p>
+                {buying !== o.id && (
+                  <Button size="sm" variant="secondary" onClick={() => setBuying(o.id)}>
+                    {t('portal.buyByCard')}
+                  </Button>
+                )}
+              </div>
             </div>
-            <p className="font-semibold">
-              {formatMoney(o.price, language)}
-              {o.interval && <span className="font-normal text-muted-foreground"> {t(`portal.per.${o.interval}`)}</span>}
-            </p>
+            {buying === o.id && <CardCheckout gymId={gymId} offer={o} onClose={() => setBuying(null)} />}
           </div>
         ))}
       </Section>

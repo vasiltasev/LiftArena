@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +10,8 @@ import {
   cancelFacilityBooking,
   joinWaitlist,
   leaveWaitlist,
+  previewAppointmentSeries,
+  requestAppointmentSeries,
   useGetAppointmentServices,
   useGetClassSessions,
   useGetClassTypes,
@@ -28,6 +30,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { Field, Select } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { addDays, todayIn } from '@/pages/dashboard/schedule/time';
 import { usePortalGym } from '@/portal/usePortalGym';
 import { dayOf, Section, useGymZone, when } from './common';
@@ -178,9 +181,10 @@ function Appointments() {
   const provider = providerId || providers.data?.[0]?.gymUserId || '';
   const slots = useGetProviderSlots(gymId, provider, { serviceId: service, from: day, to: day }, { query: { enabled: Boolean(provider) } });
   const approval = services.data?.find((s) => s.serviceId === service)?.requiresApproval ?? false;
+  const [picked, setPicked] = useState<string | null>(null);
   const book = useMutation({
     mutationFn: (startsAt: string) => bookAppointment(gymId, { serviceId: service, providerGymUserId: provider, startsAt, notes: null }, { headers: { 'Idempotency-Key': key } }),
-    onSuccess: () => (setKey(newKey()), refreshAll(client)),
+    onSuccess: () => (setKey(newKey()), setPicked(null), refreshAll(client)),
   });
 
   if (services.isSuccess && services.data.length === 0) {
@@ -218,11 +222,75 @@ function Appointments() {
       {slots.isSuccess && slots.data.length === 0 && <p className="text-muted-foreground">{t('portal.noSlots')}</p>}
       <div className="flex flex-wrap gap-2">
         {(slots.data ?? []).map((slot) => (
-          <Button key={slot.startsAt} variant="secondary" size="sm" disabled={book.isPending} onClick={() => book.mutate(slot.startsAt)}>
+          <Button key={slot.startsAt} aria-pressed={picked === slot.startsAt} variant={picked === slot.startsAt ? 'default' : 'secondary'} size="sm" onClick={() => setPicked(slot.startsAt)}>
             {formatTime(slot.startsAt, language, zone)}
           </Button>
         ))}
       </div>
+      {picked && (
+        <div className="space-y-3 rounded-lg border p-4">
+          <p className="font-medium">{when(picked, language, zone)}</p>
+          <Button disabled={book.isPending} onClick={() => book.mutate(picked)}>
+            {t(approval ? 'portal.requestOnce' : 'portal.bookOnce')}
+          </Button>
+          <WeeklySeries key={picked} serviceId={service} providerId={provider} startsAt={picked} approval={approval} onDone={() => (setPicked(null), refreshAll(client))} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Repeat every week" (#188) on the web: the API previews the dates at the same local time (taken weeks are skipped)
+ * and how many uses the plan has left; one request books them all, and the provider approves the series once.
+ */
+function WeeklySeries({ serviceId, providerId, startsAt, approval, onDone }: { serviceId: string; providerId: string; startsAt: string; approval: boolean; onDone: () => void }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const { gymId } = usePortalGym();
+  const zone = useGymZone();
+  const [weeks, setWeeks] = useState(4);
+  const [open, setOpen] = useState(false);
+  const [key] = useState(newKey);
+  const preview = useQuery({
+    queryKey: ['portal-series-preview', gymId, serviceId, providerId, startsAt, weeks],
+    queryFn: () => previewAppointmentSeries(gymId, { serviceId, providerGymUserId: providerId, startsAt, weeks }),
+    enabled: open,
+  });
+  const free = (preview.data?.dates ?? []).filter((d) => d.free).map((d) => d.startsAt);
+  const request = useMutation({
+    mutationFn: () => requestAppointmentSeries(gymId, { serviceId, providerGymUserId: providerId, dates: free, notes: null }, { headers: { 'Idempotency-Key': `${key}-${weeks}` } }),
+    onSuccess: onDone,
+  });
+
+  if (!open) {
+    return (
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {t('mobile.series.title')}
+      </Button>
+    );
+  }
+
+  const remaining = preview.data?.remaining;
+  return (
+    <div className="space-y-2 border-t pt-3">
+      <Field id="portal-weeks" label={t('portal.weeks')}>
+        <Input id="portal-weeks" type="number" min={2} max={12} value={weeks} onChange={(e) => setWeeks(Math.max(2, Math.min(12, Number(e.target.value) || 2)))} className="w-24" />
+      </Field>
+      {preview.isError && <ErrorMessage error={preview.error} />}
+      <ul className="text-sm">
+        {(preview.data?.dates ?? []).map((d) => (
+          <li key={d.startsAt} className={d.free ? '' : 'text-muted-foreground line-through'}>
+            {when(d.startsAt, language, zone)}
+            {d.free ? '' : ` · ${t('mobile.series.taken')}`}
+          </li>
+        ))}
+      </ul>
+      {remaining != null && remaining < free.length && <p className="text-sm text-warning-text">{t('mobile.series.notCovered', { left: remaining, count: free.length })}</p>}
+      {request.isError && <ErrorMessage error={request.error} />}
+      <Button disabled={free.length === 0 || request.isPending} onClick={() => request.mutate()}>
+        {t(approval ? 'mobile.series.request' : 'mobile.series.book', { count: free.length })}
+      </Button>
     </div>
   );
 }

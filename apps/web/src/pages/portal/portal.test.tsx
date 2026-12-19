@@ -2,6 +2,18 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+
+// Stripe.js loads Stripe's script from js.stripe.com; tests stand in for it (the card form itself is Stripe's).
+const stripeCalls = vi.hoisted(() => ({ loaded: [] as unknown[], confirmed: [] as unknown[] }));
+vi.mock('@stripe/stripe-js/pure', () => ({
+  loadStripe: vi.fn(async (key: string, options: unknown) => {
+    stripeCalls.loaded.push({ key, options });
+    return {
+      elements: () => ({ create: () => ({ mount: vi.fn() }) }),
+      confirmPayment: vi.fn(async (args: unknown) => (stripeCalls.confirmed.push(args), {})),
+    };
+  }),
+}));
 import { accountApi, ironPeak, signedIn, zenFlow } from '@/test/fixtures';
 import { renderRoute } from '@/test/render';
 import { api, server } from '@/test/server';
@@ -20,6 +32,7 @@ const plan = {
 /** A member of Zen Flow (and owner of Iron Peak, so the dashboard link shows). */
 function memberApi(extra: Parameters<typeof server.use> = []) {
   server.use(
+    ...extra, // first: MSW answers with the first matching handler, so a test's own handlers win
     http.get(api('/api/v1/public/gyms/zen-flow'), () => HttpResponse.json({ id: gymId, slug: 'zen-flow', name: 'Zen Flow', branding: { primaryColor: '#0F766E', secondaryColor: '#334155', accentColor: '#F472B6', fontFamily: 'Manrope' }, locations: [location] })),
     // No /locations handler: members may not list locations, and the portal must not need to.
     http.get(api(`/api/v1/gyms/${gymId}/me/plans`), () => HttpResponse.json([plan])),
@@ -30,7 +43,8 @@ function memberApi(extra: Parameters<typeof server.use> = []) {
     http.get(api(`/api/v1/gyms/${gymId}/me/facility-bookings`), () => HttpResponse.json([])),
     http.get(api(`/api/v1/gyms/${gymId}/me/waitlist`), () => HttpResponse.json([])),
     http.get(api('/api/v1/me/workouts'), () => HttpResponse.json({ items: [], nextCursor: null })),
-    ...extra,
+    http.get(api(`/api/v1/gyms/${gymId}/class-sessions`), () => HttpResponse.json([])),
+    http.get(api(`/api/v1/gyms/${gymId}/class-types`), () => HttpResponse.json([])),
     ...accountApi({ gyms: [ironPeak, zenFlow] }),
   );
 }
@@ -130,5 +144,64 @@ describe('member portal', () => {
     server.use(...accountApi({ gyms: [ironPeak] }));
     await renderRoute('/me');
     expect(await screen.findByRole('heading', { name: "You're not a member of a gym yet" })).toBeInTheDocument();
+  });
+
+  it("buys an offer by card through Stripe on the gym's account and waits for the webhook to activate it", async () => {
+    const user = userEvent.setup();
+    let purchase: { key: string | null; body: unknown } | null = null;
+    let polls = 0;
+    const offer = { id: 'p-8', name: '8 classes a month', description: null, price: mkd(180000), billingType: 'Recurring', interval: 'Month', validityDays: null, locationAccess: 'AllLocations', locationIds: [], minimumCommitmentMonths: 0, joiningFee: mkd(0), entitlements: [] };
+    signedIn();
+    memberApi([
+      http.get(api('/api/v1/public/gyms/zen-flow/offers'), () => HttpResponse.json([offer])),
+      http.get(api(`/api/v1/gyms/${gymId}/me/payments`), () => HttpResponse.json({ items: [] })),
+      http.get(api(`/api/v1/gyms/${gymId}/me/purchases`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/me/plans`), () => (polls++, HttpResponse.json(polls > 2 ? [plan, { ...plan, id: 'mp-new', planName: offer.name }] : [plan]))),
+      http.post(api(`/api/v1/gyms/${gymId}/plans/p-8/purchase`), async ({ request }) => {
+        purchase = { key: request.headers.get('Idempotency-Key'), body: await request.text() };
+        return HttpResponse.json({ memberPlanId: 'mp-new', mode: 'Subscription', clientSecret: 'pi_secret', stripeAccountRef: 'acct_zen', publishableKey: 'pk_test', total: mkd(180000) });
+      }),
+    ]);
+    await renderRoute('/me/membership');
+
+    await user.click(await screen.findByRole('button', { name: 'Buy by card' }));
+    await user.click(screen.getByRole('button', { name: /Continue to payment/ }));
+    await waitFor(() => expect(purchase?.key).toBeTruthy());
+    expect(stripeCalls.loaded[0]).toMatchObject({ key: 'pk_test', options: { stripeAccount: 'acct_zen' } }); // the gym's own account (direct charge)
+
+    await user.click(await screen.findByRole('button', { name: /Pay MKD\s1,800\.00/ }));
+    expect(stripeCalls.confirmed[0]).toMatchObject({ redirect: 'if_required' });
+    expect(await screen.findByText('Payment received')).toBeInTheDocument(); // waiting for Stripe's webhook, not trusting the browser
+    expect(await screen.findByText("You're in!", {}, { timeout: 10_000 })).toBeInTheDocument();
+  });
+
+  it('requests a weekly series of appointments in one go', async () => {
+    const user = userEvent.setup();
+    let requested: unknown = null;
+    const first = Date.parse(later(26)); // read the clock once: every date below must be exactly the same instant
+    const week = (n: number) => new Date(first + n * 7 * 86_400_000).toISOString();
+    signedIn();
+    memberApi([
+      http.get(api(`/api/v1/gyms/${gymId}/appointment-services`), () => HttpResponse.json([{ serviceId: 's-pt', name: 'Personal training', durationMinutes: 60, requiresApproval: true }])),
+      http.get(api(`/api/v1/gyms/${gymId}/services/s-pt/providers`), () => HttpResponse.json([{ gymUserId: 'gu-lea', firstName: 'Lea', lastName: 'Hoxha', photoUrl: null, bio: null, specialties: [] }])),
+      http.get(api(`/api/v1/gyms/${gymId}/providers/gu-lea/slots`), () => HttpResponse.json([{ locationId: 'loc-1', startsAt: week(0), endsAt: week(0) }])),
+      http.post(api(`/api/v1/gyms/${gymId}/appointment-series/preview`), () =>
+        HttpResponse.json({ dates: [{ startsAt: week(0), free: true }, { startsAt: week(1), free: false }, { startsAt: week(2), free: true }, { startsAt: week(3), free: true }], remaining: 10 }),
+      ),
+      http.post(api(`/api/v1/gyms/${gymId}/appointment-series`), async ({ request }) => {
+        requested = await request.json();
+        return HttpResponse.json({ id: 'ser-1', appointments: [], skipped: [] }, { status: 201 });
+      }),
+    ]);
+    await renderRoute('/me/schedule');
+
+    await user.click(await screen.findByRole('tab', { name: 'Appointments' }));
+    await user.clear(await screen.findByLabelText('Day'));
+    await user.type(screen.getByLabelText('Day'), week(0).slice(0, 10));
+    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Skopje' }).format(new Date(week(0)));
+    await user.click(await screen.findByRole('button', { name: time }));
+    await user.click(screen.getByRole('button', { name: 'Repeat every week' }));
+    await user.click(await screen.findByRole('button', { name: 'Request 3 appointments' }));
+    await waitFor(() => expect(requested).toEqual({ serviceId: 's-pt', providerGymUserId: 'gu-lea', dates: [week(0), week(2), week(3)], notes: null }));
   });
 });

@@ -2257,7 +2257,7 @@
     "freeUntil": "Free to cancel until {{date}} {{time}}",
     "lateCancel": "Late cancel: the visit counts",
     "offers": "Offers",
-    "buyWhere": "Buy an offer in the app or at the reception.",
+    "buyWhere": "Buy here by card, in the app, or at the reception.",
     "per": {
       "Month": "/ month",
       "Year": "/ year"
@@ -2289,6 +2289,20 @@
     "conversations": "Conversations",
     "deleted": "Message deleted",
     "writeMessage": "Write a message",
-    "send": "Send"
+    "send": "Send",
+    "buyByCard": "Buy by card",
+    "chooseTrainer": "Your trainer",
+    "trainerFull": "full",
+    "promoCode": "Promo code",
+    "continueToCard": "Continue to payment ({{price}})",
+    "pay": "Pay {{total}}",
+    "loadingCard": "Loading the card form…",
+    "cardDetails": "Card details",
+    "cardFailed": "The payment didn't go through.",
+    "cardSafe": "Card details go straight to Stripe; LiftArena never sees them.",
+    "done": "Done",
+    "requestOnce": "Request this time",
+    "bookOnce": "Book this time",
+    "weeks": "Weeks"
   }
 }
