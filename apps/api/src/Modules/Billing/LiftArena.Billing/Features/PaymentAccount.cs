@@ -44,7 +44,7 @@ internal static class PaymentAccountEndpoints
         gym.MapGet("/payments/account", GetAsync).WithName("GetPaymentAccount").WithTags("Payments")
             .WithSummary("The gym's Stripe account status (?refresh=true asks Stripe now)").RequirePermission(Permissions.BillingManage);
 
-        gym.MapPost("/payments/connect", ConnectAsync).WithName("ConnectPaymentAccount").WithTags("Payments")
+        gym.MapPost("/payments/connect", ConnectAsync).WithName("ConnectPaymentAccount").RefuseInDemo().WithTags("Payments")
             .WithSummary("Create the gym's Stripe account if needed and return a link to Stripe's onboarding").RequirePermission(Permissions.BillingManage)
             .ProducesProblem(StatusCodes.Status409Conflict);
     }

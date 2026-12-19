@@ -72,12 +72,12 @@ internal static class PlatformBillingEndpoints
         groups.Gym.MapGet("/subscription", GetAsync).WithName("GetGymSubscription").WithTags("Platform billing")
             .WithSummary("The gym's LiftArena plan, trial, limits and usage (Owner)").RequirePermission(Permissions.BillingManage);
 
-        groups.Gym.MapPost("/subscription/checkout", CheckoutAsync).WithName("StartPlatformCheckout").WithTags("Platform billing")
+        groups.Gym.MapPost("/subscription/checkout", CheckoutAsync).WithName("StartPlatformCheckout").RefuseInDemo().WithTags("Platform billing")
             .WithSummary("Stripe Checkout for a LiftArena plan (Owner); the plan starts from Stripe's webhook")
             .RequirePermission(Permissions.BillingManage).WithValidation<PlatformCheckoutRequest>().AllowWhenGymReadOnly()
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
-        groups.Gym.MapPost("/subscription/portal", PortalAsync).WithName("OpenBillingPortal").WithTags("Platform billing")
+        groups.Gym.MapPost("/subscription/portal", PortalAsync).WithName("OpenBillingPortal").RefuseInDemo().WithTags("Platform billing")
             .WithSummary("Stripe's billing portal: change plan or card, invoices, cancel (Owner)")
             .RequirePermission(Permissions.BillingManage).AllowWhenGymReadOnly().ProducesProblem(StatusCodes.Status409Conflict);
 

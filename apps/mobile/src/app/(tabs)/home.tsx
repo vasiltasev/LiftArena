@@ -7,6 +7,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { MembershipCard } from '@/components/MembershipCard';
 import { OccupancyCard } from '@/components/OccupancyCard';
 import { Placeholder, Screen } from '@/components/Screen';
+import { DemoBanner } from '@/demo/demo';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { MessagesButton } from '@/components/MessagesButton';
 import { NotificationBell } from '@/components/NotificationBell';
@@ -27,6 +28,7 @@ export default function Home() {
 
   return (
     <Screen title={gym.data?.name ?? selected?.name}>
+      <DemoBanner />
       <View className="flex-row justify-end gap-2">
         <MessagesButton gymId={selected?.id} />
         <NotificationBell gymId={selected?.id} />

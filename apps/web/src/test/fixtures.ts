@@ -22,6 +22,7 @@ export const me: MeResponse = {
   preferredLanguage: 'en',
   photoUrl: null,
   isPlatformAdmin: false,
+  isDemo: false,
 };
 
 export const ironPeak: MyGymResponse = {

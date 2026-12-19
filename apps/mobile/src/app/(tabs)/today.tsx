@@ -7,6 +7,7 @@ import { getGetAppointmentsQueryKey, useGetAppointments, useGetClassSessions, us
 import { formatTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
+import { DemoBanner } from '@/demo/demo';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { addDays, zonedDate } from '@/schedule/days';
 import { ProviderAppointmentRow } from '@/staff/ProviderAppointmentRow';
@@ -46,6 +47,7 @@ export default function Today() {
 
   return (
     <Screen title={t('mobile.today.title')} subtitle={`${gym?.name ?? ''} · ${weekday}`}>
+      <DemoBanner />
       <View className="flex-row justify-end gap-2">
         <MessagesButton gymId={gym?.id} />
         <NotificationBell gymId={gym?.id} />

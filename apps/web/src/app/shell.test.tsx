@@ -11,11 +11,11 @@ describe('app shell', () => {
   it('switches language: text, <html lang> and the saved choice', async () => {
     const user = userEvent.setup();
     await renderRoute('/');
-    expect(await screen.findByRole('heading', { name: 'Run your gym in one place' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Run your gym. Members book, pay and check in from their phone.' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'mk' }));
 
-    expect(await screen.findByRole('heading', { name: 'Водете ја теретаната на едно место' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Водете ја теретаната. Членовите резервираат, плаќаат и се пријавуваат од телефон.' })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('mk');
     expect(localStorage.getItem('liftarena.language')).toBe('mk');
   });

@@ -17,6 +17,16 @@ says why, so the trade-off can be revisited when the situation changes (for exam
 | Secrets | Key Vault in Azure; outside Development the API refuses to start while any setting still holds a public `development-only` key |
 | Background work | Failed outbox / inbox messages are kept 90 days, counted for the platform admin and can be retried (`/api/v1/admin/messaging/*`) |
 
+## The public demo (#207)
+
+Anyone can sign in as the demo gyms' people (`POST /api/v1/auth/demo`, only when `Demo:Enabled`), so those accounts
+carry a `demo` claim and are refused (403 `common.demo_not_allowed`) whatever would outlast the nightly reset outside
+the demo gyms, reach real people or lock the next visitor out: profile, password and account deletion, session list and
+"log out everywhere", photo / logo / class picture uploads (they'd be public), staff invitations (email anyone), new
+gyms, Stripe onboarding and LiftArena's own Checkout / portal. A real email provider never gets `.local` addresses (the
+demo accounts' domain). Rate limits: login 5/min/IP, demo login 20/min/IP, register 3/h/IP. Everything visitors change
+inside the demo gyms is replaced every night by `--mode demo`.
+
 ## Decided, not changed
 
 Items from the code review of 2026-12-08 and later checks that stay as they are, with the reason.

@@ -28,6 +28,7 @@ public static class IdentityModule
         services.AddScoped<IIdentityApi, IdentityApi>();
         services.AddValidatorsFromAssembly(typeof(IdentityModule).Assembly, includeInternalTypes: true);
 
+        services.AddOptions<DemoOptions>().BindConfiguration(DemoOptions.Section);
         var auth = services.AddOptions<AuthOptions>().BindConfiguration(AuthOptions.Section).ValidateDataAnnotations();
         if (!BuildTime.IsGeneratingOpenApiDocument)
         {
@@ -108,6 +109,7 @@ public static class IdentityModule
         ArgumentNullException.ThrowIfNull(groups);
         RegisterEndpoint.Map(groups.Auth);
         LoginEndpoint.Map(groups.Auth);
+        DemoLoginEndpoints.Map(groups.Auth);
         SessionEndpoints.Map(groups.Auth);
         EmailLinkEndpoints.Map(groups.Auth);
         MySessionsEndpoints.Map(groups.Me);

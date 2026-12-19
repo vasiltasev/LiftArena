@@ -117,6 +117,24 @@ public sealed class EmailTests(DatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_real_provider_never_gets_local_addresses_like_the_demo_accounts()
+    {
+        await using var brevo = _api.WithWebHostBuilder(b => b.UseSetting("Email:Provider", "Brevo").UseSetting("Email:Brevo:ApiKey", "test-key"));
+        await using var scope = brevo.Services.CreateAsyncScope();
+        var emails = scope.ServiceProvider.GetRequiredService<IEmailService>();
+        var key = Guid.NewGuid().ToString("N");
+        EmailRequest To(string address) => new(address, null, "en", null, new ConfirmEmailContent(new Uri("https://liftarena.app/confirm?token=x")), DedupeKey: $"{key}:{address}");
+
+        await emails.SendAsync(To($"visitor-{key}@ironpeak.local"), Ct);
+        await emails.SendAsync(To($"real-{key}@example.com"), Ct);
+
+        _sender.Sent.Select(e => e.To).ShouldNotContain($"visitor-{key}@ironpeak.local");
+        _sender.Sent.Select(e => e.To).ShouldContain($"real-{key}@example.com");
+        (await TestData.ScalarAsync<string>(fixture.AdminConnectionString, "SELECT status FROM notifications.email_messages WHERE to_address = $1", $"visitor-{key}@ironpeak.local"))
+            .ShouldBe("Skipped");
+    }
+
+    [Fact]
     public async Task Sending_inside_an_http_request_is_refused()
     {
         await using var scope = _api.Services.CreateAsyncScope();

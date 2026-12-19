@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Authorization;
 using FluentValidation;
 using LiftArena.Identity.Domain;
 using LiftArena.Identity.Tokens;
@@ -38,7 +39,7 @@ internal static class SessionEndpoints
             .WithValidation<RefreshRequest>();
 
         auth.MapPost("/logout-all", LogoutAllAsync)
-            .WithName("LogoutAll")
+            .WithName("LogoutAll").RefuseInDemo()
             .WithSummary("End every session of the signed-in user (all devices)")
             .RequireAuthorization();
     }

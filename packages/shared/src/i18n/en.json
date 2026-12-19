@@ -40,9 +40,40 @@
     "mainNavigation": "Main navigation"
   },
   "landing": {
-    "title": "Run your gym in one place",
-    "subtitle": "Memberships, bookings, QR check-in and payments, in Macedonian and English.",
+    "title": "Run your gym. Members book, pay and check in from their phone.",
+    "subtitle": "Your offers, your prices in MKD, your brand. Cash and card, Macedonian and English. 14 days free, no card needed.",
     "startTrial": "Start a 14-day free trial",
+    "overline": "Gym management for North Macedonia",
+    "featuresTitle": "What it does",
+    "features": {
+      "offers": {
+        "title": "Your own offers",
+        "body": "Memberships, training with a trainer, personal training, classes, sauna: you set the names, prices and limits."
+      },
+      "schedule": {
+        "title": "Classes and appointments",
+        "body": "Booking with waitlists and no-show rules, appointments with approval, weekly series and bookable facilities."
+      },
+      "checkin": {
+        "title": "QR check-in",
+        "body": "Codes that change every 30 seconds, at the desk or a self-service kiosk, with live occupancy."
+      },
+      "members": {
+        "title": "Everything in one place",
+        "body": "Desk sales and cash drawer, messages, announcements, workout logging, analytics and an audit log."
+      }
+    },
+    "pricingTitle": "Simple pricing",
+    "perMonth": "/ month",
+    "locations_one": "{{count}} location",
+    "locations_other": "Up to {{count}} locations",
+    "unlimitedLocations": "Unlimited locations",
+    "members_one": "{{count}} active member",
+    "members_other": "Up to {{count}} active members",
+    "unlimitedMembers": "Unlimited members",
+    "basicAnalytics": "Basic analytics",
+    "fullAnalytics": "Full analytics and CSV export",
+    "pricingNote": "Prices in MKD. Yearly: two months free. No fees on your members' payments.",
     "openDashboard": "Open the dashboard"
   },
   "gymPage": {
@@ -1230,7 +1261,8 @@
       "precondition_failed": "Someone else saved a change in the meantime. Reload to see it, then try again.",
       "idempotency_key_required": "Something went wrong sending this. Please try again.",
       "idempotency_in_progress": "This is still being processed. Wait a moment and refresh.",
-      "idempotency_key_reused": "Something went wrong sending this. Please try again."
+      "idempotency_key_reused": "Something went wrong sending this. Please try again.",
+      "demo_not_allowed": "The demo doesn't allow this. Create your own account to try it."
     },
     "tenancy": {
       "gym_not_found": "This gym doesn't exist or isn't available.",
@@ -1286,7 +1318,8 @@
       "gender_invalid": "Choose an option.",
       "wrong_password": "The current password is wrong.",
       "sole_owner": "You're the only owner of a gym. Add another owner before deleting your account.",
-      "photo_invalid": "Upload a JPEG, PNG or WebP image up to 2 MB."
+      "photo_invalid": "Upload a JPEG, PNG or WebP image up to 2 MB.",
+      "demo_unavailable": "The demo isn't available here."
     },
     "billing": {
       "service_not_found": "This service doesn't exist.",
@@ -2138,5 +2171,32 @@
     },
     "cell_one": "{{hour}}:00 · {{count}} check-in",
     "cell_other": "{{hour}}:00 · {{count}} check-ins"
+  },
+  "demo": {
+    "overline": "Try it now, no sign-up",
+    "title": "See LiftArena as each person in a gym",
+    "body": "A sample gym with three months of members, classes, payments and workouts. Everything is reset every night.",
+    "logInAs": "Log in as {{role}}",
+    "roles": {
+      "Owner": "Owner",
+      "FrontDesk": "Front desk",
+      "Trainer": "Trainer",
+      "Member": "Member"
+    },
+    "what": {
+      "Owner": "Dashboard, offers, staff, analytics.",
+      "FrontDesk": "Check-ins, the till and the cash drawer.",
+      "Trainer": "Classes, appointments, members' workouts (best in the app).",
+      "Member": "Memberships, bookings, workouts (best in the app)."
+    },
+    "mobileNote": "Members and trainers mostly use the mobile app: Android APK or Expo Go on iPhone (see the README).",
+    "badge": "Demo",
+    "bannerBody": "Sample data, reset every night. Nothing you do here is real.",
+    "switchRole": "Switch role",
+    "choose": "Choose…",
+    "tryTitle": "Try the demo",
+    "tryBody": "Look around a sample gym as a member or a trainer. No account needed.",
+    "bannerShort": "Sample gym, reset nightly",
+    "switchTo": "Be the {{role}}"
   }
 }

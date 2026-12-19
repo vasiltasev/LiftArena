@@ -15,6 +15,7 @@ public static class RateLimiting
     private static readonly (string Policy, int Permits, TimeSpan Window)[] Defaults =
     [
         (RateLimitPolicies.Login, 5, TimeSpan.FromMinutes(1)),
+        (RateLimitPolicies.Demo, 20, TimeSpan.FromMinutes(1)),
         (RateLimitPolicies.Register, 3, TimeSpan.FromHours(1)),
         (RateLimitPolicies.AccountEmail, 5, TimeSpan.FromMinutes(1)),
         (RateLimitPolicies.Uploads, 10, TimeSpan.FromMinutes(1)),

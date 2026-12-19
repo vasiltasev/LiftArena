@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Authorization;
 using LiftArena.Identity.Domain;
 using LiftArena.Identity.Persistence;
 using LiftArena.Identity.Tokens;
@@ -19,12 +20,12 @@ internal static class MySessionsEndpoints
     public static void Map(RouteGroupBuilder me)
     {
         me.MapGet("/sessions", ListAsync)
-            .WithName("GetMySessions")
+            .WithName("GetMySessions").RefuseInDemo()
             .WithSummary("My logged-in devices")
             .RequireAuthorization();
 
         me.MapDelete("/sessions/{id:guid}", RevokeAsync)
-            .WithName("RevokeMySession")
+            .WithName("RevokeMySession").RefuseInDemo()
             .WithSummary("Log out one of my devices")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status404NotFound);

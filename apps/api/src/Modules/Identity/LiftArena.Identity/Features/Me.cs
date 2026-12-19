@@ -1,3 +1,4 @@
+using LiftArena.SharedKernel.Authorization;
 using FluentValidation;
 using LiftArena.Identity.Domain;
 using LiftArena.Identity.Persistence;
@@ -30,7 +31,8 @@ internal sealed record MeResponse(
     string? EmergencyContactPhone,
     string PreferredLanguage,
     Uri? PhotoUrl,
-    bool IsPlatformAdmin);
+    bool IsPlatformAdmin,
+    bool IsDemo);
 
 /// <summary>PATCH: every field optional; only the ones sent change. Empty emergency contact fields clear them.</summary>
 internal sealed record UpdateMeRequest(
@@ -88,19 +90,19 @@ internal static class MeEndpoints
         me.MapGet("/", GetAsync).WithName("GetMe").WithSummary("My profile").RequireAuthorization();
 
         me.MapPatch("/", UpdateAsync)
-            .WithName("UpdateMe")
+            .WithName("UpdateMe").RefuseInDemo()
             .WithSummary("Edit my personal details and language (send only the fields that change)")
             .WithValidation<UpdateMeRequest>()
             .RequireAuthorization();
 
         me.MapPost("/change-password", ChangePasswordAsync)
-            .WithName("ChangePassword")
+            .WithName("ChangePassword").RefuseInDemo()
             .WithSummary("Change my password; logs out my other devices")
             .WithValidation<ChangePasswordRequest>()
             .RequireAuthorization();
 
         me.MapDelete("/", DeleteAsync)
-            .WithName("DeleteMe")
+            .WithName("DeleteMe").RefuseInDemo()
             .WithSummary("Delete my account (personal data is anonymized, history stays)")
             .WithValidation<DeleteMeRequest>()
             .RequireAuthorization()
@@ -118,7 +120,8 @@ internal static class MeEndpoints
         return new MeResponse(
             user.Id, user.Email, user.EmailConfirmed, user.FirstName, user.LastName, user.PhoneNumber, user.DateOfBirth,
             user.Gender.ToString(), user.EmergencyContactName, user.EmergencyContactPhone, user.PreferredLanguage, photo,
-            user.IsPlatformAdmin);
+            user.IsPlatformAdmin,
+            DemoAccounts.IsDemoEmail(user.Email));
     }
 
     internal static Task<User> CurrentAsync(IdentityModuleDbContext db, ICurrentUser currentUser, CancellationToken cancellationToken) =>

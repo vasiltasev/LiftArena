@@ -47,7 +47,7 @@ internal static class BrandingImageEndpoints
 
     public static void Map(RouteGroupBuilder gym)
     {
-        gym.MapPost("/branding/upload-url", CreateUploadUrlAsync).WithName("CreateBrandingUploadUrl").WithTags("Branding")
+        gym.MapPost("/branding/upload-url", CreateUploadUrlAsync).WithName("CreateBrandingUploadUrl").RefuseInDemo().WithTags("Branding")
             .WithSummary("A short-lived link to upload a logo or hero image to").RequirePermission(Permissions.BrandingEdit)
             .RequireRateLimiting(RateLimitPolicies.Uploads);
 

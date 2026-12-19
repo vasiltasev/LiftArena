@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using LiftArena.Host.Demo;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 
 namespace LiftArena.IntegrationTests;
 
@@ -19,11 +21,14 @@ public class DemoDataTests(DatabaseFixture fixture)
     [Fact]
     public async Task Demo_data_is_consistent_readable_by_the_app_and_the_same_after_a_reset()
     {
-        await using (var demo = new ApiFactory(fixture.AppConnectionString, Admin, fixture.StorageConnectionString, mode: "demo"))
+        // Like --mode demo: the migrations role writes the rows; the modules' contracts (accounts, analytics) run in the
+        // test API. Not a second host: hosts starting in parallel race on Serilog's bootstrap logger (see DatabaseFixture).
+        await using (var owner = NpgsqlDataSource.Create(Admin))
         {
-            (await demo.Services.GetRequiredService<DemoSeeder>().RunAsync(Ct)).ShouldBe(0);
+            var seeder = new DemoSeeder(owner, fixture.Api.Services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, NullLogger<DemoSeeder>.Instance);
+            (await seeder.RunAsync(Ct)).ShouldBe(0);
             var first = await CountsAsync();
-            (await demo.Services.GetRequiredService<DemoSeeder>().RunAsync(Ct)).ShouldBe(0); // the nightly reset
+            (await seeder.RunAsync(Ct)).ShouldBe(0); // the nightly reset
             (await CountsAsync()).ShouldBe(first, "a second run replaces the demo, it doesn't add to it");
         }
 

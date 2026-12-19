@@ -45,6 +45,16 @@ internal sealed partial class EmailService(
             return;
         }
 
+        // ".local" can't receive mail (reserved): the demo accounts (#207). Mailpit takes them locally; a real provider
+        // would only bounce them and hurt the sender's reputation.
+        if (options.Value.Provider == EmailProvider.Brevo && log.ToAddress.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
+        {
+            log.MarkSkipped("undeliverable address");
+            await db.SaveChangesAsync(cancellationToken);
+            LogSkipped(log.Template);
+            return;
+        }
+
         if (await OverRecipientLimitAsync(log, cancellationToken))
         {
             log.MarkSkipped("recipient limit");
