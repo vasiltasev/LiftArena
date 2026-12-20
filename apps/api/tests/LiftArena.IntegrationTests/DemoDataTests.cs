@@ -35,6 +35,8 @@ public class DemoDataTests(DatabaseFixture fixture)
         var gym = DemoSeeder.IronPeakId;
         (await Scalar("SELECT count(*) FROM tenancy.gym_user_roles WHERE gym_id = $1 AND role = 'Member'", gym)).ShouldBeGreaterThanOrEqualTo(30);
         (await Scalar("SELECT count(*) FROM billing.payment_refunds WHERE gym_id = $1", gym)).ShouldBe(1);
+        (await Scalar("SELECT count(*) FROM billing.gym_payment_accounts WHERE gym_id = $1 AND charges_enabled", gym)).ShouldBe(1, "Demo:StripeAccounts:IronPeak (Development settings) survives the reset");
+        (await Scalar("SELECT count(*) FROM billing.gym_payment_accounts WHERE gym_id = $1", DemoSeeder.ZenFlowId)).ShouldBe(0, "no account configured: cash only");
         (await Scalar("SELECT count(DISTINCT status) FROM billing.member_plans WHERE gym_id = $1", gym)).ShouldBeGreaterThanOrEqualTo(4, "active, past due, cancelled, expired");
 
         // Derived counts agree with the rows they summarize.
@@ -77,7 +79,16 @@ public class DemoDataTests(DatabaseFixture fixture)
         var desk = await api.GetFromJsonAsync<JsonElement>($"/api/v1/gyms/{gym}/checkins?locationId={centar}", Ct);
         desk.GetProperty("items").GetArrayLength().ShouldBeGreaterThan(0);
         var drawer = await api.GetAsync(new Uri($"/api/v1/gyms/{gym}/cash-drawers/current?locationId={centar}", UriKind.Relative), Ct);
-        drawer.StatusCode.ShouldBe(HttpStatusCode.OK, "today's drawer is open");
+        // The demo opens the day's drawer at 06:55 and closes it at 22:05 (gym time), like a real desk.
+        var hour = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Skopje")).Hour;
+        if (hour is >= 7 and < 22)
+        {
+            drawer.StatusCode.ShouldBe(HttpStatusCode.OK, "today's drawer is open");
+        }
+        else if (hour < 7)
+        {
+            drawer.StatusCode.ShouldBe(HttpStatusCode.NoContent, "nobody has opened today's drawer yet");
+        }
 
         // A member sees their plan, history and workouts; Zen Flow (Starter) gets the basic analytics.
         var member = await Scalar<Guid>("SELECT id FROM identity.users WHERE email = 'elena.stojanovska@ironpeak.local'");

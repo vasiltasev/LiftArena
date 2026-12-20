@@ -23,7 +23,7 @@ internal sealed record DemoGymSpec(
 /// seeded random makes every run the same. Counts that the app keeps elsewhere are derived from the rows written here:
 /// booked places from bookings, allowance use from the usage ledger, stock from movements, expected cash from cash sales.
 /// </summary>
-internal sealed class DemoGymBuilder(DemoWriter db, DemoGymSpec gym, IReadOnlyDictionary<string, Guid> users, DateTimeOffset now, TimeZoneInfo zone)
+internal sealed class DemoGymBuilder(DemoWriter db, DemoGymSpec gym, IReadOnlyDictionary<string, Guid> users, DateTimeOffset now, TimeZoneInfo zone, string? stripeAccount = null)
 {
     public const int HistoryDays = 90;
     private const int AheadDays = 28;
@@ -110,6 +110,15 @@ internal sealed class DemoGymBuilder(DemoWriter db, DemoGymSpec gym, IReadOnlyDi
             GymId = gym.Id, PlatformPlanId = platformPlan, Interval = "Month", Provider = "Manual", Status = "Active",
             CurrentPeriodEnd = now.AddDays(20), CancelAtPeriodEnd = false, PaidUntil = now.AddDays(20), CreatedAt = opened,
         });
+
+        if (!string.IsNullOrWhiteSpace(stripeAccount))
+        {
+            db.Add("billing.gym_payment_accounts", new
+            {
+                GymId = gym.Id, StripeAccountRef = stripeAccount.Trim(), ChargesEnabled = true, PayoutsEnabled = true, DetailsSubmitted = true,
+                OnboardingCompletedAt = opened, CreatedAt = opened,
+            });
+        }
 
         foreach (var (name, address, capacity) in gym.Locations)
         {
