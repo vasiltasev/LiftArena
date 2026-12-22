@@ -29,6 +29,15 @@ public sealed partial class DemoSeeder(
         var gyms = new[] { IronPeak(), ZenFlow() };
         var users = await AccountsAsync(gyms.SelectMany(g => g.People).DistinctBy(p => p.Email).ToList(), cancellationToken);
 
+        // A Stripe test account already onboarded on the platform (Demo:StripeAccounts:IronPeak = "acct_…"), so the demo
+        // can take card payments with Stripe's test cards; written back after every reset. Not a secret: it's useless
+        // without the platform's secret key. Unset = the demo gym takes cash only.
+        IConfigurationSection accounts;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            accounts = scope.ServiceProvider.GetRequiredService<IConfiguration>().GetSection("Demo:StripeAccounts");
+        }
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var writer = new DemoWriter(connection, now);
@@ -52,7 +61,7 @@ public sealed partial class DemoSeeder(
 
         foreach (var gym in gyms)
         {
-            new DemoGymBuilder(writer, gym, users, now, zone).Build();
+            new DemoGymBuilder(writer, gym, users, now, zone, accounts[gym.Name.Replace(" ", "", StringComparison.Ordinal)]).Build();
         }
 
         var rows = writer.Count;

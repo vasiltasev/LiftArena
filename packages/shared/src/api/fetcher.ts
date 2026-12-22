@@ -131,8 +131,10 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
     throw error;
   }
 
+  // 204 = "nothing there" (no open cash drawer, no open workout). null, not undefined: TanStack Query treats a query
+  // that returns undefined as failed, which hid "Open the cash drawer first" and the drawer's open form.
   if (response.status === 204) {
-    return undefined as T;
+    return null as T;
   }
 
   // Files (a timesheet as CSV, #131) come back as a Blob the page can save; everything else is JSON.

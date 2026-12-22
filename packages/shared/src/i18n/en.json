@@ -2303,6 +2303,7 @@
     "done": "Done",
     "requestOnce": "Request this time",
     "bookOnce": "Book this time",
-    "weeks": "Weeks"
+    "weeks": "Weeks",
+    "activationSlow": "Stripe hasn't confirmed the payment yet. Your plan appears here as soon as it does; if it's still missing in a few minutes, ask the reception."
   }
 }

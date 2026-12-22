@@ -2,7 +2,7 @@ import { initPaymentSheet, initStripe, presentPaymentSheet } from '@stripe/strip
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, CircleCheck, Hourglass } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { getGetMyPaymentsQueryKey, purchasePlan, quotePlan, useGetMyPlans, useGetPublicOffers, useGetTrainers, type PlanQuoteResponse } from '@liftarena/shared/api';
@@ -58,6 +58,13 @@ export default function OfferDetail() {
   // While activating, ask every 2 s whether the plan is there (the webhook usually takes a second or two).
   const plans = useGetMyPlans(gymId, { query: { enabled: stage.kind === 'activating', refetchInterval: 2000 } });
   const active = stage.kind === 'activating' && plans.data?.some((p) => p.id === stage.memberPlanId && p.status === 'Active');
+  // Stripe's webhook normally arrives within seconds; if it doesn't, say so instead of waiting silently.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (stage.kind !== 'activating') return;
+    const timer = setTimeout(() => setSlow(true), 45_000);
+    return () => clearTimeout(timer);
+  }, [stage.kind]);
 
   const buy = useMutation({
     mutationFn: async () => {
@@ -98,6 +105,7 @@ export default function OfferDetail() {
           <Text accessibilityLiveRegion="polite" className="text-center font-inter text-base text-muted-foreground">
             {active ? t('mobile.offers.activeBody') : t('mobile.offers.activatingBody')}
           </Text>
+          {!active && slow && <Text className="text-center font-inter text-sm text-warning-text">{t('portal.activationSlow')}</Text>}
         </View>
         <Button onPress={() => router.replace('/home')}>{t('mobile.offers.backHome')}</Button>
       </Screen>
