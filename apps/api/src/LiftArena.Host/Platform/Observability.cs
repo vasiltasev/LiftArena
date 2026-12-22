@@ -1,4 +1,6 @@
+using Azure.Monitor.OpenTelemetry.AspNetCore;
 using LiftArena.SharedKernel.Messaging;
+using LiftArena.SharedKernel.Observability;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -16,7 +18,11 @@ public static class Observability
         ArgumentNullException.ThrowIfNull(builder);
 
         var isDevelopment = builder.Environment.IsDevelopment();
-        builder.Services.AddSerilog((services, logger) =>
+
+        // Serilog writes the console; its events are also passed on to the logging providers (writeToProviders), of
+        // which only OpenTelemetry's is left, so logs reach Application Insights / the dashboard next to their traces.
+        builder.Logging.ClearProviders();
+        builder.Services.AddSerilog(writeToProviders: true, configureLogger: (services, logger) =>
         {
             logger
                 .ReadFrom.Configuration(builder.Configuration)
@@ -41,11 +47,18 @@ public static class Observability
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation())
             .WithMetrics(metrics => metrics
+                .AddMeter(AppMetrics.MeterName) // parked messages, refused webhooks, job runs: what the alerts watch (#209)
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation());
 
-        // Export only when an OTLP endpoint is configured (local collector, or Application Insights in Azure).
-        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+        // Export only when somewhere to send to is configured: Application Insights in Azure (its connection string,
+        // from Key Vault), or any OTLP endpoint (the local Aspire dashboard, docker compose --profile telemetry).
+        // Both send traces, metrics and logs; one at a time, so nothing is exported twice.
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+        {
+            openTelemetry.UseAzureMonitor();
+        }
+        else if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {
             openTelemetry.UseOtlpExporter();
         }

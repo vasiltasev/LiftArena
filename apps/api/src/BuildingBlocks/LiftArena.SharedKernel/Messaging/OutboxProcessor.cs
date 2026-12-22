@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
 using LiftArena.SharedKernel.Domain;
+using LiftArena.SharedKernel.Observability;
 using LiftArena.SharedKernel.Persistence;
 using LiftArena.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -199,6 +200,7 @@ public sealed partial class OutboxProcessor(
         {
             message.FailedAt = now;
             LogGaveUp(message.Type, message.Id, message.Attempts);
+            AppMetrics.MessageParked("outbox", message.Type);
         }
         else
         {

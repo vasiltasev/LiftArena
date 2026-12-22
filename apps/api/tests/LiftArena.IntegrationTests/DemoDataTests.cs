@@ -11,7 +11,10 @@ namespace LiftArena.IntegrationTests;
 /// <summary>
 /// #206: "--mode demo" writes two gyms with three months of history that the real app reads correctly, keeps every
 /// derived count consistent, and gives the same result when run again (the nightly reset).
+/// Runs with the outbox / worker tests, not beside them: a worker run executes due recurring jobs (attendance,
+/// finishing workouts, analytics), which would change the demo data between the two seeds this test compares.
 /// </summary>
+[Collection(OutboxCollection.Name)]
 public class DemoDataTests(DatabaseFixture fixture)
 {
     private string Admin => fixture.AdminConnectionString;

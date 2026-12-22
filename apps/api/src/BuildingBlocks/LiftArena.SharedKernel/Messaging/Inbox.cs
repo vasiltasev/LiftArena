@@ -1,9 +1,10 @@
 using System.Diagnostics;
+using LiftArena.SharedKernel.Observability;
 using LiftArena.SharedKernel.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -135,6 +136,7 @@ public sealed partial class InboxProcessor(
                 {
                     message.FailedAt = now;
                     LogGaveUp(message.Source, message.Type, message.ExternalKey, message.Attempts);
+                    AppMetrics.MessageParked("inbox", message.Source);
                 }
                 else
                 {

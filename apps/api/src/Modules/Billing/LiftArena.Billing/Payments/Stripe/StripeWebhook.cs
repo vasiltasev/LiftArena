@@ -1,5 +1,6 @@
 using LiftArena.Billing.Persistence;
 using LiftArena.SharedKernel.Messaging;
+using LiftArena.SharedKernel.Observability;
 using LiftArena.SharedKernel.Tenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -49,6 +50,7 @@ internal static partial class StripeWebhookEndpoint
         if (stripeEvent is null)
         {
             LogRejected(logs.CreateLogger(typeof(StripeWebhookEndpoint)));
+            AppMetrics.WebhookRejected("stripe");
             return TypedResults.BadRequest();
         }
 

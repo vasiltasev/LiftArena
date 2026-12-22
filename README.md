@@ -48,6 +48,7 @@ design/         design system and screen designs
 - [API design](docs/api-design.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Security notes](docs/security.md)
+- [Runbook: when something breaks](docs/runbook.md)
 
 ## Prerequisites
 
@@ -117,6 +118,20 @@ Without Stripe keys everything works except card payments (cash and bank transfe
 sent again with `docker compose --profile stripe run --rm stripe-cli events resend evt_... --account acct_...`.
 
 Keys never go into the repository: `.env` and user secrets stay on your computer.
+
+### Traces, metrics and logs locally (optional)
+
+The API sends OpenTelemetry data when it has somewhere to send it. Locally that's the
+Aspire dashboard (`mcr.microsoft.com/dotnet/aspire-dashboard`, Microsoft's standalone OpenTelemetry viewer), which
+shows one request travelling through the API, the database, the outbox and the worker:
+
+1. Put `OTEL_EXPORTER_OTLP_ENDPOINT=http://aspire-dashboard:18889` into `.env`.
+2. `docker compose --profile telemetry up -d`, then open http://localhost:18888 (Traces, Structured logs, Metrics:
+   look for the `LiftArena` meter).
+3. With `dotnet run` instead, set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317` for the API.
+
+Deployed, `APPLICATIONINSIGHTS_CONNECTION_STRING` sends the same data to Application Insights. What to watch and what
+to do when something breaks: [docs/runbook.md](docs/runbook.md).
 
 Working on the backend with `dotnet run` (faster edit-run loop) against the same database:
 

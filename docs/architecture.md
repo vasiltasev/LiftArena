@@ -233,7 +233,11 @@ Azure login uses OIDC (no stored passwords). Deployments run one at a time.
 - **OpenTelemetry traces** follow a request from the API through the database and **into the outbox, the worker and the email or push provider**: the trace ID travels inside each outbox message.
 - **Serilog** structured logs → Application Insights.
 - **Health checks:** `/health/live` (process is up) and `/health/ready` (database reachable), used by Azure's startup, liveness and readiness probes.
-- **Alerts** on error spikes and slow requests; an external uptime check once real gyms use it.
+- **LiftArena metrics** (meter `LiftArena`, #209): `liftarena.messages.parked`, `liftarena.webhooks.rejected`,
+  `liftarena.jobs.runs` / `liftarena.jobs.duration` (by recurring job, counted by a Hangfire server filter). They exist
+  for the alerts: a message that gave up, refused webhooks, a job that failed or stopped running.
+- **Alerts** on 5xx spikes, the ready check, and the metrics above; an external uptime check once real gyms use it.
+  What to do when one fires: `docs/runbook.md`.
 
 ### Security checklist
 

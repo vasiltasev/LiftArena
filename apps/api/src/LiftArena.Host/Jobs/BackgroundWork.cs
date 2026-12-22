@@ -34,6 +34,7 @@ public static class BackgroundWork
             return services; // migrate mode only installs Hangfire's tables (HangfireInstaller), it runs no jobs
         }
 
+        JobTelemetryFilter.Register();
         services.AddHangfire((sp, config) => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
