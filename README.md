@@ -107,6 +107,15 @@ Without Stripe keys everything works except card payments (cash and bank transfe
    Customer portal** and save it once (Stripe needs a saved portal configuration before "Manage billing" opens). Test
    card: `4242 4242 4242 4242`, any future date and CVC.
 
+6. The demo gym Iron Peak takes cards when `Demo:StripeAccounts:IronPeak` names an onboarded test account of your
+   platform (`acct_...`, set in `appsettings.Development.json`); `--mode demo` keeps it after every reset.
+
+**If card purchases stay "activating":** the API refuses webhooks whose signature doesn't match
+(`docker compose logs api` shows "Rejected a Stripe webhook with a missing or invalid signature", the CLI log shows
+`[400]`). The CLI's signing secret changes when its container is recreated: copy the current one from
+`docker compose logs stripe-cli` into `STRIPE_WEBHOOK_SECRET` and run `docker compose up -d api`. Missed events can be
+sent again with `docker compose --profile stripe run --rm stripe-cli events resend evt_... --account acct_...`.
+
 Keys never go into the repository: `.env` and user secrets stay on your computer.
 
 Working on the backend with `dotnet run` (faster edit-run loop) against the same database:

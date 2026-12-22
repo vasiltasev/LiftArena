@@ -42,6 +42,13 @@ export function CardCheckout({ gymId, offer, onClose }: { gymId: string; offer: 
   });
   const plans = useGetMyPlans(gymId, { query: { enabled: stage.kind === 'activating', refetchInterval: 2000 } });
   const active = stage.kind === 'activating' && plans.data?.some((p) => p.id === stage.memberPlanId && p.status === 'Active');
+  // Stripe's webhook normally arrives within seconds; if it doesn't, say so instead of spinning forever.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (stage.kind !== 'activating') return;
+    const timer = setTimeout(() => setSlow(true), 45_000);
+    return () => clearTimeout(timer);
+  }, [stage.kind]);
 
   if (stage.kind === 'activating') {
     return (
@@ -49,6 +56,7 @@ export function CardCheckout({ gymId, offer, onClose }: { gymId: string; offer: 
         {active ? <CircleCheck aria-hidden className="size-10 text-success-text" /> : <Hourglass aria-hidden className="size-10 text-muted-foreground" />}
         <p className="font-semibold">{t(active ? 'mobile.offers.activeTitle' : 'mobile.offers.activatingTitle')}</p>
         <p className="text-sm text-muted-foreground">{t(active ? 'mobile.offers.activeBody' : 'mobile.offers.activatingBody')}</p>
+        {!active && slow && <p className="text-sm text-warning-text">{t('portal.activationSlow')}</p>}
         <Button variant="secondary" onClick={() => (void client.invalidateQueries({ predicate: (q) => /\/me\/(plans|payments)/.test(String(q.queryKey[0])) }), onClose())}>
           {t('portal.done')}
         </Button>

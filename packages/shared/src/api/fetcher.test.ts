@@ -22,6 +22,13 @@ describe('apiFetch', () => {
     expect(headers.get('Authorization')).toBe('Bearer token-1');
   });
 
+  it('answers 204 No Content with null, which TanStack Query accepts (undefined would fail the query)', async () => {
+    vi.stubGlobal('fetch', respond(204));
+    configureApi({ baseUrl: 'https://api.test' });
+
+    await expect(apiFetch('/api/v1/gyms/g/cash-drawers/current?locationId=l')).resolves.toBeNull();
+  });
+
   it('returns a CSV file as a Blob instead of parsing it', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Staff,Hours\nAna,8.00\n', { status: 200, headers: { 'Content-Type': 'text/csv' } })));
     configureApi({ baseUrl: 'https://api.test' });

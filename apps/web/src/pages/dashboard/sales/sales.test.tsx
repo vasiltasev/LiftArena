@@ -129,4 +129,28 @@ describe('sales', () => {
     await user.click(charge);
     await waitFor(() => expect(sold).toEqual({ locationId: 'loc-1', gymUserId: 'gu-ana', method: 'CardOnFile', lines: [{ productId: 'p-water', quantity: 1 }] }));
   });
+
+  it('tells the desk to open the drawer when no drawer is open (the API answers 204), and offers to open it', async () => {
+    const user = userEvent.setup();
+    const water = { id: 'p-water', categoryId: null, name: 'Water 0.5 l', price: { amount: 6000, currency: 'MKD' }, trackStock: true, lowStockThreshold: 3, isActive: true };
+    signedIn();
+    server.use(
+      http.get(api(`/api/v1/gyms/${gymId}/me`), () =>
+        HttpResponse.json({ gymId, gymUserId: 'gu-desk', roles: ['FrontDesk'], locationIds: ['loc-1'], permissions: ['Sales.Use'], gymReadOnly: false }),
+      ),
+      http.get(api(`/api/v1/gyms/${gymId}/locations`), () => HttpResponse.json([location])),
+      http.get(api(`/api/v1/gyms/${gymId}/products`), () => HttpResponse.json([water])),
+      http.get(api(`/api/v1/gyms/${gymId}/sales`), () => HttpResponse.json([])),
+      http.get(api(`/api/v1/gyms/${gymId}/cash-drawers/current`), () => new HttpResponse(null, { status: 204 })),
+      ...accountApi(),
+    );
+    await renderRoute('/dashboard/sales');
+
+    await user.click(await screen.findByRole('button', { name: /Water 0.5 l/ }));
+    expect(await screen.findByText('Open the cash drawer first (Cash drawer tab).')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Charge/ })).toBeDisabled();
+
+    await user.click(screen.getByRole('tab', { name: 'Cash drawer' }));
+    expect(await screen.findByLabelText(/Opening cash|Starting cash/)).toBeInTheDocument();
+  });
 });
