@@ -4,13 +4,13 @@ import { Text } from 'react-native';
 import {
   getGetAppointmentsQueryKey,
   useGetAppointments,
-  useGetLocations,
   useGetMyGymAccess,
 } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { ProviderAppointmentRow as Row } from '@/staff/ProviderAppointmentRow';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /**
  * A provider's appointments (#126; the full Requests / Today tabs come with #128): requests waiting for an answer
@@ -24,7 +24,7 @@ export default function ProviderAppointments() {
   const [range] = useState(() => ({ from: new Date(Date.now() - 86_400_000).toISOString(), to: new Date(Date.now() + 14 * 86_400_000).toISOString() }));
   const params = { providerGymUserId: me, ...range };
   const list = useGetAppointments(gymId, params, { query: { enabled: Boolean(me) } });
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
+  const locations = useGymLocations();
   const zoneOf = (id: string) => locations.data?.find((l) => l.id === id)?.timeZone ?? 'Europe/Skopje';
   const rows = (list.data ?? []).filter((a) => a.status !== 'Declined' && a.status !== 'Expired' && a.status !== 'Cancelled');
   const requests = rows.filter((a) => a.status === 'Requested');

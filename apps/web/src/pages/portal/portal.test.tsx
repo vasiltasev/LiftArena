@@ -89,7 +89,7 @@ describe('member portal', () => {
     signedIn();
     memberApi([
       http.get(api('/api/v1/public/gyms/zen-flow/offers'), () => HttpResponse.json([])),
-      http.get(api(`/api/v1/gyms/${gymId}/me/payments`), () => HttpResponse.json({ items: [{ id: 'pay-1', gymUserId: 'gu-me', memberPlanId: 'mp-1', receiptId: 'r', amount: mkd(240000), kind: 'Plan', method: 'Cash', status: 'Succeeded', description: 'Unlimited classes', paidAt: '2026-12-01T10:00:00Z', refundedAmount: mkd(0) }] })),
+      http.get(api(`/api/v1/gyms/${gymId}/me/payments`), () => HttpResponse.json({ items: [{ id: 'pay-1', gymUserId: 'gu-me', memberPlanId: 'mp-1', receiptId: 'r', amount: mkd(240000), kind: 'Plan', method: 'Cash', status: 'Succeeded', description: 'Unlimited classes', paidAt: '2026-12-01T10:00:00Z', refundedAmount: mkd(0) }, { id: 'pay-0', gymUserId: 'gu-me', memberPlanId: 'mp-1', receiptId: 'r0', amount: mkd(240000), kind: 'Plan', method: 'Cash', status: 'PartiallyRefunded', description: 'Unlimited classes', paidAt: '2026-11-01T10:00:00Z', refundedAmount: mkd(100000) }] })),
       http.get(api(`/api/v1/gyms/${gymId}/me/purchases`), () => HttpResponse.json([])),
       http.post(api(`/api/v1/gyms/${gymId}/member-plans/mp-1/cancel`), async ({ request }) => {
         cancelled = await request.json();
@@ -98,7 +98,8 @@ describe('member portal', () => {
     ]);
     await renderRoute('/me/membership');
 
-    expect(await screen.findByText('· Cash')).toBeInTheDocument(); // the December payment, with its method
+    expect((await screen.findAllByText('· Cash')).length).toBe(2); // both payments, with their method
+    expect(screen.getByText(/1,000\.00 refunded/)).toBeInTheDocument(); // November's partial refund is shown on it
     await user.click(await screen.findByRole('button', { name: 'Cancel at the end of the period' }));
     expect(window.confirm).toHaveBeenCalledWith('Cancel Unlimited classes at the end of the paid period?');
     await waitFor(() => expect(cancelled).toEqual({ reason: null }));

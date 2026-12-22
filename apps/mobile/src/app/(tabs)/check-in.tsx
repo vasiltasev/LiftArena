@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useGetLocations, useGetMe, useGetMyGymAccess, useGetMyTimeClock } from '@liftarena/shared/api';
+import { useGetMe, useGetMyGymAccess, useGetMyTimeClock } from '@liftarena/shared/api';
 import { formatTime, type Language } from '@liftarena/shared/format';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -13,6 +13,7 @@ import { entryCode, secondsLeft, windowAt } from '@/checkin/code';
 import { useCredential, useResetCredential } from '@/checkin/credential';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /** Ticks once a second (the countdown and the code's 30-second window). */
 function useNow(): number {
@@ -42,7 +43,7 @@ export default function CheckIn() {
   const segment = mode === 'clock' ? 'clock' : 'entry'; // in the route, so Today's "Clock in" opens the right one
   const setSegment = (value: 'entry' | 'clock') => router.setParams({ mode: value === 'clock' ? 'clock' : undefined });
   const clocking = isStaff && segment === 'clock';
-  const zone = useGetLocations(gymId, { query: { enabled: clocking } }).data?.find((l) => l.isActive)?.timeZone ?? 'Europe/Skopje';
+  const zone = useGymLocations().data?.[0]?.timeZone ?? 'Europe/Skopje';
   const status = useGetMyTimeClock(gymId, { query: { enabled: clocking, refetchInterval: 15_000 } });
   const { credential, isPending, error, refetch } = useCredential(gymId);
   const reset = useResetCredential(gymId);

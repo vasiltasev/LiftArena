@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { useGetClassSessions, useGetClassTypes, useGetLocations, useGetMyGymAccess } from '@liftarena/shared/api';
+import { useGetClassSessions, useGetClassTypes, useGetMyGymAccess } from '@liftarena/shared/api';
 import { formatDateTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { window, zonedDate } from '@/schedule/days';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /**
  * A trainer's classes (#125): today and the next days, from yesterday so a class that just ended can still be marked.
@@ -19,8 +20,8 @@ export default function MyClasses() {
   const gymId = gym?.id ?? '';
   const access = useGetMyGymAccess(gymId, { query: { enabled: Boolean(gym) } });
   const me = access.data?.gymUserId ?? '';
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
-  const zone = locations.data?.find((l) => l.isActive)?.timeZone ?? 'Europe/Skopje';
+  const locations = useGymLocations();
+  const zone = locations.data?.[0]?.timeZone ?? 'Europe/Skopje';
   const today = zonedDate(new Date(), zone);
   const yesterday = window(today, 7);
   const sessions = useGetClassSessions(gymId, { ...yesterday, trainerGymUserId: me }, { query: { enabled: Boolean(me) } });

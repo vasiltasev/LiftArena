@@ -3,7 +3,7 @@ import { Clock } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { getGetAppointmentsQueryKey, useGetAppointments, useGetClassSessions, useGetClassTypes, useGetLocations, useGetMyTimeClock } from '@liftarena/shared/api';
+import { getGetAppointmentsQueryKey, useGetAppointments, useGetClassSessions, useGetClassTypes, useGetMyTimeClock } from '@liftarena/shared/api';
 import { formatTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
@@ -15,6 +15,7 @@ import { useAppView } from '@/staff/view';
 import { MessagesButton } from '@/components/MessagesButton';
 import { NotificationBell } from '@/components/NotificationBell';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /**
  * Staff tab "Today" (#128, design/screens.md): the classes I teach today (tap for the roster) and today's appointments.
@@ -27,8 +28,8 @@ export default function Today() {
   const { gym } = useSelectedGym();
   const gymId = gym?.id ?? '';
   const { gymUserId: me, isTrainer } = useAppView();
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
-  const zone = locations.data?.find((l) => l.isActive)?.timeZone ?? 'Europe/Skopje';
+  const locations = useGymLocations();
+  const zone = locations.data?.[0]?.timeZone ?? 'Europe/Skopje';
   const zoneOf = (id: string) => locations.data?.find((l) => l.id === id)?.timeZone ?? zone;
   const [now] = useState(() => new Date());
   const today = zonedDate(now, zone);

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { useGetLocations, useGetMyBookings, type MyBookingResponse } from '@liftarena/shared/api';
+import { useGetMyBookings, type MyBookingResponse } from '@liftarena/shared/api';
 import { formatDateTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /** My bookings (#123): coming classes first, then what happened (cancelled, late cancelled, cancelled by the gym). */
 export default function MyBookings() {
@@ -14,7 +15,7 @@ export default function MyBookings() {
   const { gym } = useSelectedGym();
   const gymId = gym?.id ?? '';
   const bookings = useGetMyBookings(gymId, { query: { enabled: Boolean(gym) } });
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
+  const locations = useGymLocations();
   const zone = (b: MyBookingResponse) => locations.data?.find((l) => l.id === b.locationId)?.timeZone ?? 'Europe/Skopje';
   const upcoming = (bookings.data ?? []).filter((b) => b.status === 'Booked' && b.sessionStatus === 'Scheduled');
   const other = (bookings.data ?? []).filter((b) => !upcoming.includes(b));

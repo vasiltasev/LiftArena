@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { UserRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, Text, View } from 'react-native';
-import { useGetLocations, useGetMyMembers, type MyMemberResponse } from '@liftarena/shared/api';
+import { useGetMyMembers, type MyMemberResponse } from '@liftarena/shared/api';
 import { formatTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { reachableStorageUrl } from '@/lib/env';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /**
  * Trainer tab "My members" (#128): the people assigned to me, those in the gym now at the top (for switching between
@@ -18,7 +19,7 @@ export default function MyMembers() {
   const { t } = useTranslation();
   const { gym } = useSelectedGym();
   const list = useGetMyMembers(gym?.id ?? '', { query: { enabled: Boolean(gym), refetchInterval: 60_000 } });
-  const zone = useGetLocations(gym?.id ?? '', { query: { enabled: Boolean(gym) } }).data?.find((l) => l.isActive)?.timeZone ?? 'Europe/Skopje';
+  const zone = useGymLocations().data?.[0]?.timeZone ?? 'Europe/Skopje';
   const inGym = (list.data ?? []).filter((m) => m.inGymSince);
   const others = (list.data ?? []).filter((m) => !m.inGymSince);
 

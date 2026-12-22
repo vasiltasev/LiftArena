@@ -3,7 +3,7 @@ import { CalendarCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { useGetClassSessions, useGetClassTypes, useGetLocations, useGetMyBookings, useGetMyWaitlist, type ClassSessionResponse } from '@liftarena/shared/api';
+import { useGetClassSessions, useGetClassTypes, useGetMyBookings, useGetMyWaitlist, type ClassSessionResponse } from '@liftarena/shared/api';
 import { formatTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
@@ -12,6 +12,7 @@ import { AppointmentsPane } from '@/schedule/AppointmentsPane';
 import { addDays, window, zonedDate } from '@/schedule/days';
 import { FacilitiesPane } from '@/schedule/FacilitiesPane';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 const DAYS = 7;
 
@@ -26,8 +27,8 @@ export default function Schedule() {
   const { palette } = useTheme();
   const { gym } = useSelectedGym();
   const gymId = gym?.id ?? '';
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
-  const zone = locations.data?.find((l) => l.isActive)?.timeZone ?? 'Europe/Skopje';
+  const locations = useGymLocations();
+  const zone = locations.data?.[0]?.timeZone ?? 'Europe/Skopje';
   const today = zonedDate(new Date(), zone);
   const [day, setDay] = useState(today);
   const [typeId, setTypeId] = useState('');

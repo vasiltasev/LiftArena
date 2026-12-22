@@ -39,8 +39,15 @@ export default function PortalMembership() {
   const [buying, setBuying] = useState<string | null>(null);
   const purchases = useGetMyPurchases(gymId, on);
   const history = [
-    ...(payments.data?.items ?? []).map((p) => ({ id: p.id, at: p.paidAt, what: p.description, amount: p.amount, method: p.method })),
-    ...(purchases.data ?? []).map((s) => ({ id: s.id, at: s.soldAt, what: s.lines.map((l) => `${l.quantity} × ${l.name}`).join(', '), amount: s.total, method: s.method })),
+    // A refund shows on its payment: "MKD 1,000.00 refunded" (part or all of it), or the whole sale refunded.
+    ...(payments.data?.items ?? []).map((p) => ({
+      id: p.id, at: p.paidAt, what: p.description, amount: p.amount, method: p.method,
+      refunded: p.refundedAmount.amount > 0 ? t('desk.refund.refunded', { amount: formatMoney(p.refundedAmount, language) }) : null,
+    })),
+    ...(purchases.data ?? []).map((s) => ({
+      id: s.id, at: s.soldAt, what: s.lines.map((l) => `${l.quantity} × ${l.name}`).join(', '), amount: s.total, method: s.method,
+      refunded: s.status === 'Refunded' ? t('sales.refunded') : null,
+    })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   return (
@@ -87,6 +94,7 @@ export default function PortalMembership() {
             </span>
             <span className="tabular-nums">
               {formatMoney(h.amount, language)} <span className="text-muted-foreground">· {t(`sales.methods.${h.method}`, { defaultValue: h.method })}</span>
+              {h.refunded && <span className="block text-right text-warning-text">{h.refunded}</span>}
             </span>
           </div>
         ))}

@@ -10,7 +10,6 @@ import {
   getGetMyFacilityBookingsQueryKey,
   useGetFacilities,
   useGetFacilitySlots,
-  useGetLocations,
   useGetMyFacilityBookings,
   type FacilityBookingResponse,
 } from '@liftarena/shared/api';
@@ -19,6 +18,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { addDays, zonedDate } from '@/schedule/days';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 const DAYS = 7;
 
@@ -34,7 +34,7 @@ export default function Facility() {
   const gymId = gym?.id ?? '';
   const queryClient = useQueryClient();
   const facility = useGetFacilities(gymId, { query: { enabled: Boolean(gym) } }).data?.find((f) => f.spaceId === id);
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
+  const locations = useGymLocations();
   const zone = locations.data?.find((l) => l.id === facility?.locationId)?.timeZone ?? 'Europe/Skopje';
   const today = zonedDate(new Date(), zone);
   const [day, setDay] = useState(today);

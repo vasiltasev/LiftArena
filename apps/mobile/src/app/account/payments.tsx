@@ -25,7 +25,9 @@ export default function MyPayments() {
           <View className="flex-1 gap-1">
             <Text className="font-inter-semibold text-base text-foreground">{p.description}</Text>
             <Text className="font-inter text-sm text-muted-foreground">
-              {`${formatDate(p.paidAt.slice(0, 10), language)} · ${t(`mobile.payments.methods.${p.method}`)}`}
+              {`${formatDate(p.paidAt.slice(0, 10), language)} · ${t(`mobile.payments.methods.${p.method}`)}${
+                p.refundedAmount.amount > 0 ? ` · ${t('desk.refund.refunded', { amount: formatMoney(p.refundedAmount, language) })}` : ''
+              }`}
             </Text>
           </View>
           <Text className="font-inter-semibold text-base text-foreground">{formatMoney(p.amount, language)}</Text>

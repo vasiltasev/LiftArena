@@ -15,7 +15,6 @@ import {
   getGetMyBookingsQueryKey,
   useGetClassSession,
   useGetClassTypes,
-  useGetLocations,
   useGetMyBookings,
   useGetMyWaitlist,
   useGetStaffProfile,
@@ -28,6 +27,7 @@ import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { reachableStorageUrl } from '@/lib/env';
 import { useWatch } from '@/live/live';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /**
  * Class detail (#123, flow 5, mockups p2): what, when, where, who teaches, spots, and the one action that fits: book, or
@@ -45,7 +45,7 @@ export default function ClassDetail() {
   const session = useGetClassSession(gymId, id, { query: { enabled: Boolean(gym) } });
   useWatch('Session', gymId, id); // free spots refresh live (#170)
   const types = useGetClassTypes(gymId, { includeArchived: true }, { query: { enabled: Boolean(gym) } });
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
+  const locations = useGymLocations();
   const mine = useGetMyBookings(gymId, { query: { enabled: Boolean(gym) } });
   const s = session.data;
   const trainer = useGetStaffProfile(gymId, s?.trainerGymUserId ?? '', { query: { enabled: Boolean(s) } });
