@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
-import { useGetLocations, useGetMyMemberPlans } from '@liftarena/shared/api';
+import { useGetMyMemberPlans } from '@liftarena/shared/api';
 import { formatDate, type Language } from '@liftarena/shared/format';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { zonedDate } from '@/schedule/days';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /** One of my members (#128): log their workout (#184), their plans and what's left of each service. */
 export default function MyMember() {
@@ -15,7 +16,7 @@ export default function MyMember() {
   const language = i18n.language as Language;
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { gym } = useSelectedGym();
-  const zone = useGetLocations(gym?.id ?? '', { query: { enabled: Boolean(gym) } }).data?.find((l) => l.isActive)?.timeZone ?? 'Europe/Skopje';
+  const zone = useGymLocations().data?.[0]?.timeZone ?? 'Europe/Skopje';
   const plans = useGetMyMemberPlans(gym?.id ?? '', id, { query: { enabled: Boolean(gym) } });
 
   return (

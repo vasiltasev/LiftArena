@@ -2,11 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { cancelAppointment, cancelAppointmentSeries, getGetMyAppointmentsQueryKey, useGetLocations, useGetMyAppointments, type AppointmentResponse } from '@liftarena/shared/api';
+import { cancelAppointment, cancelAppointmentSeries, getGetMyAppointmentsQueryKey, useGetMyAppointments, type AppointmentResponse } from '@liftarena/shared/api';
 import { formatDateTime, type Language } from '@liftarena/shared/format';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /** My appointments (#126): upcoming and just past, with their status; cancel (free before the gym's cutoff). */
 export default function MyAppointments() {
@@ -14,7 +15,7 @@ export default function MyAppointments() {
   const { gym } = useSelectedGym();
   const gymId = gym?.id ?? '';
   const list = useGetMyAppointments(gymId, { query: { enabled: Boolean(gym) } });
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
+  const locations = useGymLocations();
   const zoneOf = (id: string) => locations.data?.find((l) => l.id === id)?.timeZone ?? 'Europe/Skopje';
 
   return (

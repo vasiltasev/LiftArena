@@ -2,10 +2,11 @@ import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
-import { useGetFacilities, useGetLocations } from '@liftarena/shared/api';
+import { useGetFacilities } from '@liftarena/shared/api';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 /** Schedule → Facilities (#127): sauna, courts. Booked ones open their slots; walk-in ones say to scan at the door. */
 export function FacilitiesPane() {
@@ -14,7 +15,7 @@ export function FacilitiesPane() {
   const { gym } = useSelectedGym();
   const gymId = gym?.id ?? '';
   const facilities = useGetFacilities(gymId, { query: { enabled: Boolean(gym) } });
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
+  const locations = useGymLocations();
   const many = (locations.data?.length ?? 0) > 1;
 
   return (

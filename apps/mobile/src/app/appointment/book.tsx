@@ -8,7 +8,6 @@ import {
   type SeriesResponse,
   getGetMyAppointmentsQueryKey,
   useGetAppointmentServices,
-  useGetLocations,
   useGetProviderSlots,
   useGetServiceProviders,
 } from '@liftarena/shared/api';
@@ -19,6 +18,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { Screen } from '@/components/Screen';
 import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { addDays, zonedDate } from '@/schedule/days';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 const DAYS = 7;
 
@@ -36,9 +36,9 @@ export default function BookAppointment() {
   const queryClient = useQueryClient();
   const service = useGetAppointmentServices(gymId, { query: { enabled: Boolean(gym) } }).data?.find((s) => s.serviceId === serviceId);
   const providers = useGetServiceProviders(gymId, serviceId, { query: { enabled: Boolean(gym) } });
-  const locations = useGetLocations(gymId, { query: { enabled: Boolean(gym) } });
+  const locations = useGymLocations();
   const zoneOf = (id?: string) => locations.data?.find((l) => l.id === id)?.timeZone ?? 'Europe/Skopje';
-  const today = zonedDate(new Date(), zoneOf(locations.data?.find((l) => l.isActive)?.id));
+  const today = zonedDate(new Date(), zoneOf(locations.data?.[0]?.id));
   const [chosen, setChosen] = useState('');
   const provider = chosen || (providers.data?.length === 1 ? (providers.data[0]?.gymUserId ?? '') : '');
   const [day, setDay] = useState(today);

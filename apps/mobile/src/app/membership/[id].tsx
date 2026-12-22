@@ -10,7 +10,6 @@ import {
   cancelMemberPlan,
   freezeMemberPlan,
   getGetMyPlansQueryKey,
-  useGetLocations,
   undoCancelMemberPlan,
   unfreezeMemberPlan,
   updateMyPaymentMethod,
@@ -26,6 +25,7 @@ import { useSelectedGym } from '@/gym/SelectedGymProvider';
 import { TrainerChange } from '@/staff/TrainerChange';
 import { TrainerHours } from '@/staff/TrainerHours';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useGymLocations } from '@/gym/useGymLocations';
 
 type Panel = 'none' | 'cancel' | 'freeze';
 
@@ -46,7 +46,7 @@ export default function MyMembership() {
   const gymId = gym?.id ?? '';
   const plans = useGetMyPlans(gymId, { query: { enabled: Boolean(gym) } });
   const plan = plans.data?.find((p) => p.id === id);
-  const zone = useGetLocations(gymId, { query: { enabled: Boolean(gym) } }).data?.find((l) => l.isActive)?.timeZone ?? 'Europe/Skopje';
+  const zone = useGymLocations().data?.[0]?.timeZone ?? 'Europe/Skopje';
   const [panel, setPanel] = useState<Panel>('none');
   const [reason, setReason] = useState('');
   const [cardSaved, setCardSaved] = useState(false);

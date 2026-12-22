@@ -80,7 +80,9 @@ describe('the check-in QR code', () => {
       on('GET', '/api/v1/gyms/g-1/me/checkin-credential', { status: 200, body: credential }),
       me,
       on('GET', '/api/v1/gyms/g-1/me', { status: 200, body: { gymId: 'g-1', gymUserId: credential.gymUserId, roles: ['Trainer'], locationIds: [], permissions: [], gymReadOnly: false } }),
-      on('GET', '/api/v1/gyms/g-1/locations', { status: 200, body: [{ id: 'loc-1', name: 'Centar', address: null, city: null, timeZone: 'UTC', maxCapacity: null, isActive: true, hours: [] }] }),
+      // Times come from the public gym page (everyone may read it; GET /locations is staff-only). UTC here, so the
+      // clock-in reads 07:05; the Skopje fallback would say 08:05.
+      on('GET', '/api/v1/public/gyms/iron-peak', { status: 200, body: { id: 'g-1', slug: 'iron-peak', name: 'Iron Peak', tagline: null, status: 'Active', branding: null, locations: [{ id: 'loc-1', name: 'Centar', address: null, city: null, timeZone: 'UTC', hours: [] }] } }),
       on('GET', '/api/v1/gyms/g-1/me/time-clock', { status: 200, body: { clockedIn: true, clockedInSince: '2026-12-14T07:05:00Z', locationId: 'loc-1', needsReview: 0 } }),
     );
     await renderScreen(<CheckIn />);
