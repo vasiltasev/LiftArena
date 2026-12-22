@@ -34,6 +34,9 @@ x-api-image: &api-image
     Stripe__SecretKey: ${STRIPE_API_KEY:-}
     Stripe__PublishableKey: ${STRIPE_PUBLISHABLE_KEY:-}
     Stripe__WebhookSecrets__0: ${STRIPE_WEBHOOK_SECRET:-}
+    # Traces, metrics and logs to the local Aspire dashboard (optional, #209): set OTEL_EXPORTER_OTLP_ENDPOINT in .env to
+    # http://aspire-dashboard:18889 and start with --profile telemetry. Empty = nothing is exported.
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
 services:
   # PostgreSQL 17, the same major version as Azure. Data lives in the "db-data" volume and survives "down".
@@ -106,6 +109,19 @@ services:
       STRIPE_API_KEY: ${STRIPE_API_KEY:-}
     depends_on:
       - api
+
+  # Local viewer for traces, metrics and structured logs (OpenTelemetry), optional: docker compose --profile telemetry up.
+  # UI on http://localhost:18888 (no login: bound to this computer only), OTLP on 4317 for `dotnet run`
+  # (OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317). Data lives in memory and is gone after a restart.
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
+    profiles: ["telemetry"]
+    environment:
+      DASHBOARD__FRONTEND__AUTHMODE: Unsecured
+      DASHBOARD__OTLP__AUTHMODE: Unsecured
+    ports:
+      - "127.0.0.1:18888:18888"
+      - "127.0.0.1:4317:18889"
 
 volumes:
   db-data:

@@ -67,6 +67,9 @@ public sealed partial class WorkerRunner(
                 ServerName = $"worker:{Environment.MachineName}",
                 WorkerCount = 2,
                 SchedulePollingInterval = TimeSpan.FromSeconds(1),
+                // This app's activator (DI), not Hangfire's global one: that belongs to whichever host configured Hangfire
+                // last, which in a process with several hosts (the test run) may already be disposed.
+                Activator = services.GetRequiredService<JobActivator>(),
             },
             storage);
 
